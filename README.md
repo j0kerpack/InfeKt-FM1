@@ -76,6 +76,10 @@ Special thanks go to three sound designers. With their sound designs a synth lik
 - [Alan Marcero](https://alanmarcero.com/), sound designer and trance producer
 - [Sete](https://www.ownsound.space/setednb), sound designer
 
+Further thanks: **WAVERAZER**, who made and provided measurements for me · Tom (Synth Anatomy) · Subtronik ·
+DJTheDarksider · fxj · rextatic · BassFatCat · synthtweak · romandesign · fenderberg · efthymik · TheSynthMaster · and all
+people who supported me
+
 ## Downloads
 
 See the [downloads](downloads/) folder (also linked from the website's Home page):
