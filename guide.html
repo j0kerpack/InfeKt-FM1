@@ -35,7 +35,7 @@
 
 <div class="guide">
 <section class="panel"><h2>Guide</h2>
-<p>InfeKt-FM1 1.26.0, the short tour. Read it once, then keep it open while you play.</p>
+<p>InfeKt-FM1 1.32.2, the short tour. Read it once, then keep it open while you play.</p>
 <ul class="toc"><li><a href="#install">Install</a></li><li><a href="#play">Play</a></li><li><a href="#edit">Edit and save</a></li><li><a href="#seq">Arp, sequencer, drums</a></li><li><a href="#parts">Two parts</a></li><li><a href="#midi">MIDI and Bluetooth</a></li><li><a href="#web">Web editor</a></li></ul></section>
 
 <section class="panel nav" id="navigate"><h2>Finding your way</h2>
@@ -50,13 +50,13 @@
 <tr><td><kbd>REC</kbd></td><td><strong>Open or confirm</strong>: a list entry, <span class="scr">EDIT</span>, a <span class="scr">GLO</span> entry, SAVE, a question on the screen.</td></tr>
 <tr><td><kbd>HOME</kbd></td><td><strong>Back or cancel.</strong> Press again until you are on the HOME screen.</td></tr>
 </table>
-<p class="small">A menu button (<kbd>FX</kbd> <kbd>SEL</kbd> <kbd>ENV</kbd> <kbd>LFO</kbd> <kbd>EDIT</kbd> <kbd>ARP</kbd> <kbd>GLO</kbd>) opens its page. The block on the screen belongs to the four knobs <kbd>K1</kbd>–<kbd>K4</kbd>; the tabs below it name the page's other blocks. On the HOME screen <kbd>REC</kbd> is HOLD instead.</p>
+<p class="small">A menu button (<kbd>FX</kbd> <kbd>SEL</kbd> <kbd>ENV</kbd> <kbd>LFO</kbd> <kbd>EDIT</kbd> <kbd>ARP</kbd> <kbd>GLO</kbd>) opens its page. The block on the screen belongs to the four knobs <kbd>K1</kbd>–<kbd>K4</kbd>; the tabs below it name the page's other blocks. On the HOME screen <kbd>REC</kbd> is HOLD instead; on the sequencer pages it records.</p>
 </div>
 <div class="navbox">
 <h3>When something goes wrong</h3>
 <table class="keys">
 <tr><td><kbd>OCT−</kbd>+<kbd>OCT+</kbd></td><td><strong>PANIC.</strong> Hold both briefly: every note, HOLD and the sequencers stop, reverb, delay and shimmer are emptied.</td></tr>
-<tr><td><kbd>SHIFT</kbd>+<kbd>HOME</kbd></td><td><strong>Undo</strong>, the last change of a sound. SHIFT is <kbd>OCT−</kbd> held for half a second.</td></tr>
+<tr><td><kbd>SHIFT</kbd>+<kbd>HOME</kbd></td><td><strong>Undo</strong>, the last change of a sound. SHIFT is <kbd>OCT−</kbd> held for 0.3 seconds.</td></tr>
 <tr><td><kbd>SHIFT</kbd>+<kbd>SEQ</kbd></td><td>Stop the sequencers.</td></tr>
 </table>
 </div>
@@ -74,8 +74,9 @@
 <li>Click <em>Install</em>, tick that you have backed up (or have nothing to keep) and confirm with <em>Infect it</em>. Leave the cable in until the page says it is done.</li>
 <li>The FM-1 restarts with InfeKt-FM1. <span class="scr">GLO › ABOUT</span> shows the version.</li>
 </ol>
+<p>At power-on a short start animation runs. Its alarming messages are only part of the show. <span class="scr">GLO › LOOK &amp; FEEL › BOOT ANIM</span> switches it off.</p>
 </div>
-<figure><img class="shot" src="img/screen-about.png" width="240" height="240" alt="GLO › ABOUT on the FM-1's display: INFEKT-FM1 1.26.0, BY J0KERPACK, KO-FI.COM/J0KERPACK, DIAGNOSIS, TRS IN"><br>GLO › ABOUT</figure>
+<figure><img class="shot" src="img/screen-about.png" width="240" height="240" alt="GLO › ABOUT on the FM-1's display: INFEKT-FM1 1.32.2, BY J0KERPACK, KO-FI.COM/J0KERPACK, DIAGNOSIS, TRS IN"><br>GLO › ABOUT</figure>
 </div>
 <p class="tip">Want your old firmware back? The installer has a section for that on its first tab.</p>
 </section><section class="panel" id="play"><h3><span class="n">2</span>Choose sounds and play</h3>
@@ -84,19 +85,21 @@
 <ul>
 <li>Turn <kbd>PRESET</kbd> on any page to choose a sound. The first click opens the list.</li>
 <li>Your sounds live in six banks, A to F, with 128 places each. The installer puts the factory sounds into A and B. With the list open, <kbd>OCT−</kbd> and <kbd>OCT+</kbd> jump to the next bank.</li>
-<li>Turn back past the first sound and you find <span class="scr">INIT</span>, a plain starting sound. One step further is <span class="scr">RANDOMIZE</span>: every press on <kbd>REC</kbd> rolls a new variation of your sound, <kbd>SHIFT</kbd>+<kbd>HOME</kbd> takes it back.</li>
+<li>Turn back past the first sound and you find <span class="scr">INIT</span>, a plain starting sound. One step further is <span class="scr">RANDOMIZE</span>: every press on <kbd>REC</kbd> rolls a new variation of your sound, <kbd>SHIFT</kbd>+<kbd>HOME</kbd> takes it back. Its base is the sound you had when you opened the list, or the last one you rested on for a second.</li>
 <li>Further on come your favourites, up to 16. <span class="scr">EDIT FAVORITES</span> lets you pick them. At power-on the FM-1 starts with favourite 1 (no favourites: A001).</li>
 </ul>
 </div>
 <figure><img class="shot" src="img/screen-home.png" width="240" height="240" alt="The HOME screen with the INIT sound"><br>The HOME screen</figure>
 </div>
 <p>The 27 keys play with velocity. <kbd>OCT−</kbd> and <kbd>OCT+</kbd> move two octaves each way. <kbd>MASTER</kbd> is the volume, <kbd>ALGO</kbd> the tempo.</p>
-<p><kbd>REC</kbd> on the HOME screen is HOLD: notes keep sounding until you press it again. Held for a second (on the HOME screen or in PLAY mode) it switches <span class="scr">PLAY OVER</span> (section 4).</p>
+<p><kbd>REC</kbd> on the HOME screen is HOLD: notes from the keys and from MIDI keep sounding until you press it again. With <span class="scr">GLO › LOOK &amp; FEEL › HOLD MODE</span> on <span class="scr">LATCH</span> (standard) the next chord replaces the one held; with <span class="scr">SUSTAIN</span> every note adds to it. In the sound menus and on the pages of <span class="scr">SEQ A</span> and <span class="scr">SEQ B</span>, hold <kbd>REC</kbd> for a second to switch HOLD.</p>
+<p>On the HOME screen or in PLAY mode, <kbd>REC</kbd> held for a second switches <span class="scr">PLAY OVER</span> instead (section 4).</p>
+<p>The key lights show the notes that are sounding (<span class="scr">GLO › LOOK &amp; FEEL › KEY NOTES</span>).</p>
 <p><kbd>SELECT</kbd> on the HOME screen pages through the blocks and <span class="scr">USER 1</span>–<span class="scr">4</span>, pages of four knobs you fill yourself: <span class="scr">EDIT USER</span> at the end of the list.</p>
 <h4>PLAY mode</h4>
-<p>Hold <kbd>PLAY</kbd> for half a second. Now the eight controls (the four knobs, <kbd>SELECT</kbd>, <kbd>PRESET</kbd>, <kbd>ALGO</kbd> and <kbd>MASTER</kbd>) play the parameters you chose for them. Press <kbd>EDIT</kbd> (or <kbd>SHIFT</kbd>+<kbd>PLAY</kbd>) to choose them in <span class="scr">ASSIGN</span>: <kbd>SELECT</kbd> moves to a control, <kbd>REC</kbd> opens its list and takes a parameter, <kbd>HOME</kbd> goes back. <kbd>EDIT</kbd> again switches between <span class="scr">ASSIGN</span> and <span class="scr">MATRIX</span>. The first two lines of each list are <span class="scr">DEFAULT</span> (the control's factory choice) and <span class="scr">SMART</span>: the control follows the patch and takes the parameter that fits it, osc 1's pulse width if the patch uses a pulse wave, else the FM amount, else the sync (pulse width if none is used). It is chosen anew at every patch change, and the page shows SMART before the parameter's name. Then come <span class="scr">PRESET</span>, <span class="scr">TEMPO</span>, <span class="scr">VOLUME</span>, <span class="scr">MOD WHEEL</span>, <span class="scr">PLAY OVER</span> and <span class="scr">ARP ON/OFF</span>, then the parameters. From the factory <kbd>SELECT</kbd> is the mod wheel. <span class="scr">PLAY OVER</span> and <span class="scr">ARP ON/OFF</span> are switches: turn right for on, left for off (<span class="scr">ARP ON/OFF</span> brings back the sound's arpeggiator mode, <span class="scr">UP</span> if it had none). The USER knobs and <span class="scr">GLO › ALGO KNOB</span> offer the same choices. Hold <kbd>PLAY</kbd> again to leave. A short press on <kbd>PLAY</kbd> starts or stops the sequencers; holding it leaves a running sequencer running.</p>
+<p>Hold <kbd>PLAY</kbd> for half a second. Now the eight controls (the four knobs, <kbd>SELECT</kbd>, <kbd>PRESET</kbd>, <kbd>ALGO</kbd> and <kbd>MASTER</kbd>) play the parameters you chose for them. Press <kbd>EDIT</kbd> (or <kbd>SHIFT</kbd>+<kbd>PLAY</kbd>) to choose them in <span class="scr">ASSIGN</span>: <kbd>SELECT</kbd> moves to a control, <kbd>REC</kbd> opens its list and takes a parameter, <kbd>HOME</kbd> goes back. <kbd>EDIT</kbd> again switches between <span class="scr">ASSIGN</span> and <span class="scr">MATRIX</span>. The first two lines of each list are <span class="scr">DEFAULT</span> (the control's factory choice) and <span class="scr">SMART</span>: the control follows the patch and takes the parameter that fits it, osc 1's pulse width if the patch uses a pulse wave, else the FM amount, else the sync (pulse width if none is used). It is chosen anew at every patch change, and the page shows SMART before the parameter's name. Then come <span class="scr">PRESET</span>, <span class="scr">TEMPO</span>, <span class="scr">VOLUME</span>, <span class="scr">MOD WHEEL</span>, <span class="scr">PLAY OVER</span> and <span class="scr">ARP ON/OFF</span>, then the parameters. From the factory <kbd>SELECT</kbd> is the mod wheel. <span class="scr">PLAY OVER</span> and <span class="scr">ARP ON/OFF</span> are switches: turn right for on, left for off (<span class="scr">ARP ON/OFF</span> brings back the sound's arpeggiator mode, <span class="scr">UP</span> if it had none). The USER knobs and <span class="scr">GLO › LOOK &amp; FEEL › ALGO KNOB</span> offer the same choices. Hold <kbd>PLAY</kbd> again to leave. A short press on <kbd>PLAY</kbd> starts or stops the sequencers; holding it leaves a running sequencer running.</p>
 <table class="keys">
-<tr><td><kbd>SHIFT</kbd></td><td>hold <kbd>OCT−</kbd> for half a second</td></tr>
+<tr><td><kbd>SHIFT</kbd></td><td>hold <kbd>OCT−</kbd> for 0.3 seconds</td></tr>
 <tr><td><kbd>SHIFT</kbd>+<kbd>HOME</kbd></td><td>undo (the last change of a sound)</td></tr>
 <tr><td><kbd>OCT−</kbd>+<kbd>OCT+</kbd></td><td>panic: hold both briefly. Everything fades out: notes, HOLD, the sequencers, and reverb, delay and shimmer are emptied.</td></tr>
 <tr><td><kbd>SHIFT</kbd>+<kbd>SEQ</kbd></td><td>stop the sequencers</td></tr>
@@ -104,7 +107,7 @@
 </table>
 </section><section class="panel" id="edit"><h3><span class="n">3</span>Change a sound and save it</h3>
 <div class="with-shot"><div>
-<p>The menu buttons are <kbd>FX</kbd> <kbd>SEL</kbd> <kbd>ENV</kbd> <kbd>LFO</kbd> <kbd>EDIT</kbd> <kbd>ARP</kbd> and <kbd>GLO</kbd>. Each opens a page of blocks. The block shown belongs to the four knobs; the tabs below it name the others (<span class="scr">GLO › BLOCK VIEW</span> <span class="scr">STACK</span> shows the next block instead).</p>
+<p>The menu buttons are <kbd>FX</kbd> <kbd>SEL</kbd> <kbd>ENV</kbd> <kbd>LFO</kbd> <kbd>EDIT</kbd> <kbd>ARP</kbd> and <kbd>GLO</kbd>. Each opens a page of blocks. The block shown belongs to the four knobs; the tabs below it name the others.</p>
 <ul>
 <li><kbd>SELECT</kbd> steps to the next block. Pressing <kbd>FX</kbd>, <kbd>ENV</kbd> or <kbd>LFO</kbd> again does the same.</li>
 <li>At the end you find <span class="scr">EDIT</span> with even more parameters, and <span class="scr">BACK</span>.</li>
@@ -141,57 +144,69 @@
 <p>Press <kbd>SEQ</kbd>. The white keys are now the steps, 16 at a time. <kbd>OCT−</kbd> / <kbd>OCT+</kbd> show the next 16.</p>
 <ul>
 <li><strong>Tap</strong> a white key to switch a step on or off.</li>
-<li><strong>Hold</strong> a step to hear it. Its sequence pauses while you hold it.</li>
+<li><strong>Hold</strong> a step (0.3 seconds) to hear and edit it. Its sequence pauses while you hold it.</li>
 <li><strong>Hold and turn</strong> to change the step: <span class="scr">EVENT</span>, <span class="scr">LENGTH</span>, <span class="scr">ALIGN</span>, <span class="scr">VEL</span>, <span class="scr">OFFSET</span>.</li>
-<li>With no step held, the knobs set the pattern's length (16, 32 or 64), its speed, the pattern number, <span class="scr">CLEAR</span> / <span class="scr">UNDO</span> (<kbd>K4</kbd> right / left, <kbd>REC</kbd> confirms) and the base note.</li>
+<li>With no step held, <kbd>SELECT</kbd> walks through the steps; while stopped you hear them. <kbd>K1</kbd> sets the pattern's length (16, 32 or 64), <kbd>K2</kbd> the base note (<span class="scr">KEY</span>), <kbd>K3</kbd> the pattern number, <kbd>K4</kbd> is <span class="scr">CLEAR</span> / <span class="scr">UNDO</span> (right / left, <kbd>REC</kbd> confirms).</li>
+<li><kbd>EDIT</kbd> opens the pattern's list: save, copy, the speed (<span class="scr">DIV</span>), <span class="scr">SWING</span>, <span class="scr">METRONOME</span> and more.</li>
 <li><kbd>PLAY</kbd> starts and stops.</li>
 </ul>
 </div>
-<figure><img class="shot" src="img/screen-sequencer.png" width="240" height="240" alt="The Hybrid Sequencer’s piano roll while a step is held and its length is changed"><br>The Hybrid Sequencer</figure>
+<figure><img class="shot" src="img/screen-sequencer.png" width="240" height="240" alt="The Hybrid Sequencer page: the pattern’s notes, the chosen step 7 with its note A4, and length, key, pattern and clear"><br>The Hybrid Sequencer</figure>
 </div>
 <p><strong>Chord steps:</strong> hold a step, turn <span class="scr">EVENT</span> to <span class="scr">CHORD</span> and let go. Tap up to six notes. <kbd>REC</kbd> keeps the chord, <kbd>HOME</kbd> cancels.</p>
-<p><strong>Play it from the keys:</strong> a step's <span class="scr">EVENT</span> can also be a finger. <span class="scr">FING 1</span> to <span class="scr">FING 8</span> play the notes you hold on the keys, <span class="scr">F POLY</span> plays all of them. So the pattern follows your hands. With <span class="scr">KEY LATCH</span> (in the sequencer's <span class="scr">EDIT</span> list) your chord keeps playing after you let go. <span class="scr">PATCH ARP</span> is on as standard: chord and <span class="scr">F POLY</span> steps then run through the sound's arpeggiator.</p>
+<p><strong>Play it from the keys:</strong> a step's <span class="scr">EVENT</span> can also be a finger. <span class="scr">FING 2</span> to <span class="scr">FING 8</span> play the notes you hold on the keys (<span class="scr">NOTE</span> follows the lowest one), <span class="scr">F POLY</span> plays all of them. So the pattern follows your hands. With <span class="scr">KEY LATCH</span> (in the sequencer's <span class="scr">EDIT</span> list) your chord keeps playing after you let go. <span class="scr">PATCH ARP</span> is on as standard: chord and <span class="scr">F POLY</span> steps then run through the sound's arpeggiator.</p>
 <p><strong>Play over it:</strong> <span class="scr">PLAY OVER</span> (in the sequencer's <span class="scr">EDIT</span> list, or <kbd>REC</kbd> held for a second on the HOME screen) lets the keys play the sound over the running sequence. In <span class="scr">LAYER</span> it switches both parts.</p>
-<p><strong>Record:</strong> press <kbd>REC</kbd>, then <kbd>PLAY</kbd>, and play along with the click. You get two bars of count-in first (<span class="scr">GLO › SEQ › PRECOUNT</span>: off, 1 or 2). With <span class="scr">REC QUANT OFF</span> your timing is kept as you played it. While recording, <kbd>OCT−</kbd> / <kbd>OCT+</kbd> change the keyboard's octave, and the page follows the step that plays.</p>
+<p><strong>Record live:</strong> press <kbd>REC</kbd> (the page reads <span class="scr">LIVE REC</span>), then <kbd>PLAY</kbd>, and play along with the click. You get two bars of count-in first (<span class="scr">GLO › SEQ › PRECOUNT</span>: off, 1 or 2). With <span class="scr">REC QUANT OFF</span> your timing is kept as you played it. While recording, <kbd>OCT−</kbd> / <kbd>OCT+</kbd> change the keyboard's octave, and the page follows the step that plays. <span class="scr">EDIT › METRONOME</span> switches the click off; the count-in always clicks.</p>
+<p><strong>Record step by step:</strong> <kbd>SHIFT</kbd>+<kbd>REC</kbd> switches between <span class="scr">LIVE REC</span> and <span class="scr">STEP REC</span>; <kbd>REC</kbd> alone uses the mode you had last. In <span class="scr">STEP REC</span>, play a key: the step is written and the cursor moves on. On a step that already has a note, the note is replaced and the cursor stays. <kbd>SELECT</kbd> moves the cursor, so you can leave steps empty. <kbd>K1</kbd> chooses a note or a chord, <kbd>K2</kbd> the length, <kbd>K3</kbd> the velocity. <kbd>PLAY</kbd> plays up to the cursor, <kbd>SHIFT</kbd>+<kbd>HOME</kbd> takes the last step back.</p>
+<p><strong>Swing:</strong> with <span class="scr">EDIT › SWING SRC</span> on <span class="scr">PATCH</span> the sequencers and the drums swing as the sound's arpeggiator does; on <span class="scr">SEQ</span> they, and the arpeggiator, take the value of <span class="scr">SWING</span> below it.</p>
 <h4>Drums</h4>
-<p>Press <kbd>SEQ</kbd> again to move on to <span class="scr">SEQ B</span>, the pattern launcher and the drum machine. On the drum page the black keys choose one of 11 instruments: <span class="scr">BD SD LT MT HT RS CP CH OH CY CB</span>. The white keys are its steps. <kbd>REC</kbd> records, <kbd>SHIFT</kbd>+black key clears an instrument. <kbd>SELECT</kbd> sets the drums' level, shown in the title. Shape the kit under <span class="scr">EDIT › DRUM KIT</span>: a new kit starts with the 909 bass drum and the sampled hi-hats, the rest is 808.</p>
-<p><span class="scr">GLO › SEQ › DRUM OUT</span> sends the drum hits out over MIDI on the drum channel. In the launcher, <span class="scr">MUTE</span> on a row without a sound of its own (a MIDI-only sequencer) mutes its MIDI notes.</p>
+<p>Press <kbd>SEQ</kbd> again to move on to <span class="scr">SEQ B</span>, the pattern launcher and the drum machine; hold it for half a second to go straight to the drums. The black keys choose one of 11 instruments: <span class="scr">BD CP SD CH OH LT MT HT RS CY CB</span>. The white keys are its steps: tap for on or off, hold and turn to edit.</p>
+<ul>
+<li><kbd>REC</kbd> records. <kbd>SELECT</kbd> chooses the instrument too, or walks through the steps (<span class="scr">EDIT › SELECT</span>).</li>
+<li><strong>Mute:</strong> <kbd>OCT−</kbd> + an instrument's black key. While recording, the same keys erase it.</li>
+<li><kbd>SHIFT</kbd>+<kbd>ALGO</kbd> sets the drums' level.</li>
+<li><strong>The kit:</strong> <kbd>SEL</kbd> opens the chosen instrument's sound (<span class="scr">SOUND</span>: level, tune, decay, attack or the kick's sweep; <span class="scr">VOICE</span>: tone, model, pan, send into delay and reverb). <kbd>FX</kbd> opens <span class="scr">BUS</span>: level, drive curve (<span class="scr">DRV</span>) and drive amount (<span class="scr">AMT</span>). <kbd>SEQ</kbd> goes back.</li>
+<li><strong>Models</strong> (<span class="scr">MDL</span>): bass drum <span class="scr">808</span>, <span class="scr">909</span>, <span class="scr">SKT</span> (short and snappy); snare <span class="scr">808</span>, <span class="scr">909</span>, <span class="scr">BRT</span>, <span class="scr">HRD</span>; clap <span class="scr">STD</span>, <span class="scr">CLS</span>, <span class="scr">SNP</span>; hi-hats <span class="scr">SYN</span>, <span class="scr">SMP</span>. A new kit starts with the 909 bass drum and the sampled hi-hats.</li>
+<li><kbd>ENV</kbd> opens <span class="scr">STEP DEFAULTS</span>: accent and length for the steps you add, until you switch off. <span class="scr">EDIT › STEP SOUND</span> switches the sound off while you edit.</li>
+</ul>
+<p><span class="scr">GLO › SEQ › DRUM OUT</span> sends the drum hits out over MIDI on the drum channel.</p>
+<h4>Launcher</h4>
+<p>Between the sequencers and the drums (<kbd>LFO</kbd> on the drum page opens it too). It has 16 rows. A row holds a pattern for <span class="scr">SEQ A</span>, <span class="scr">SEQ B</span> and the drums, and a mode: <span class="scr">REP</span> repeats the row, <span class="scr">1x</span> to <span class="scr">8x</span> plays it that many times and goes on, <span class="scr">NO</span> skips it. <kbd>SELECT</kbd> chooses a row, <kbd>K1</kbd>–<kbd>K3</kbd> its patterns, <kbd>K4</kbd> its mode. <kbd>PLAY</kbd> starts it, or lets it follow at the next bar. Tap one of the three lowest white keys to mute a part at once; hold it and turn a knob for its volume. The rows are gone when you switch off: <kbd>SAVE</kbd> keeps them as a set, and <kbd>SELECT</kbd> turned up past row 1 brings you to the sets. On a column without a sound of its own (a MIDI-only sequencer) the mute works on its MIDI notes.</p>
 <p><kbd>SAVE</kbd> on a sequencer page saves your patterns. <kbd>SHIFT</kbd>+<kbd>HOME</kbd>, or <kbd>K4</kbd> turned left and <kbd>REC</kbd>, undoes a clear or a recording.</p>
 </section><section class="panel" id="parts"><h3><span class="n">5</span>Two parts: layer and split</h3>
 <p>Go to <span class="scr">GLO › MULTI › MODE</span>:</p>
 <ul>
-<li><span class="scr">SINGLE</span>: one sound. <span class="scr">SEQ B</span> then plays external gear over MIDI on <span class="scr">B CHANNEL › OUT</span>: its page turns grey and reads <span class="scr">B MIDI ONLY</span>.</li>
+<li><span class="scr">SINGLE</span>: one sound. <span class="scr">SEQ B</span> then plays external gear over MIDI on <span class="scr">B CHANNEL › OUT</span>: its page turns grey and reads <span class="scr">SEQ B MIDI</span>. Set the channel under <span class="scr">GLO › MIDI › CHANNELS</span>.</li>
 <li><span class="scr">LAYER</span>: two sounds on every key.</li>
 <li><span class="scr">SPLIT</span>: part B below the split point, part A from there up. Set the point under <span class="scr">GLO › MULTI › SPLIT</span>.</li>
-<li><span class="scr">CHANNELS</span>: part B listens on its own MIDI channel, set under <span class="scr">GLO › MIDI › B CHANNEL › IN</span> (<span class="scr">OMNI</span>: every channel).</li>
+<li><span class="scr">CHANNELS</span>: part B listens on its own MIDI channel, set under <span class="scr">GLO › MIDI › CHANNELS › B CHANNEL › IN</span> (<span class="scr">OMNI</span>: every channel).</li>
 </ul>
 <p>Tap <kbd>HOME</kbd> to switch between part A and B, or use <kbd>SHIFT</kbd>+<kbd>A#4</kbd> for A and <kbd>SHIFT</kbd>+<kbd>F#5</kbd> for B. Part B shows in green. The menus, <kbd>PRESET</kbd> and <kbd>SAVE</kbd> work on the part you see.</p>
 <p>Each part has its own sound, its own HOLD and its own Hybrid Sequencer (<span class="scr">SEQ A</span>, <span class="scr">SEQ B</span>). Delay and reverb are shared and set in part A. <kbd>SHIFT</kbd>+<kbd>ALGO</kbd> sets a part's volume (also <span class="scr">GLO › MULTI › VOL A</span> and <span class="scr">VOL B</span>). <kbd>SAVE</kbd> keeps it. <span class="scr">GLO › MULTI › MOD WHEEL</span>: the mod wheel acts on both parts (<span class="scr">A+B</span>) or on part A alone (<span class="scr">A</span>).</p>
 </section><section class="panel" id="midi"><h3><span class="n">6</span>MIDI and Bluetooth</h3>
 <p>The FM-1 talks MIDI over USB, Bluetooth and the TRS jack (the jack is an input).</p>
 <ul>
-<li><span class="scr">GLO › MIDI</span>: <span class="scr">A CHANNEL</span> and <span class="scr">B CHANNEL</span>, each with <span class="scr">IN</span> (the channel the part listens to: off, omni, 1-16) and <span class="scr">OUT</span> (where the part's notes go out: off, 1-16; part A: the keys and SEQ A, part B: SEQ B, the split's lower zone, CHANNELS with part B edited), the drum channel (10 as standard), which inputs listen, the out ports, and the clock: internal, external or master.</li>
-<li>External clock: <span class="scr">CLK LOCK</span> (on as standard) keeps the sequencers, the drums and the launcher on the clock's beat, not only its tempo. <span class="scr">CLK OFFSET</span> (-50 to +50 ms, negative is earlier) shifts against that beat. Two FM-1 over Bluetooth: start around -35 ms and adjust by ear.</li>
+<li><span class="scr">GLO › MIDI › CHANNELS</span>: <span class="scr">A CHANNEL</span> and <span class="scr">B CHANNEL</span>, each with <span class="scr">IN</span> (the channel the part listens to: off, omni, 1-16) and <span class="scr">OUT</span> (where the part's notes go out: off, 1-16; part A: the keys and SEQ A, part B: SEQ B, the split's lower zone, CHANNELS with part B edited), the drum channel (10 as standard). <span class="scr">GLO › MIDI</span> also has the inputs that listen, the out ports, and the clock: internal, external or master.</li>
+<li>External clock: the sequencers, the drums and the launcher stay on the clock's beat, not only its tempo. With <span class="scr">GLO › MIDI › CLOCK › TRANSPORT</span> <span class="scr">OFF</span> they follow the tempo, but the other device's start and stop do nothing. <span class="scr">CLOCK › OFFSET</span> (-50 to +50 ms, negative is earlier) shifts against that beat. Two FM-1 over Bluetooth: start around -35 ms and adjust by ear.</li>
 <li>A sustain pedal works over MIDI (CC 64), for each part on its own channel.</li>
-<li><span class="scr">GLO › MIDI › MIDI CC</span> lists the controller numbers and what each changes. Go onto a line and press <kbd>REC</kbd>, then move a knob on your controller (learn), or choose the number with <kbd>SELECT</kbd> and press <kbd>REC</kbd>. Every parameter can get a number, one number per parameter. The fixed lines (mod wheel, sustain pedal, all notes off, the part volume CCs) cannot be changed. <span class="scr">RESET ALL</span> puts every line back. A remapped controller moves its parameter like the knob on the device, and the display follows. The list is global and kept by itself.</li>
+<li><span class="scr">GLO › MIDI › MIDI CC › CC LIST</span> lists the controller numbers and what each changes. Go onto a line and press <kbd>REC</kbd>, then move a knob on your controller (learn), or choose the number with <kbd>SELECT</kbd> and press <kbd>REC</kbd>. Every parameter can get a number, one number per parameter. At the top are <span class="scr">POT 1</span> to <span class="scr">POT 4</span>: give them four knobs of your controller and they act as <kbd>K1</kbd>–<kbd>K4</kbd> on whatever page is open. The fixed lines (mod wheel, sustain pedal, all notes off, the part volume CCs) cannot be changed. <span class="scr">RESET ALL</span> puts every line back. A remapped controller moves its parameter like the knob on the device, and the display follows. The list is global and kept by itself.</li>
 <li>Bluetooth: switch the FM-1 on first, then your device. Go to <span class="scr">GLO › BLUETOOTH › SEARCH</span>, choose the device and press <kbd>REC</kbd>. Next time it connects by itself. <span class="scr">FORGET</span> clears the list.</li>
 <li>Bluetooth on or off: <span class="scr">GLO › BLUETOOTH</span>.</li>
 <li><span class="scr">GLO › USB HOST</span> (above <span class="scr">BLUETOOTH</span>): plug a USB MIDI keyboard with its own power into the FM-1. Switch Bluetooth off first; then <kbd>K4</kbd> right switches the host on, left off. While the FM-1 is the host it is no USB sound card and the installer page cannot reach it; with a computer plugged in at power-on it stays a device.</li>
 <li>A Program Change on a part's channel loads that sound, as <kbd>PRESET</kbd> does (with Bank Select, from another bank).</li>
+<li><strong>Dumps:</strong> <span class="scr">GLO › MIDI › DUMP</span> sends the patch, a bank or all banks over USB, or receives a bank into a place you choose. <kbd>SHIFT</kbd>+<kbd>SAVE</kbd> sends the current patch at once.</li>
 <li>Under an external MIDI clock the tempo shown is the clock's.</li>
 <li>Over USB the FM-1 is also a sound card: record it straight into your computer. Turn <kbd>MASTER</kbd> well up.</li>
 </ul>
 <h4>Settings worth knowing</h4>
 <table class="keys">
 <tr><td><span class="scr">GLO › AUDIO › LATENCY</span></td><td><span class="scr">LOW</span> plays a touch faster (14 voices), <span class="scr">MED</span> (standard) and <span class="scr">HIGH</span> give you 16.</td></tr>
-<tr><td><span class="scr">GLO › AUDIO</span></td><td><span class="scr">UNI MAX SINGLE</span>, <span class="scr">UNI MAX MULTI</span> and <span class="scr">MONO UNI MAX</span>: how many unison voices a note may take with one part, with two parts and in mono (4, 2 and 6 as standard). <span class="scr">UNISON AUTO</span> (on as standard): chords of unison sounds take fewer voices a note, so every note keeps sounding.</td></tr>
+<tr><td><span class="scr">GLO › AUDIO › VOICES</span></td><td><span class="scr">UNI MAX SINGLE</span>, <span class="scr">UNI MAX MULTI</span> and <span class="scr">MONO UNI MAX</span>: how many unison voices a note may take with one part, with two parts and in mono (4, 2 and 6 as standard). <span class="scr">UNISON AUTO</span> (on as standard): chords of unison sounds take fewer voices a note, so every note keeps sounding.</td></tr>
 <tr><td><span class="scr">GLO › AUDIO › REVERB</span></td><td><span class="scr">HALF32</span> is the standard. <span class="scr">FULL16</span> or <span class="scr">FULL32</span> (it depends on whether Bluetooth was on at start-up) is the bigger reverb. <span class="scr">AUTO</span> switches to HALF when you play a lot.</td></tr>
-<tr><td><span class="scr">GLO › KEY LIGHTS</span></td><td><span class="scr">ON</span>, <span class="scr">NIGHT</span> (everything dimmer) or <span class="scr">OFF</span>.</td></tr>
-<tr><td><span class="scr">GLO › BLOCK VIEW</span></td><td><span class="scr">TABS</span> (standard) or <span class="scr">STACK</span>.</td></tr>
+<tr><td><span class="scr">GLO › LOOK &amp; FEEL</span></td><td><span class="scr">KEY LIGHTS</span>: <span class="scr">ON</span>, <span class="scr">NIGHT</span> (everything dimmer) or <span class="scr">OFF</span>.<br><span class="scr">KEY NOTES</span>: the key lights show the notes sounding (on as standard).<br><span class="scr">HOLD MODE</span>: <span class="scr">LATCH</span> (standard) or <span class="scr">SUSTAIN</span>.<br><span class="scr">BOOT ANIM</span>: the start animation (on as standard).</td></tr>
 <tr><td><span class="scr">GLO › SEQ › PRECOUNT</span></td><td>count-in before recording: off, 1 or 2 bars (2 as standard).</td></tr>
 <tr><td><span class="scr">GLO › SEQ › DRUM OUT</span></td><td>drum hits out over MIDI (off as standard).</td></tr>
-<tr><td><span class="scr">GLO › MIDI › CLK LOCK</span></td><td>on as standard.</td></tr>
-<tr><td><span class="scr">GLO › MIDI › CLK OFFSET</span></td><td>0 ms as standard.</td></tr>
+<tr><td><span class="scr">GLO › MIDI › CLOCK</span></td><td><span class="scr">TRANSPORT</span>: on as standard, an external clock's start and stop also start and stop the sequencers.<br><span class="scr">OFFSET</span>: 0 ms as standard.</td></tr>
 <tr><td><span class="scr">GLO › MIDI › MIDI CC</span></td><td>every line on its own number as standard.</td></tr>
 <tr><td><span class="scr">GLO › AUTO SAVE</span></td><td>off as standard: sounds, patterns and the drum kit are written only by <kbd>SAVE</kbd>.</td></tr>
 </table>
@@ -211,9 +226,9 @@
 </main>
 <footer class="site">
 <p>Not affiliated with or endorsed by the manufacturer of the original; all trademarks belong to their owners.</p>
-<p>InfeKt-FM1 1.26.0 by J0KERPACK. The web installer and the firmware's platform layer use
+<p>InfeKt-FM1 1.32.2 by J0KERPACK. The web installer and the firmware's platform layer use
 <a href="https://github.com/charlesvestal/fm1-base">fm1-base</a> and felucca-bsp (MPL-2.0; Charles Vestal, Leo Kuroshita, Chris Farrell and others;
-<a href="downloads/infekt-fm1-1.26.0-fm1-base-src.tar.gz">their source as built</a>). Bluetooth libraries: JieLi AC79 SDK (Apache-2.0).
+<a href="downloads/infekt-fm1-1.32.2-fm1-base-src.tar.gz">their source as built</a>). Bluetooth libraries: JieLi AC79 SDK (Apache-2.0).
 The optional bootloader is <a href="https://github.com/jvitkauskas/m-bootloader">m-bootloader</a> by Julius Vitkauskas (MIT).
 Display font on the device: Barlow Semi Condensed (The Barlow Project Authors), SIL Open Font License 1.1.
 <a href="downloads/LICENSES/README.txt">Licences</a> · <a href="downloads/CREDITS.txt">Credits</a></p>
