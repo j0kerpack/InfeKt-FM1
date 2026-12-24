@@ -204,3 +204,6 @@ table.keys { margin: 0 0 14px; }
 .news ul.changes { margin: 0; padding-left: 20px; }
 .news ul.changes li { margin-bottom: 6px; }
 .h2note { font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #b4b4bc; }
+/* seasonal, temporary: a Santa hat on the logo's symbol. To remove it, delete this rule (and img/xmas-hat.svg). */
+.logo::after { content: ""; position: absolute; left: 73%; top: -15.2%; width: 24.1%; aspect-ratio: 150 / 130;
+  background: url(../img/xmas-hat.svg) no-repeat center / contain; transform: rotate(14deg); pointer-events: none; }
