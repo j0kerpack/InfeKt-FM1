@@ -44,7 +44,8 @@
 <p><strong>What you hear:</strong> a crackling or harsh distortion on chords, mostly with pads and with sound banks that are programmed very loud.</p>
 <p><strong>Why:</strong> the patch is too loud inside the synth. Chords then clip before the volume knob, so turning <kbd>MASTER</kbd> down does not help.</p>
 <p><strong>What helps:</strong> lower the part volume. Hold <kbd>OCT−</kbd> (that is SHIFT) and turn <kbd>ALGO</kbd> down, to about 50–60. This works for every patch. Then turn <kbd>MASTER</kbd> up instead. You can also lower the patch's own volume and save the patch.</p>
-<p class="small">From 1.19.7 on, the part volume is kept when you press <kbd>SAVE</kbd>.</p>
+<p><strong>Only the drums distort?</strong> Snares and claps are louder than in 1.26.0. On the drum page, <kbd>SHIFT</kbd>+<kbd>ALGO</kbd> lowers the drums' level.</p>
+<p class="small">The part volume is kept when you press <kbd>SAVE</kbd>.</p>
 </div>
 <div class="navbox">
 <h3>The factory sound banks are missing</h3>
@@ -53,10 +54,15 @@
 <p><strong>What helps:</strong> install from the <a href="install.html">Install</a> page with the two boxes ticked, and wait until the page says it is done: the banks are copied after the FM-1 has restarted. Already installed? Open the installer's <em>Patches</em> tab and use the button that installs the factory banks. No reinstall is needed.</p>
 </div>
 <div class="navbox">
-<h3>Notes from the TRS MIDI input sound late</h3>
-<p><strong>What you hear:</strong> with a hardware keyboard on the TRS MIDI input, a note sounds when you release the key instead of when you press it. USB and Bluetooth MIDI are not affected.</p>
-<p><strong>Status:</strong> reported for 1.19.5 (<a href="https://github.com/j0kerpack/InfeKt-FM1/issues/1" rel="noopener">issue 1</a>). 1.19.8 changes how the TRS input is read, as a first fix. It could not be tested on hardware by us yet: please tell us in <a href="https://github.com/j0kerpack/InfeKt-FM1/issues/1" rel="noopener">issue 1</a> whether notes now sound when you press the key. <span class="scr">GLO › ABOUT</span> shows a line <span class="scr">TRS IN</span> with counters that help.</p>
-<p><strong>If notes are still late:</strong> use USB or Bluetooth MIDI where you can.</p>
+<h3>Notes from the TRS MIDI input come late, go missing or hang</h3>
+<p><strong>What you hear:</strong> with a hardware keyboard or controller on the TRS MIDI input, notes sound late, drop out or keep sounding. USB and Bluetooth MIDI are not affected.</p>
+<p><strong>Status:</strong> the part that reads the TRS input was rewritten in 1.31.5 and is included in 1.32.2. Feedback is welcome: please tell us in the <a href="https://github.com/j0kerpack/InfeKt-FM1/issues" rel="noopener">GitHub issues</a> whether your notes arrive correctly now. <span class="scr">GLO › ABOUT</span> shows a line <span class="scr">TRS IN</span> with counters that help.</p>
+<p><strong>If it still happens:</strong> use USB or Bluetooth MIDI where you can.</p>
+</div>
+<div class="navbox">
+<h3>A note keeps sounding</h3>
+<p><strong>When:</strong> you switch <span class="scr">GLO › MULTI › MODE</span> or the arpeggiator while you hold keys and a sequencer or <span class="scr">PLAY OVER</span> is running.</p>
+<p><strong>What helps:</strong> PANIC. Hold <kbd>OCT−</kbd> and <kbd>OCT+</kbd> together briefly: every note ends.</p>
 </div>
 </section>
 <section class="panel">
@@ -69,9 +75,9 @@
 </main>
 <footer class="site">
 <p>Not affiliated with or endorsed by the manufacturer of the original; all trademarks belong to their owners.</p>
-<p>InfeKt-FM1 1.26.0 by J0KERPACK. The web installer and the firmware's platform layer use
+<p>InfeKt-FM1 1.32.2 by J0KERPACK. The web installer and the firmware's platform layer use
 <a href="https://github.com/charlesvestal/fm1-base">fm1-base</a> and felucca-bsp (MPL-2.0; Charles Vestal, Leo Kuroshita, Chris Farrell and others;
-<a href="downloads/infekt-fm1-1.26.0-fm1-base-src.tar.gz">their source as built</a>). Bluetooth libraries: JieLi AC79 SDK (Apache-2.0).
+<a href="downloads/infekt-fm1-1.32.2-fm1-base-src.tar.gz">their source as built</a>). Bluetooth libraries: JieLi AC79 SDK (Apache-2.0).
 The optional bootloader is <a href="https://github.com/jvitkauskas/m-bootloader">m-bootloader</a> by Julius Vitkauskas (MIT).
 Display font on the device: Barlow Semi Condensed (The Barlow Project Authors), SIL Open Font License 1.1.
 <a href="downloads/LICENSES/README.txt">Licences</a> · <a href="downloads/CREDITS.txt">Credits</a></p>
