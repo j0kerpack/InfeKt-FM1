@@ -11,9 +11,9 @@ the Virus will be available again in the future.
 ## What is new in this beta · v1.32.2
 
 - **Step recording**: enter patterns note by note, on a new sequencer screen.
-- **Drum machine**: new kick, snare and clap models (among them a third bass drum, SKT: short and snappy), a mute for every instrument, clearer kit pages.
+- **Drum machine**: new kick, snare and clap models (among them a third bass drum, SKT: short and snappy), clearer kit pages.
 - **Sound fixes**: analog filter modes, LFOs, delay and the colour of the noise.
-- **Swing, metronome switch** and sequencers that catch up after a dropout.
+- **Swing** and a **metronome switch**.
 - **TRS MIDI input**: its reader is rewritten.
 - **MIDI**: dumps from the FM-1, MIDI learn for the four screen knobs, TRANSPORT switch for an external clock.
 - **Key lights** show the notes that are sounding.
