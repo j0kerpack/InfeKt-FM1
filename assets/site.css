@@ -203,3 +203,4 @@ table.keys { margin: 0 0 14px; }
 .news h2 { color: #ff6a60; text-transform: none; }   /* ("v1.26.0" as written) */
 .news ul.changes { margin: 0; padding-left: 20px; }
 .news ul.changes li { margin-bottom: 6px; }
+.h2note { font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #b4b4bc; }
