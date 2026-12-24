@@ -36,10 +36,10 @@
 <section class="panel hero">
 <h1 class="sr">InfeKt-FM1</h1>
 <a class="logo" href="index.html" aria-label="j0kerpack's InfeKt-FM1, home"><img src="img/logo.webp" width="560" height="230" alt=""><span class="by" aria-hidden="true">j0kerpack's</span></a>
-<p class="newbeta"><a href="#new">NEW BETA · v1.26.0</a></p>
+<p class="newbeta"><a href="#new">NEW BETA · v1.32.2</a></p>
 <div class="screens">
 <figure><img src="img/screen-filter-env.png" width="240" height="240" alt="The FM-1's display showing the filter envelope page: attack, decay, sustain and release on four knobs"><figcaption>Filter envelope</figcaption></figure>
-<figure><img src="img/screen-sequencer.png" width="240" height="240" alt="The FM-1’s display showing the Hybrid Sequencer’s piano roll while a step is held and its length is changed"><figcaption>Hybrid Sequencer</figcaption></figure>
+<figure><img src="img/screen-sequencer.png" width="240" height="240" alt="The FM-1’s display showing the Hybrid Sequencer: the pattern’s notes at the top with the playing position under them, the chosen step 7 with its note A4, and length, key, pattern and clear on the four knobs"><figcaption>Hybrid Sequencer</figcaption></figure>
 <figure><img src="img/screen-launcher.png" width="240" height="240" alt="The FM-1's display showing the pattern launcher"><figcaption>Pattern launcher</figcaption></figure>
 </div>
 </section>
@@ -67,25 +67,32 @@
 </section>
 
 <section class="panel news" id="new">
-<h2>New beta · v1.26.0</h2>
+<h2>What is new in this beta · v1.32.2</h2>
 <ul class="changes">
-<li><strong>USB MIDI host</strong>: keyboards and controllers plug straight into the FM-1.</li>
-<li><strong>PLAY OVER</strong>: solo over a running sequence.</li>
-<li><strong>Program Change</strong> with Bank Select.</li>
-<li><strong>Improved sound</strong>, full chords with unison.</li>
-<li><strong>Fewer audio dropouts</strong>.</li>
-<li><strong>Newer FM-1 units</strong>: the screen now shows correctly.</li>
+<li><strong>Step recording</strong>: enter patterns note by note, on a new sequencer screen.</li>
+<li><strong>Drum machine</strong>: new kick, snare and clap models (among them a third bass drum, SKT: short and snappy), a mute for every instrument, clearer kit pages.</li>
+<li><strong>Sound fixes</strong>: analog filter modes, LFOs, delay and the colour of the noise.</li>
+<li><strong>Swing, metronome switch</strong> and sequencers that catch up after a dropout.</li>
+<li><strong>TRS MIDI input</strong>: its reader is rewritten.</li>
+<li><strong>MIDI</strong>: dumps from the FM-1, MIDI learn for the four screen knobs, TRANSPORT switch for an external clock.</li>
+<li><strong>Key lights</strong> show the notes that are sounding.</li>
+<li><strong>HOLD</strong> for MIDI notes too, with a choice of LATCH or SUSTAIN.</li>
+<li><strong>RANDOMIZE</strong> varies the patch you chose.</li>
+<li><strong>m-bootloader 3.1</strong> (optional), now also for newer FM-1 units.</li>
+<li><strong>Screen reader support</strong> (experimental).</li>
 </ul>
+<p><a href="changelog.html">Full changelog</a></p>
 </section>
 
 <section class="panel downloads" id="download">
-<h2>Download 1.26.0 <span class="h2note">(Beta: may have errors · <a href="support.html#known">known issues</a> · <a href="support.html">support</a>)</span></h2>
+<h2>Download 1.32.2 <span class="h2note">(Beta: may have errors · <a href="support.html#known">known issues</a> · <a href="support.html">support</a>)</span></h2>
 <ul class="dl">
-<li><a href="downloads/infekt-fm1_installer_1.26.0.zip">Installer package</a><span class="small"> (2.1 MB)</span><br><span class="small">firmware, installer page for offline use, quickstart, rescue tools</span></li>
-<li><a href="downloads/infekt-fm1-1.26.0-multi-ble.fwsc">Firmware file</a><span class="small"> (629 KB)</span><br><span class="small">the firmware alone: no factory banks or wavetables inside. The firmware fills its space on the FM-1 completely, so they live in the sound memory like your own patches. They are included in the installer package (zip) and the <a href="install.html">Install</a> page.</span></li>
-<li>Quickstart PDF: <a href="downloads/InfeKt-FM1_Quickstart_EN.pdf">English</a><span class="small"> (294 KB)</span> · <a href="downloads/InfeKt-FM1_Quickstart_DE.pdf">Deutsch</a><span class="small"> (297 KB)</span></li>
+<li><a href="downloads/infekt-fm1_installer_1.32.2.zip">Installer package</a><span class="small"> (2.1 MB)</span><br><span class="small">firmware, installer page for offline use, quickstart, rescue tools</span></li>
+<li><a href="downloads/infekt-fm1-1.32.2-multi-ble.fwsc">Firmware file</a><span class="small"> (629 KB)</span><br><span class="small">the firmware alone: no factory banks or wavetables inside. The firmware fills its space on the FM-1 completely, so they live in the sound memory like your own patches. They are included in the installer package (zip) and the <a href="install.html">Install</a> page.</span></li>
+<li>Quickstart PDF: <a href="downloads/InfeKt-FM1_Quickstart_EN.pdf">English</a><span class="small"> (294 KB)</span> · <a href="downloads/InfeKt-FM1_Quickstart_DE.pdf">Deutsch</a><span class="small"> (296 KB)</span></li>
 <li><a href="downloads/LICENSES/README.txt">Licences</a> · <a href="downloads/CREDITS.txt">Credits</a></li>
-<li><a href="downloads/infekt-fm1-1.26.0-fm1-base-src.tar.gz">Source of the MPL-2.0 platform files</a><span class="small"> (1.1 MB)</span> (<a href="downloads/SOURCE.txt">what it is</a>)</li>
+<li><a href="downloads/infekt-fm1-1.32.2-fm1-base-src.tar.gz">Source of the MPL-2.0 platform files</a><span class="small"> (1.1 MB)</span> (<a href="downloads/SOURCE.txt">what it is</a>)</li>
+<li><a href="changelog.html">Changelog</a><span class="small"> and the previous version</span></li>
 </ul>
 </section>
 
@@ -94,7 +101,7 @@
 <ul>
 <li><strong>Oscillators:</strong> three oscillators per voice, plus sub oscillator, noise with colour control and ring modulator. Oscillators 1 and 2 morph continuously from sine through saw to pulse with pulse width. Sync and FM in several modes.</li>
 <li><strong>Wavetables:</strong> the built-in wavetables are original designs made for this project and can be replaced by the user.</li>
-<li><strong>Filters:</strong> two multimode filters (low pass, high pass, band pass, band stop) in four routings from serial to parallel, two analog modes, saturation with several curves, keyfollow.</li>
+<li><strong>Filters:</strong> two multimode filters (low pass, high pass, band pass, band stop) in four routings from serial to parallel, four analog modes, saturation with several curves, keyfollow.</li>
 <li><strong>Envelopes:</strong> filter and amplifier envelope.</li>
 <li><strong>LFOs:</strong> three LFOs with sine, triangle, saw, square, sample &amp; hold, sample &amp; glide and the wavetables as LFO shapes.</li>
 <li><strong>Modulation matrix:</strong> six slots with up to three destinations each, and a very large number of destinations.</li>
@@ -113,13 +120,14 @@
 <h2>Play and arrange</h2>
 <ul>
 <li>Arpeggiator</li>
-<li>Hybrid Sequencer: transposable from the keys, with optional finger assignment for steps and chord steps</li>
-<li>Drum machine with 11 instruments</li>
+<li>Hybrid Sequencer: transposable from the keys, with live and step recording, swing, optional finger assignment for steps and chord steps</li>
+<li>Drum machine with 11 instruments, several models for kick, snare, clap and hi-hats, and a mute for each</li>
 <li>Second sequencer as a MIDI-only sequencer</li>
 <li>MIDI over USB, Bluetooth and the TRS jack; USB host for a MIDI keyboard (with Bluetooth off)</li>
-<li>Sustain pedal, MIDI learn for any parameter (GLO › MIDI › MIDI CC)</li>
+<li>Sustain pedal, MIDI learn for any parameter and for the four screen knobs (GLO › MIDI › MIDI CC)</li>
 <li>Drum hits out over MIDI</li>
 <li>Clock lock to an external MIDI clock</li>
+<li>MIDI dumps of patches and banks</li>
 <li>Web editor and patch manager for your own banks</li>
 </ul>
 </div>
@@ -171,9 +179,9 @@
 </main>
 <footer class="site">
 <p>Not affiliated with or endorsed by the manufacturer of the original; all trademarks belong to their owners.</p>
-<p>InfeKt-FM1 1.26.0 by J0KERPACK. The web installer and the firmware's platform layer use
+<p>InfeKt-FM1 1.32.2 by J0KERPACK. The web installer and the firmware's platform layer use
 <a href="https://github.com/charlesvestal/fm1-base">fm1-base</a> and felucca-bsp (MPL-2.0; Charles Vestal, Leo Kuroshita, Chris Farrell and others;
-<a href="downloads/infekt-fm1-1.26.0-fm1-base-src.tar.gz">their source as built</a>). Bluetooth libraries: JieLi AC79 SDK (Apache-2.0).
+<a href="downloads/infekt-fm1-1.32.2-fm1-base-src.tar.gz">their source as built</a>). Bluetooth libraries: JieLi AC79 SDK (Apache-2.0).
 The optional bootloader is <a href="https://github.com/jvitkauskas/m-bootloader">m-bootloader</a> by Julius Vitkauskas (MIT).
 Display font on the device: Barlow Semi Condensed (The Barlow Project Authors), SIL Open Font License 1.1.
 <a href="downloads/LICENSES/README.txt">Licences</a> · <a href="downloads/CREDITS.txt">Credits</a></p>
