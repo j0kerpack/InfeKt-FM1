@@ -194,7 +194,7 @@ table.keys { margin: 0 0 14px; }
 @media (max-width: 760px) { .frame.emu { height: auto; aspect-ratio: 390 / 640; } }
 
 /* (1.26.0) the new beta's marker in the hero and the changelog section (rebuild/packaging/changelog.md) */
-.hero .newbeta { margin: 14px 0 0; }
+.hero .newbeta { margin: 14px 0 22px; }
 .hero .newbeta a { display: inline-block; padding: 6px 14px; border-radius: 999px; border: 1px solid #ff3b33;
   background: linear-gradient(180deg, #e0141c, #a50e14); color: #fff; font-weight: 800; font-size: 15px;
   letter-spacing: .08em; text-decoration: none; box-shadow: 0 0 18px rgba(224, 20, 28, .45); }
