@@ -207,3 +207,19 @@ table.keys { margin: 0 0 14px; }
 /* seasonal, temporary: a Santa hat on the logo's symbol. To remove it, delete this rule (and img/xmas-hat.svg). */
 .hero .logo::after { content: ""; position: absolute; left: 73%; top: -15.2%; width: 24.1%; aspect-ratio: 150 / 130;
   background: url(../img/xmas-hat.svg) no-repeat center / contain; transform: rotate(14deg); pointer-events: none; }
+/* seasonal, temporary: falling snow behind nothing, over everything (no clicks caught). To remove it, delete from here
+   to the end of the file. Two layers of tiled dots that move down by one tile each loop; off for reduced motion. */
+body::before, body::after { content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+body::before { opacity: .75;
+  background-image: radial-gradient(2px 2px at 30px 40px, #fff 60%, transparent), radial-gradient(3px 3px at 150px 90px, #fff 60%, transparent),
+    radial-gradient(2px 2px at 250px 200px, #fff 60%, transparent), radial-gradient(3px 3px at 90px 260px, #fff 60%, transparent),
+    radial-gradient(2px 2px at 200px 330px, #fff 60%, transparent), radial-gradient(2px 2px at 320px 20px, #fff 60%, transparent);
+  background-size: 360px 380px; animation: snow-a 14s linear infinite; }
+body::after { opacity: .45;
+  background-image: radial-gradient(1.5px 1.5px at 60px 30px, #fff 60%, transparent), radial-gradient(1.5px 1.5px at 190px 140px, #fff 60%, transparent),
+    radial-gradient(2px 2px at 110px 210px, #fff 60%, transparent), radial-gradient(1.5px 1.5px at 240px 60px, #fff 60%, transparent),
+    radial-gradient(1.5px 1.5px at 20px 150px, #fff 60%, transparent);
+  background-size: 270px 250px; animation: snow-b 23s linear infinite; }
+@keyframes snow-a { to { background-position: 60px 380px; } }
+@keyframes snow-b { to { background-position: -40px 250px; } }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { display: none; } }
