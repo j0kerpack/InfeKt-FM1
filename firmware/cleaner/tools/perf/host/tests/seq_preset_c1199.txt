@@ -249,8 +249,9 @@ release PLAY
 wait 300
 said Play mode OFF
 viewis 0
-echo == SINGLE: SEQ B's page is MIDI only, no patch
-mxmode 0
+echo == SINGLE (HYB_MIDIPART 0; else SINGLE+MIDI): SEQ B's page is MIDI only, no patch
+# (1.27.11: SEQ B's MIDI-only page in SINGLE+MIDI alone; 1.32.0, HYB_MIDIPART 0: in SINGLE again: "mxmode seqb")
+mxmode seqb
 sqbcyc 1
 tap SEQ
 wait 300

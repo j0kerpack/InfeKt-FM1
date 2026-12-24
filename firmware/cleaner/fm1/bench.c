@@ -5,6 +5,8 @@
  * the flash and from the RAM. Built with the engine's flags (fm1.toml o2), so its code is the engine's kind.
  * Each test runs short (well under a block) and many times; the least is kept, a run the audio did not interrupt. */
 #ifdef HYB_BENCH                         /* (fm1.toml o2_cflags: the benchmark built in; off, nothing of it) */
+/* (cost, 1.27.14) HYB_BENCH: cannot be flipped alone in the Bluetooth two-part build: its link fails (the flash ~59.6 KB
+ * over, RAM code 164 B over, .bss over: bench_big.inc's tables); not measured */
 #include <stdint.h>
 #include "bench.h"
 

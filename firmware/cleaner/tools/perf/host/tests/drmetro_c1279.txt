@@ -1,0 +1,108 @@
+# requires: multi
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.9 (a player's wish): the drums' EDIT > METRONOME ON / OFF (GLO's settings, set.ck_fl CK_FL_NOMET). OFF: no
+# click in RECORD (1.27.10: PRECOUNT's count clicks always); the count's timing, RECORD's recording unchanged. ON (as shipped, and
+# what an older settings object reads): as precount_drum. Kept over a reboot. 140 BPM, a beat 128 ticks
+# (1.31.3, HYB_PCTITLE: counting in the strip reads "PRECOUNT" and the count alone; up to 1.31.2 "LIVE REC  P1 COUNT 1.1" / "DRUM REC  P1 COUNT 1.1")
+gl47
+wait 1500
+listen
+bpm 140
+tap GLO
+wait 200
+glopos SEQ
+tap REC
+wait 200
+glopos PRECOUNT
+tap REC
+wait 200
+turn SELECT 1
+wait 100
+tap REC
+wait 200
+glolcdis SEQ 1_BAR
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+echo == the list: METRONOME ON as shipped, REC: OFF
+tap EDIT
+wait 300
+turn SELECT 6
+wait 100
+selcdis DRUM_EDIT METRONOME_ON
+tap REC
+wait 200
+said METRONOME OFF
+selcdis DRUM_EDIT METRONOME_OFF
+tap EDIT
+wait 200
+seonis 0
+echo == OFF: RECORD with PRECOUNT: the count's clicks (1.27.10), none after; the count as long; a hit recorded
+tap REC
+wait 300
+said Record ON
+mcclr
+press PLAY
+release PLAY
+wait 100
+ckis 1 neg
+lcdis PRECOUNT 1.1
+wait 1590
+lcdis PRECOUNT 1.4
+midi 99 26 7F
+wait 20
+draccis 1 2...0.......0...
+wait 70
+ckis 1 pos
+wait 1000
+mcis 4 -512 128
+press PLAY
+release PLAY
+wait 300
+said STOP
+echo == ON again (K4 a detent): the clicks as before
+tap EDIT
+wait 300
+turn SELECT 6
+wait 100
+turn K4 1
+wait 200
+selcdis DRUM_EDIT METRONOME_ON
+tap EDIT
+wait 200
+tap REC
+wait 300
+said Record ON
+mcclr
+press PLAY
+release PLAY
+wait 1800
+mcis 5 -512 128
+press PLAY
+release PLAY
+wait 300
+echo == OFF, stored by itself, kept over a reboot
+tap EDIT
+wait 300
+turn SELECT 6
+wait 100
+tap REC
+wait 200
+selcdis DRUM_EDIT METRONOME_OFF
+tap EDIT
+wait 200
+tap HOME
+wait 3000
+edzero
+reboot
+wait 1500
+seqlast 2
+tap SEQ
+wait 300
+tap EDIT
+wait 300
+turn SELECT 6
+wait 100
+selcdis DRUM_EDIT METRONOME_OFF

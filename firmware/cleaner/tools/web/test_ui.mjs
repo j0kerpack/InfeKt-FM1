@@ -163,9 +163,9 @@ check("back to German: the guide too", gsec().lang === "de" && /Bedienelemente/.
 const TIPS = {
   de: [/USB-Kabel direkt \(Datenkabel\) · Chrome\/Edge\/Brave · MIDI erlauben/, /Beim Schreiben USB-Kabel nicht abziehen\./,
        // (the page pass after 1.18C48: m-bootloader's text as a title, a list, the warning after a line: its facts)
-       ["Auch m-bootloader installieren", "beim Einschalten PLAY: Rettungsmenü · REC: Update-Modus", "nur FM-1 mit dem ursprünglichen Flash-Chip (Puya)"],
-       ["Offener Bootloader von Julius Vitkauskas (MIT)", "ersetzt den des Herstellers", "bleibt bei Updates", "„Zurück zur Original-Firmware“ stellt den originalen wieder her",
-        "WIPE USER DATA löscht alle gespeicherten Daten", "Neuere FM-1 mit UC25HQ80-Flash (GLO > ABOUT: FLASH B36014): InfeKt-FM1 lehnt m-bootloader dort ab"],
+       ["Auch m-bootloader installieren", "beim Einschalten PLAY halten: Rettungsmenü · REC halten: USB-Download-Modus des Chips (für M-Flasher und die Rettungs-Tools)"],
+       ["Offener Bootloader 3.1 von Julius Vitkauskas (MIT)", "ersetzt den des Herstellers", "bleibt bei Updates", "„Zurück zur Original-Firmware“ stellt den originalen wieder her",
+        "Prüft die Firmware vor jedem Start; ist sie beschädigt, öffnet sich der MIDI-Modus", "Dabei nicht ausschalten: einen halb geschriebenen Bootloader rettet nur noch ein USB_KEY-Dongle"],
        ["m-bootloader auf GitHub"],
        /Per USB · aus InfeKt-FM1, Safe Mode oder anderer Firmware · Gespeichertes kann verloren gehen\./,
        /Oder Hersteller-Updater \(Downloads → PC Software\):/, /Download-Seite des Herstellers/,
@@ -185,9 +185,9 @@ const TIPS = {
        /InfeKt-Format: jeder Patch als Single-Dump \(256 Byte\), dahinter eine eigene Nachricht mit der Erweiterung \(Shimmer\); andere Software überspringt sie\./,
        /Die 16 Sets des Pattern-Launchers \(Reihen, Lautstärken, Drum-Kit, Tempo, Patch A und B als Verweis\): als Datei sichern und in einen Slot laden\. Ein Import schreibt sofort in den Flash des FM-1 \(nur gestoppt\)\./],
   en: [/USB cable direct \(data cable\) · Chrome\/Edge\/Brave · allow MIDI/, /Do not unplug USB while writing\./,
-       ["Also install m-bootloader", "at power-on PLAY: recovery menu · REC: update mode", "only FM-1s with the original flash chip (Puya)"],
-       ["Open bootloader by Julius Vitkauskas (MIT)", "replaces the maker's", "stays through updates", "\"Back to the stock firmware\" restores the original",
-        "WIPE USER DATA erases all saved data", "Newer FM-1s with the UC25HQ80 flash (GLO > ABOUT: FLASH B36014): InfeKt-FM1 refuses m-bootloader there"],
+       ["Also install m-bootloader", "hold PLAY at power-on: recovery menu · hold REC: the chip's USB download mode (for M-Flasher and the rescue tools)"],
+       ["Open bootloader 3.1 by Julius Vitkauskas (MIT)", "replaces the maker's", "stays through updates", "\"Back to the stock firmware\" restores the original",
+        "Checks the firmware before every start; if it is damaged, MIDI mode opens", "Do not switch off meanwhile: only a USB_KEY dongle rescues a half-written bootloader"],
        ["m-bootloader on GitHub"],
        /Over USB · from InfeKt-FM1, safe mode or another firmware · saved data may be lost\./,
        /Or the maker's updater \(Downloads → PC Software\):/, /the maker's download page/,
@@ -231,6 +231,9 @@ for (const L of ["de", "en"]) {
         $("i-mbootopt").querySelector('.tipt a[href="https://github.com/jvitkauskas/m-bootloader"][target="_blank"]') &&
         [...d.querySelectorAll(".tipb")].every((b) => b.getAttribute("aria-expanded") === "false" && b.getAttribute("aria-controls") &&
           $(b.getAttribute("aria-controls")) && b.getAttribute("aria-label")));
+  // (m-bootloader 3.1: on both flash chips, no wipe item any more: the former notices are gone)
+  check(`${L}: no notice left that m-bootloader is for the older flash chip only`, /UC25HQ80/.test(tt) &&
+        !/lehnt (ihn|m-bootloader dort) ab|refuses (it|m-bootloader)|WIPE USER DATA|Puya/.test(tt + $("i-mbootopt").textContent));
   const lt = licText(), lmiss = LIC[L].filter((re) => !re.test(lt));
   check(`${L}: the footer one line, the attributions and licences behind it${lmiss.length ? " MISSING " + lmiss.join(", ") : ""}`,
         !lmiss.length && !$("f-lic").open && /fm1-base and felucca-bsp|fm1-base und felucca-bsp/.test($("f-lic").querySelector("summary").textContent) &&
@@ -405,9 +408,9 @@ check(`installed: ${$("i-status").textContent}, bar ${$("i-bar").value}`, /^Fert
 await until(() => w.infekt.DEV.state === "ok", 8000);
 check(`the header shows the new version: ${lcd()}`, new RegExp("InfeKt-FM1 " + VRE).test(lcd()) && !w.infekt.DEV.writing);
 
-// ---- the update mode (REC held while switching on with m-bootloader): found, then resumed ----
+// ---- the update mode (the update loader, or m-bootloader's MIDI mode: both ota-FM-1_900): found, then resumed ----
 dev.down();
-dev.up("ota-FM-1_1");
+dev.up("ota-FM-1_900");
 dev.plan = [PROD];
 await w.infekt.scan();
 check(`update mode: ${lcd()}`, /Update-Modus/.test(lcd()) && !$("i-updmode").hidden);

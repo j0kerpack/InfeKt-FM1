@@ -1,0 +1,97 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.35 (the owner: the top row's LEDs glow faintly; the velocity probe's pull-up on their line): the top row's
+# probe (plat_probe) quiet while nothing needs that row's sensed velocity: GLO > VELOCITY OFF, unless a drums' page
+# takes its accents RAW (DRUM ACC RAW, as shipped) or CALIBRATE is open. probeis: the app's state (the host's probe
+# model reads regardless). The top row's keys still play, at FIXED (here 127): STEP RECORD writes it
+gl47
+wait 1500
+listen
+autosave 0
+probeis 1
+echo == VELOCITY OFF (K4 on GLO's VELOCITY): quiet on HOME
+tap GLO
+wait 300
+glopos VELOCITY
+spin K4 1
+wait 300
+probeis 0
+tap HOME
+wait 300
+probeis 0
+echo == the drums' page with DRUM ACC RAW (shipped): on; HOME: quiet
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+viewis 11
+probeis 1
+tap HOME
+wait 300
+probeis 0
+echo == DRUM ACC VELOCITY (FIXED for the accents too): the drums' page quiet
+tap GLO
+wait 300
+glopos VELOCITY
+tap REC
+wait 300
+turn SELECT 4
+wait 100
+tap REC
+wait 300
+said VELOCITY
+tap HOME
+wait 300
+tap HOME
+wait 300
+viewis 0
+tap SEQ
+wait 300
+viewis 11
+probeis 0
+tap HOME
+wait 300
+echo (1.30.7: CALIBRATE's case in vcal_kept_c1307, HYB_VCAL alone)
+echo == the top row's key (D5, w12) and a lower one (C4, w4) in STEP RECORD: both at FIXED 127
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+viewis 10
+spin K4 1
+wait 100
+tap REC
+wait 300
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srcis 1 1 0
+key w12 down 30
+wait 120
+key w12 up
+wait 80
+key w4 down 30
+wait 120
+key w4 up
+wait 80
+srcis 1 3 0
+sqvelis 1 127
+sqvelis 2 127
+tap REC
+wait 300
+tap HOME
+wait 300
+echo == VELOCITY ON again: on
+tap GLO
+wait 300
+glopos VELOCITY
+spin K4 1
+wait 300
+probeis 1
+tap HOME
+wait 300
+probeis 1

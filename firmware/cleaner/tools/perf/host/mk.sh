@@ -24,6 +24,7 @@ EOT
 { printf '%s\n' '#include <stdint.h>' 'static void host_midi_tap(uint32_t pkt, uint32_t to);' \
     '#define plat_midi_send(p, t) host_midi_tap(p, t)   /* (hostcmd.c: the notes out counted, "bal") */' \
     '#define app_render app_render_dut                  /* (hostcmd.c: the output hashed, "ohash") */' \
+    '#define app_out app_out_dut                        /* (hostcmd.c, 1.31.7: SYNC OUT watched, "sois") */' \
     'static void host_sx_tap(const uint8_t *f, uint32_t n);' \
     '#define plat_sysex_send(f, n) host_sx_tap(f, n)    /* (hostcmd.c: the SysEx out kept, "wsx") */' \
     'static void host_leds_tap(uint32_t b, uint32_t k);' \

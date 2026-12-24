@@ -1,0 +1,99 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.9: the kit's SEL > VOICE block, K2's label: "MODEL" did not fit its column in FONT_M (1.30.7 ran into TONE,
+# 1.30.8 cut at its left edge); now the row's own short form "MDL" (as DRV, AMT, RST). The drawn columns' labels keep
+# the whole word for the reader ("rdf": as before). inkrows: no ink in the label rows over the cells' seam (x 60-70;
+# 1.30.8 "MODEL" reached x 63). Screenshots for the look: kit_mdl_*.png (BD: no TONE; SD, OH: TONE; MT: SWEEP; RST K4)
+wait 1500
+listen
+autosave 0
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+echo == bd: SEL > VOICE
+tapkey b0 100
+wait 300
+tap FX
+wait 300
+tap SEL
+wait 300
+spin SELECT 1
+wait 300
+rdf
+inkrows 60,70,135,150 -1 -1
+shot kit_mdl_bd.png
+tap HOME
+wait 300
+tap SEQ
+wait 300
+viewis 11
+echo == sd: SEL > VOICE
+tapkey b2 100
+wait 300
+tap FX
+wait 300
+tap SEL
+wait 300
+spin SELECT 1
+wait 300
+rdf
+inkrows 60,70,135,150 -1 -1
+shot kit_mdl_sd.png
+tap HOME
+wait 300
+tap SEQ
+wait 300
+viewis 11
+echo == oh: SEL > VOICE
+tapkey b4 100
+wait 300
+tap FX
+wait 300
+tap SEL
+wait 300
+spin SELECT 1
+wait 300
+rdf
+inkrows 60,70,135,150 -1 -1
+shot kit_mdl_oh.png
+tap HOME
+wait 300
+tap SEQ
+wait 300
+viewis 11
+echo == mt: SEL > VOICE
+tapkey b6 100
+wait 300
+tap FX
+wait 300
+tap SEL
+wait 300
+spin SELECT 1
+wait 300
+rdf
+inkrows 60,70,135,150 -1 -1
+shot kit_mdl_mt.png
+tap HOME
+wait 300
+tap SEQ
+wait 300
+viewis 11
+echo == cy: SEL > VOICE
+tapkey b9 100
+wait 300
+tap FX
+wait 300
+tap SEL
+wait 300
+spin SELECT 1
+wait 300
+rdf
+inkrows 60,70,135,150 -1 -1
+shot kit_mdl_cy.png
+tap HOME
+wait 300
+tap SEQ
+wait 300
+viewis 11

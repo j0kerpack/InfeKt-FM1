@@ -1,0 +1,59 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.5 (the owner's decision, v1.27.4.md item 8, option a): an arp sequencer FING n step whose finger is not held
+# plays what FING 1 would (the lowest input note + OFFSET; the BASE NOTE with no key held), no longer silent. With the
+# finger held: its note, as before. FING POLY unchanged (it plays the input notes, the BASE NOTE with none held)
+wait 1500
+listen
+bpm 120
+sqset 0 1 -
+sqset 0 5 -
+sqset 0 9 -
+sqset 0 13 -
+sqset 0 3 4
+sqset 0 7 3 2
+echo == no key held: FING 3 (step 3) and FING 2 +2 (step 7) play the BASE NOTE (+ OFFSET)
+sqnclr
+press PLAY
+release PLAY
+wait 450
+sqlast 0 60
+sqlastat 0 3 0
+wait 500
+sqlast 0 62
+sqlastat 0 7 0
+sqnis 0 2 -
+press PLAY
+release PLAY
+wait 300
+echo == one key held (F3): both fall back to it
+key w0 down
+wait 100
+sqnclr
+press PLAY
+release PLAY
+wait 450
+sqlast 0 53
+wait 500
+sqlast 0 55
+sqnis 0 2 -
+press PLAY
+release PLAY
+wait 300
+echo == three keys held (F3 G3 A3): their own fingers, as before
+key w1 down
+key w2 down
+wait 100
+press PLAY
+release PLAY
+wait 450
+sqlast 0 57
+wait 500
+sqlast 0 57
+press PLAY
+release PLAY
+key w0 up
+key w1 up
+key w2 up
+wait 300

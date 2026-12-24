@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
+# (1.31.6: the STACK pictures and the BLOCK VIEW line need a simulator built with HOST_CFLAGS=--cflag=-DHYB_BVSTACK=1)
 # (1.19.36) shots.py HOST_BINARY OUTDIR: the ENV menu walked from its first block to its last and back (AMP ENV, FILT
 # ENV, SLOPES; SELECT stops at SLOPES: no EDIT list) in BLOCK VIEW TABS ("t") and STACK ("s"), rendered by the host
 # simulator: OUTDIR/<view>_env_<n>.png (240 x 240), OUTDIR/3x/ (nearest-neighbour), the film strips

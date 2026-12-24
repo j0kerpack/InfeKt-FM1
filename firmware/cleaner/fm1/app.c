@@ -62,6 +62,282 @@
 #define SY_UNI_CAP                       /* (the unison caps and UNISON FIRST, both builds: fm1.toml o2_cflags) */
 #endif
 #include "synth.h"
+#ifdef HYB_MULTI
+#ifdef HYB_PARTC                         /* (1.26.6: Part C, sy_partc.h: a third, monophonic voice on a MIDI channel of its
+                                          * own; a test build's; no settings stored. OFF by default since 1.27.22, the
+                                          * owner's decision: --cflag=-DHYB_PARTC for every unit (fw_build.sh, HOST_CFLAGS)
+                                          * puts it back. Its cost on (1.27.22): flash +2,540 B, RAM code +60 B,
+                                          * .hiram +1,172 B; docs/dump-switch.md's table) */
+#define PARTC_APP
+#endif
+#include "sy_partc.h"
+#ifndef HYB_BOOTANIM                     /* (1.27.23, the owner's wish: the boot animation after the logo and GLO > BOOT
+                                          * ANIM, splash.c bi_anim; ON by default in the two-part builds. 0
+                                          * (--cflag=-DHYB_BOOTANIM=0 for every unit) leaves all of it out: the boot as
+                                          * 1.27.22's. Its cost (1.27.23): flash +1,320 B, RAM 0; dump-switch.md) */
+#define HYB_BOOTANIM 1
+#endif
+#ifndef HYB_MASTERFX                     /* (1.27.25, the owner's wish; an own addition, NOT in the reference, no
+                                          * measurement behind it: its design values are choices) MASTER FX on the
+                                          * final sum (part A + part B + the drums): SAT, EXCITE, WIDTH (FREQ), mf_*;
+                                          * global, stored in the settings object. ON by default in the two-part
+                                          * builds; 0 (--cflag=-DHYB_MASTERFX=0 for every unit) leaves all of it out
+                                          * (MASTER COMP too); dump-switch.md. 0 since 1.32.0 (the owner: held back
+                                          * for the release after next; the stored values kept, mf_kp), and so the
+                                          * three below */
+#define HYB_MASTERFX 0
+#endif
+#ifndef HYB_MASTERCOMP                   /* (1.27.25, the owner's wish; own addition, as HYB_MASTERFX) MASTER COMP: a
+                                          * serial, stereo-linked compressor on the final sum with the drums' detector
+                                          * and gain computer (DC_GC); only with HYB_MASTERFX. 0 leaves it out */
+#define HYB_MASTERCOMP 0
+#endif
+#ifndef HYB_MCOMP_TGT                    /* (1.30.6, the owner's wish) MASTER COMP's target, GLO > AUDIO > MCOMP: ALL (the
+                                          * final sum, as before) or DRUMS (the drums' mix alone, before it is added
+                                          * to the sum: mf_drums). 0 leaves it out: MASTER COMP on the sum, as 1.30.5
+                                          * (built as 1.27.35) */
+#define HYB_MCOMP_TGT 0
+#endif
+#ifndef HYB_MCOMP_VIEW                   /* (1.30.6, the owner's approved mock-up) the MCMP block on the FX page shows the
+                                          * compressor's levels (an IN strip with the threshold, a GR strip, IN / OUT
+                                          * bars: ui.c mcv_*) instead of its four knob drawings. 0: the block as 1.30.5 */
+#define HYB_MCOMP_VIEW 0
+#endif
+#ifndef HYB_KEYNOTES                     /* (1.27.25, the owner's wish; own addition) the key lights show the notes
+                                          * sounding (kn_mask; GLO > KEY NOTES). 0 leaves it out */
+#define HYB_KEYNOTES 1
+#endif
+#ifndef HYB_DUMP                         /* (1.27.14, ON by default since 1.27.27, the owner's decision) MIDI dumps from
+                                          * the device: GLO > MIDI > DUMP (PATCH, BANK, ALL, RECEIVE BANK), SHIFT + SAVE,
+                                          * the bank request by SysEx (dmp_*; docs/dump-switch.md). 0
+                                          * (--cflag=-DHYB_DUMP=0 for every unit) leaves all of it out. Its cost
+                                          * (measured 1.27.27, fw_build.sh): flash +1,520 B (575,888 on, 574,368 off),
+                                          * pool +48 B */
+#define HYB_DUMP 1
+#endif
+#ifndef HYB_STEPREC                      /* (1.27.31, the owner's design) STEP RECORD on the arp sequencer's page: SHIFT +
+                                          * REC, notes entered step by step at a cursor (st_*; docs/v1.27.31.md). 0
+                                          * (--cflag=-DHYB_STEPREC=0 for every unit) leaves it out */
+#define HYB_STEPREC 1
+#endif
+#ifndef HYB_SEQFIND                      /* (1.30.6, the owner's design, docs/later-ideas.md) the arp sequencer's page: SELECT
+                                          * with no step key held scrolls a cursor through the pattern's steps (the
+                                          * step heard while stopped, its key blinking: sq_find), K2 the base note
+                                          * (KEY, SELECT's before), DIV in the pattern's EDIT list. 0: the page as
+                                          * 1.30.5 (built as 1.27.35) */
+#define HYB_SEQFIND 1
+#endif
+#ifndef HYB_CKCATCH                      /* (1.30.7, the owner: tempo almost as important as no crackles; the study
+                                          * build/clock-1.30.6, option A) the shared clock catches up the halves the
+                                          * platform lost (its xrun count: an empty FIFO, a merged interrupt): sq_block
+                                          * adds a block's frames for each, CK_CATCH_N a block at most, CK_CATCH_MAX
+                                          * waiting at most. 0: as 1.30.6 (each lost half a block behind for good) */
+#define HYB_CKCATCH 1
+#endif
+#ifndef HYB_SRKEYS                       /* (1.30.8, the owner) STEP RECORD, stopped: the cursor's step's notes lit on the
+                                          * keys, its key blinking over them (sq_lights). 0: the lights as 1.30.7 */
+#define HYB_SRKEYS 1
+#endif
+#ifndef HYB_DRHOLD                       /* (1.30.8, the owner) the drums' page: a step key's edit look (the frame, its
+                                          * ACCENT .. cells, EDIT STEP) only once held DR_HOLD_MS or a knob turned; a
+                                          * tap toggles the step without it. 0: at once, as 1.30.7. (1.31.2, the
+                                          * owner: a tap must not switch the rows on either page) 2: the arp
+                                          * sequencer's page too (HYB_SQHOLD), both after 300 ms; 1: the drums' alone
+                                          * after 200 ms, as 1.30.8 .. 1.31.1 */
+#define HYB_DRHOLD 2
+#endif
+#ifndef HYB_DRSELK                       /* (1.30.8, the owner) the drums' page: SELECT turned to another instrument, its
+                                          * black key blinks DR_SEL_BLINK (dr_lights). 0: as 1.30.7 */
+#define HYB_DRSELK 1
+#endif
+#ifndef HYB_DRSELST                      /* (1.30.8, the owner) the drums' EDIT > SELECT INSTR / STEP: what SELECT does there
+                                          * (STEP: a step cursor, its key blinking, the view following, the hit heard
+                                          * while stopped; dr_knob). A bit of md_pad (MD_DRSEL), 0 INSTR. 0: as 1.30.7 */
+#define HYB_DRSELST 1
+#endif
+#ifndef HYB_DRCUR                        /* (1.31.1, the owner) the drums' SELECT STEP cursor marked in the overview (ui.c
+                                          * ov_body; needs HYB_DRSELST, no step held): 1 the cursor's cell in the
+                                          * selected row as a step held's (the accent; empty: a dim accent), 2 also a
+                                          * column in the theme's dark accent through the overview at that step.
+                                          * 0: as 1.31.0 (nothing marked) */
+#define HYB_DRCUR 2
+#endif
+#ifndef HYB_SEQTITLE                     /* (1.31.1, the owner) the sequencers' titles short (sq_lcd, seq_state): no DIV
+                                          * ("1x") in any title, no PLAY, the drums' "DRUMS  P1 12 BD" (12: SELECT STEP's
+                                          * cursor, none with SELECT INSTR), the melody page's "SEQ A  P1" / "SEQ  P1" /
+                                          * "SEQ B MIDI  P1"; COUNT as before. 2: as 1 but PLAY on the melody page
+                                          * ("SEQ A  P1 PLAY"). The reader as before (seq_state's run 2). 0: as 1.31.0 */
+#define HYB_SEQTITLE 1
+#endif
+#ifndef HYB_DRSTEPL                      /* (1.31.2, the owner) the drums' step: no step in the title in any state
+                                          * ("DRUMS  P2 BD", also with SELECT STEP), and SELECT STEP's line the step alone
+                                          * ("STEP 12", the instrument stands in the title; ui.c sl_body), so it no longer
+                                          * runs into "TOGGLE: TAP / EDIT: HOLD". The strip while SELECT turns and the
+                                          * reader as before ("STEP  12 BD"). 0: as 1.31.1 */
+#define HYB_DRSTEPL 1
+#endif
+#ifndef HYB_DRDEF                        /* (1.31.3, the owner: "the step defaults ... rather a block with the knobs")
+                                          * the drums' STEP DEFAULTS (ENV on the drums' page) as a block in the kit's
+                                          * look: ACC and LEN alone, no overview, no SELECT line, no step number, no
+                                          * step lights; SELECT chooses the instrument there (also with SELECT STEP);
+                                          * the strip "STEP DEFAULTS" and the instrument (ui.c sd_draw). 0: as 1.31.2 */
+#define HYB_DRDEF 1
+#endif
+#ifndef HYB_PCTITLE                      /* (1.31.3, the owner: "the precount display is a little too small") while
+                                          * PRECOUNT counts in, both sequencer pages' strip "PRECOUNT" and the count
+                                          * ("1.2") alone, in the strip's large font (sq_lcd); up to 1.31.2 "LIVE REC
+                                          * P1 COUNT 1.2" / "DRUM REC  P1 COUNT 1.2" in the smaller ones. 1.31.4 (the
+                                          * owner accepts it): one text for both, seq_state's "PRECOUNT 1.2"; the
+                                          * reader says it so (up to 1.31.3 "P1 COUNT 1.2"). 0: as 1.31.2 */
+#define HYB_PCTITLE 1
+#endif
+#ifndef HYB_SRFONT                       /* (1.31.2, the owner) STEP RECORD's SELECT line (also LIVE REC's and the drums'
+                                          * SELECT STEP's): the step always in FONT_M (ui.c sl_body), no jump between
+                                          * FONT_L (1-9) and FONT_M (10-64, END). 0: as 1.31.1 */
+#define HYB_SRFONT 1
+#endif
+#ifndef HYB_DRGAINS                      /* (1.31.2, the owner: "the snares can all be 6 dB louder", "the claps 3 dB") a
+                                          * fixed output gain at the hit (dr_hit: the level's factor, every model of
+                                          * the instrument, the added ones too): SD x2 (+6.02 dB), CP x1.4125 (+3.0 dB);
+                                          * the stored LEVEL, its range and display unchanged; their sends (delay,
+                                          * reverb) and the bus (drive, the master compressor) get the louder signal.
+                                          * 0: as 1.31.1 */
+#define HYB_DRGAINS 1
+#endif
+#ifndef HYB_ARPLED                       /* (1.31.2, the owner) the ARP button at the other buttons' middle level while the
+                                          * arpeggiator is off (input's lights); up to 1.31.1 it fell to the glow then.
+                                          * On: as before (the middle level, lit ARP_FLASH of each beat). 0: as 1.31.1 */
+#define HYB_ARPLED 1
+#endif
+#ifndef HYB_KITFX                        /* (1.30.8, the owner: "RST in drum FX can go, SEND in its place") the kit's BUS
+                                          * block: K4 the instrument's SEND (as SENDS' K1) instead of RESET; RESET on
+                                          * VOICE's K4 (empty since 1.27.2; RESET's place up to 0.87). 0: as 1.30.7.
+                                          * (1.31.0, the owner: the kit's pages sorted into "per instrument" and
+                                          * "kit-wide") 2: VOICE's K4 the instrument's SEND, BUS LEVEL, DRV, AMT with
+                                          * K4 empty, no SENDS block (FX: BUS alone), RESET taken out for now
+                                          * (HYB_KITVS; only without HYB_DRCOMP, whose SENDS holds C SEND: there 2
+                                          * is 1). 1: as 1.30.8 / 1.30.9 */
+#define HYB_KITFX 2
+#endif
+#ifndef HYB_SPBLINK                      /* (1.30.8, the owner) a sequencer page's SAVE question: REC blinks while it
+                                          * waits (sp_on). 0: as 1.30.7 (REC as the page has it) */
+#define HYB_SPBLINK 1
+#endif
+#ifndef HYB_LNMARK                       /* (1.30.9, the owner) the launcher's eight progress keys, idle: 1 also lights
+                                          * key 5 at the middle level (a half bar's mark, as 1.30.8); 0 (shipped): keys 1
+                                          * and 8 alone, the bar's ends (ln_lights) */
+#define HYB_LNMARK 0
+#endif
+#endif
+#if defined(HYB_BOOTANIM) && !(HYB_BOOTANIM + 0)
+#undef HYB_BOOTANIM
+#endif
+#if defined(HYB_MASTERFX) && !(HYB_MASTERFX + 0)
+#undef HYB_MASTERFX
+#endif
+#if defined(HYB_MASTERCOMP) && (!(HYB_MASTERCOMP + 0) || !defined(HYB_MASTERFX))
+#undef HYB_MASTERCOMP
+#endif
+#if defined(HYB_MCOMP_TGT) && (!(HYB_MCOMP_TGT + 0) || !defined(HYB_MASTERCOMP))
+#undef HYB_MCOMP_TGT
+#endif
+#if defined(HYB_MCOMP_VIEW) && (!(HYB_MCOMP_VIEW + 0) || !defined(HYB_MASTERCOMP))
+#undef HYB_MCOMP_VIEW
+#endif
+#if defined(HYB_KEYNOTES) && !(HYB_KEYNOTES + 0)
+#undef HYB_KEYNOTES
+#endif
+#if defined(HYB_DUMP) && !(HYB_DUMP + 0)
+#undef HYB_DUMP
+#endif
+#if defined(HYB_STEPREC) && !(HYB_STEPREC + 0)
+#undef HYB_STEPREC
+#endif
+#if defined(HYB_SEQFIND) && !(HYB_SEQFIND + 0)
+#undef HYB_SEQFIND
+#endif
+#if defined(HYB_CKCATCH) && !(HYB_CKCATCH + 0)
+#undef HYB_CKCATCH
+#endif
+#if defined(HYB_SPBLINK) && !(HYB_SPBLINK + 0)
+#undef HYB_SPBLINK
+#endif
+#if defined(HYB_KITFX) && !(HYB_KITFX + 0)
+#undef HYB_KITFX
+#endif
+#if defined(HYB_DRSELK) && !(HYB_DRSELK + 0)
+#undef HYB_DRSELK
+#endif
+#if defined(HYB_DRSELST) && !(HYB_DRSELST + 0)
+#undef HYB_DRSELST
+#endif
+#if defined(HYB_DRCUR) && (!(HYB_DRCUR + 0) || !defined(HYB_DRSELST))
+#undef HYB_DRCUR
+#endif
+#if defined(HYB_SEQTITLE) && !(HYB_SEQTITLE + 0)
+#undef HYB_SEQTITLE
+#endif
+#if defined(HYB_DRHOLD) && !(HYB_DRHOLD + 0)
+#undef HYB_DRHOLD
+#endif
+#if defined(HYB_DRSTEPL) && (!(HYB_DRSTEPL + 0) || !defined(HYB_DRSELST))
+#undef HYB_DRSTEPL
+#endif
+#if defined(HYB_SRFONT) && (!(HYB_SRFONT + 0) || !defined(HYB_STEPREC))
+#undef HYB_SRFONT
+#endif
+#if defined(HYB_DRGAINS) && !(HYB_DRGAINS + 0)
+#undef HYB_DRGAINS
+#endif
+#if defined(HYB_ARPLED) && !(HYB_ARPLED + 0)
+#undef HYB_ARPLED
+#endif
+#if defined(HYB_DRDEF) && !(HYB_DRDEF + 0)
+#undef HYB_DRDEF
+#endif
+#ifdef HYB_DRDEF
+#define DR_DEFB sqv.sdef                 /* (1.31.3) STEP DEFAULTS shown as its block */
+#else
+#define DR_DEFB 0
+#endif
+#if defined(HYB_PCTITLE) && !(HYB_PCTITLE + 0)
+#undef HYB_PCTITLE
+#endif
+#if defined(HYB_DRHOLD) && HYB_DRHOLD + 0 >= 2
+#define HYB_SQHOLD                       /* (1.31.2) the arp sequencer's page holds the step's look back too */
+#endif
+#if defined(HYB_SRKEYS) && (!(HYB_SRKEYS + 0) || !defined(HYB_STEPREC))
+#undef HYB_SRKEYS
+#endif
+#ifndef HYB_SDMODELS                     /* (1.27.34, the owner's wish, for test: own designs after the owner's sketches,
+                                          * docs/v1.27.34.md) two more SD models in the drum kit, BRT (bright) and HRD
+                                          * (hard): dx_* (dr_xr). 0 (--cflag=-DHYB_SDMODELS=0) leaves them out: SD 808 / 909
+                                          * as 1.27.33 */
+#define HYB_SDMODELS 1
+#endif
+#ifndef HYB_CPMODELS                     /* (1.27.34, as HYB_SDMODELS) two more CP models beside the clap (STD), CLS
+                                          * (classic) and SNP (snappy). 0: the clap alone, as 1.27.33 */
+#define HYB_CPMODELS 1
+#endif
+#ifndef HYB_BDMODEL3                     /* (1.27.34, as HYB_SDMODELS) a third BD model beside 808 and 909, SKT (the
+                                          * sketch kick). 0: BD 808 / 909 as 1.27.33 */
+#define HYB_BDMODEL3 1
+#endif
+#ifndef HYB_DRCOMP                       /* (1.27.36, the owner's decision: MASTER COMP, with its target DRUMS, does the
+                                          * drums' compression) the kit's own compressor: the BUS COMP block (COMP,
+                                          * THRESH, REL, RETURN), each instrument's C SEND, dr_comp / dr_split / dr_dry.
+                                          * 0 (as shipped) leaves it out: the kit page without its lines, the stored
+                                          * bytes (drk.drv bits 4-5, the growth's sends and knobs: kit_xget / kit_xput)
+                                          * read and written back unchanged, not used. 1: exactly as 1.27.35 */
+#define HYB_DRCOMP 0
+#endif
+#if defined(HYB_DRCOMP) && !(HYB_DRCOMP + 0)
+#undef HYB_DRCOMP
+#endif
+#if defined(HYB_KITFX) && (HYB_KITFX + 0) >= 2 && !defined(HYB_DRCOMP)
+#define HYB_KITVS 1                      /* (1.31.0, HYB_KITFX 2) the kit sorted: SEND on VOICE's K4, no SENDS block, no
+                                          * RESET (kit_rec, kit_reset_ask and the RESET column leave the image) */
+#endif
 /* No factory banks in the image (no
  * third-party data). The index space stays (A, B: 0 .. 255, never filled, hidden from PRESET, the lists and OCT's bank
  * steps), the player's banks (the old C, D, E: an update keeps their patches; six since 1.18C30, the bank store) are
@@ -582,8 +858,18 @@ enum { SQ_POLY, SQ_NOTE, SQ_FING, SQ_CHORD = SQ_FING + 8, SQ_NEV };   /* (the st
 #ifndef SQ_OMAX
 #define SQ_OMAX 48
 #endif
-static const uint8_t SQ_EVL[] = {SQ_CHORD, 1, 2, 3, 4, 5, 6, 7, 8, 9, SQ_POLY};
-#define SQ_EVU(x) ((uint32_t)SQ_EVL[(x)])
+static const uint8_t SQ_EVL[] = {SQ_CHORD, SQ_NOTE, 3, 4, 5, 6, 7, 8, 9, SQ_POLY};   /* (the EVENT list's places'
+                                          * codes. 1.27.35, the owner: FING 1 left out, NOTE plays the lowest finger
+                                          * as FING 1 does (sq_fire: in[0] + OFFSET, every path alike); a stored FING 1
+                                          * step plays as before, shown as NOTE (SQ_EVN), rewritten only when EVENT is
+                                          * turned) */
+#define SQ_EVU(x) ((uint32_t)SQ_EVL[(x)])   /* (a place's code) */
+#define SQ_NEVL (SQ_NEV - 1u)            /* (the list's places) */
+#define SQ_EVN(x) ((x) == SQ_FING ? (uint32_t)SQ_NOTE : (uint32_t)(x))   /* (a code as shown: FING 1 as NOTE) */
+static uint32_t sq_evp(uint32_t x)       /* (a code's place in the list; FING 1 NOTE's) */
+{
+    return x == SQ_CHORD ? 0u : x == SQ_POLY ? SQ_NEVL - 1u : x <= SQ_FING ? 1u : x - 1u;
+}
 #define SQ_CHN 8u                        /* (1.02) a pattern's chords (CHORD steps: off its index 0 .. 7; -1 none yet:
                                           * the base note alone) */
 #define SQ_CHV 6u                        /* a chord's notes at most: offsets from the base, + 64 (16 .. 112: -48 .. +48),
@@ -638,7 +924,7 @@ typedef struct { sq_step_t st[SQ_NMAX]; uint8_t mark, div, lc, pad; uint8_t ch[S
 #define SQ_CHB (SQ_CHN * SQ_CHV)
 #define SQ_CH8(q) ((uint8_t *)(q)->ch)   /* (the chords as one array of SQ_CHB) */
 _Static_assert(sizeof(sq_pat_t) == SQ_NMAX * 4u + 4u + SQ_CHB, "the pattern: its steps, the head's last 4 bytes, the chords");
-_Static_assert(sizeof SQ_EVL == SQ_NEV, "the EVENT list: every event once");
+_Static_assert(sizeof SQ_EVL == SQ_NEVL, "the EVENT list: every event once, FING 1 as NOTE");
 _Static_assert(SQ_CHO + SQ_PATS * SQ_CHB <= PLAT_STORE_MAX, "the chords in OBJ_SEQ");
 _Static_assert(SQ_PATS * SQ_REC <= PLAT_STORE_MAX && SQ_XPER * SQ_XREC <= PLAT_STORE_MAX
                && SQ_PATS <= SQ_XPER * (OBJ_DRUMX - OBJ_SEQX), "the patterns' objects");
@@ -677,6 +963,8 @@ static sq_pat_t sqp PLAT_POOL;           /* the current pattern (set.sq_pat) */
 #define DR_NLEN 8u
 #define DR_LEN1 4u                       /* the length as shipped (x 1.0) */
 #define DR_SB(acc, len, aln) ((uint8_t)((acc) | (len) << 2 | (aln) << 5))
+#define DR_SB0 DR_SB(0u, DR_LEN1, 0u)    /* (1.27.3) a step as shipped (STEP DEFAULTS kept XOR it: dr_sd) */
+#define DR_SDB(i) ((uint32_t)dr_sd[i] ^ DR_SB0)
 typedef struct {
     uint16_t on[SQ_NB][DR_NI]; uint8_t st[SQ_NB][DR_NI][SQ_N]; uint16_t neg[SQ_NB][DR_NI]; uint8_t mark, div, lc, pad;
 } dr_pat_t;
@@ -699,7 +987,8 @@ static dr_pat_t un_shd PLAT_POOL;        /* the undo's copy of drp as last seen 
 static uint8_t dr_sp PLAT_POOL, dr_spn PLAT_POOL;   /* (after 0.99) the spare holds a pattern (1; 0: the undo's
                                           * copy), its number */
 #define DR_V1 1u
-#define DR_LEV1 60u                      /* the drums' level as shipped (0 .. DR_LMAX) */
+#define DR_LEV1 80u                      /* the drums' level as shipped (0 .. DR_LMAX; 1.31.3, the owner: 80, up to
+                                          * 1.31.2 60) */
 #define DR_LCLEAN 100u                   /* LEVEL up to this: the level alone (as before); above it the drums' bus is
                                           * driven into a saturator (DRUM DRIVE, dr_drive), the level that of 100
                                           * (1.18C42: the kick alone, DR_KDRIVE) */
@@ -739,18 +1028,68 @@ _Static_assert(DR_KIT_OFF + sizeof(dr_kit_t) <= PLAT_STORE_MAX, "the kit: after 
                                           * holds after its records (n % DR_XPER below it; the others' in the last
                                           * object's free record slots) */
 _Static_assert(DR_NEG_OFF + DR_PATS * DR_NEGH <= PLAT_STORE_MAX, "the signs of block 1: after the kit");
+#define DR_CS_OFF (DR_NEG_OFF + DR_PATS * DR_NEGH)   /* (1.27.1) the kit's growth in OBJ_DRUM, after the signs
+                                          * (DR_CSN bytes: kit_xget): the instruments' COMP SENDs (127 - send), DRIVE
+                                          * AMOUNT, THRESHOLD, RELEASE, RETURN, DR_CSMARK. The kit's record and its
+                                          * place unchanged: older releases read the kit as before and keep these
+                                          * bytes (plat_store_write keeps the object's rest); none (an older release's
+                                          * object): an old kit, kit_load */
+#define DR_CSN (DR_NI + 5u)
+#define DR_CSMARK 0xC5u
+_Static_assert(DR_CSN <= 16u, "the kit's growth: a launcher set's rsv holds it");
+_Static_assert(DR_CS_OFF + DR_CSN <= PLAT_STORE_MAX, "the kit's growth: after the signs, in OBJ_DRUM");
 _Static_assert(DR_XNK >= DR_PATS % DR_XPER && (DR_PATS % DR_XPER) * DR_XREC + DR_PATS / DR_XPER * (DR_XPER - DR_XNK)
                * DR_NEGX <= DR_XPER * DR_XREC && DR_PATS / DR_XPER == OBJ_LSET - OBJ_DRUMX - 1u,
                "the signs of blocks 2-4: in the OBJ_DRUMX objects' room");
 static dr_kit_t drk PLAT_POOL;           /* the kit */
 static const dr_kp_t DR_KP0 = {DR_KLEV, DR_K0, DR_K0, 0, DR_K0, 0, 0, 0};   /* an instrument as shipped (MODEL: kit_p0) */
-enum { KB_SOUND, KB_VOICE, KB_BUS, KB_N };   /* the kit page's blocks (SELECT) */
-static struct { uint32_t dirty_t, ask_t, tt_t, lcd; uint8_t blk, top, ask, tt, dseq; } kv PLAT_POOL;   /* the kit's
+#ifdef HYB_KITVS
+#define KIT_VK4E 0                       /* (1.31.0: VOICE's K4 the SEND, BUS's K4 empty, no RESET) */
+#define KIT_BSND 0
+#define KIT_RSTB KB_N                    /* (the block RESET is on: none) */
+#define KV_ASK 0                         /* (RESET never asked) */
+#define KV_ASK0 ((void)0)
+#elif defined(HYB_KITFX)
+#define KIT_VK4E 0                       /* (1.30.8: VOICE's K4 RESET, not empty; BUS's K4 the SEND) */
+#define KIT_BSND 1
+#define KIT_RSTB KB_VOICE
+#define KV_ASK kv.ask
+#define KV_ASK0 (kv.ask = 0)
+#else
+#define KIT_VK4E (c == 4u)
+#define KIT_BSND 0
+#define KIT_RSTB KB_BUS
+#define KV_ASK kv.ask
+#define KV_ASK0 (kv.ask = 0)
+#endif
+#ifdef HYB_DRCOMP
+enum { KB_SOUND, KB_VOICE, KB_COMP, KB_BUS, KB_BCOMP, KB_N };   /* the kit page's blocks (SELECT; 1.27.1: KB_COMP
+                                          * the instrument's COMP SEND, K2..K4 empty; 1.27.2 SENDS: SEND, C SEND; KB_BCOMP the bus's compressor:
+                                          * COMP, THRESH, REL, RETURN) */
+#define KIT_NBUS 7u                      /* (1.27.1) the bus's knobs (kit_bus_text): LEVEL, DRIVE, AMOUNT (BUS K1..K3),
+                                          * COMP, THRESH, REL, RETURN (BUS COMP K1..K4) */
+#define KB_SNK 2u                        /* (1.27.36) SENDS' knobs: SEND, C SEND */
+#elif defined(HYB_KITVS)
+enum { KB_SOUND, KB_VOICE, KB_BUS, KB_N };   /* (1.31.0: no SENDS block, the instrument's SEND on VOICE's K4; FX:
+                                          * BUS alone) */
+#define KIT_NBUS 3u
+#else
+enum { KB_SOUND, KB_VOICE, KB_COMP, KB_BUS, KB_N };   /* (1.27.36, no HYB_DRCOMP: SENDS holds SEND alone, no BUS
+                                          * COMP block) */
+#define KIT_NBUS 3u
+#define KB_SNK 1u
+#endif
+#ifdef HYB_KITVS
+#define KB_FX0 KB_BUS                    /* (the FX group's first block) */
+#else
+#define KB_FX0 KB_COMP
+#endif
+static struct { uint32_t dirty_t, ask_t, tt_t, lcd; uint8_t blk, ask, tt, grp, mig; } kv PLAT_POOL;   /* the kit's
                                           * page (V_KIT): the kit changed then (0: saved); RESET asked then (ask); a
                                           * BUS knob turned then (tt: 1 + its column; up in the strip for SQ_TT_MS);
-                                          * the block K1..K4 act on (KB_*), the one on the page's first row (the
-                                          * second shows top + 1); the strip as shown; opened from the drums' EDIT
-                                          * list (dseq: HOME back there, 0.74) */
+                                          * the block K1..K4 act on (KB_*, the page's first row; 1.27.4: STACK's
+                                          * second the next, TABS' the tabs); the strip as shown; the group open (grp, 1.27.2:
+                                          * 0 SEL's SOUND, VOICE; 1 FX's SENDS, BUS, BUS COMP) */
 #define QA_SLOTS 8u                      /* the quick-access list's slots */
 #define QA_EMPTY 0xFFu                   /* a slot with no module */
 #ifdef HYB_SHIMMER
@@ -904,7 +1243,12 @@ typedef struct {
     /* (1.18C10, the pattern launcher, ln_*: added after SEQ B's record; an object saved before is SET_LEN_V12 bytes
      * or less: the table empty. Written by an explicit SAVE alone, ln_save) */
     uint8_t ln_ok;                       /* LN_V1 / LN_V2: ln holds the player's table */
-    uint8_t ln_pad[3];
+    int8_t mtune;                        /* (1.31.6, in the launcher's padding: 1.18C27 .. 1.31.5 clear it at load and
+                                          * write 0) GLO > MASTER TUNE: the concert pitch's half hertz from 440 Hz, -MT_LO
+                                          * .. +MT_HI (0: 440.0, an older object's) */
+    uint8_t syo;                         /* (1.31.7, in the launcher's padding: 1.18C27 .. 1.31.6 clear it at load and
+                                          * write 0) GLO > AUDIO > SYNC OUT: 0 OFF (an older object's), 1 ON */
+    uint8_t ln_pad;
     uint8_t ln[16][4];                   /* LN_ROWS rows: SYNTH 1's, SYNTH 2's arp pattern, the drum pattern (0 none,
                                           * 1 + n pattern n), the row's mode (LN_REP ..) */
     /* (1.18C22, GLO > AUDIO > OSC: added after the launcher's table; an object saved before is SET_LEN_V13 bytes or
@@ -917,7 +1261,8 @@ typedef struct {
     uint8_t ck_fl;                       /* (1.19.5, in OSC's padding: 1.18C22 .. 1.19.4 saved 0 there and clear it at
                                           * load) CK_FL_UNLOCK: GLO > MIDI > CLK LOCK OFF (0: ON, an older object's);
                                           * CK_FL_USBFIX (1.19.17): GLO > AUDIO > USB LEVEL FIXED (0: KNOB); CK_FL_PCOFF
-                                          * (1.19.28): GLO > MIDI > PROG CHG OFF (0: RX, an older object's) */
+                                          * (1.19.28): GLO > MIDI > PROG CHG OFF (0: RX, an older object's); CK_FL_AOUT
+                                          * (1.27.6): GLO > MIDI > ARP OUT ON (0: OFF, an older object's) */
     /* (1.18C26, GLO > VELOCITY: added after OSC; an object saved before is SET_LEN_V14 bytes or less: the defaults,
      * velocity on, NORMAL, SENSITIVITY 0, DRUM ACC RAW, the top row with the row's ends) */
     uint8_t ve_ok;                       /* VE_V1: the fields below hold the player's */
@@ -955,7 +1300,10 @@ typedef struct {
                                           * SPLIT CC: where a fixed-map controller on a patch parameter goes in LAYER
                                           * and SPLIT: 0 BOTH (an older object's, the default), SCC_A part A, SCC_B
                                           * part B */
-    uint8_t cm_pad;
+    uint8_t sw;                          /* (1.27.5, the map's last padding byte, cm_pad until then: 1.19.6 .. 1.27.4 saved
+                                          * 0 there and keep it as stored) the sequencers' EDIT > SWING SRC (bit 7: SEQ;
+                                          * 0 PATCH, an older object's) and SWING SEQ's value (bits 0-6); the engine's
+                                          * sy_swo */
     /* (1.19.7: VOL A / B after the map; an object saved before is SET_LEN_V18 bytes or less: as shipped. 1.19.6
      * loads the first SET_LEN_V18 bytes (its object's size) and keeps everything else; saving, it writes 344 B, and
      * 1.19.7 then has both at PV_UNITY) */
@@ -1019,6 +1367,14 @@ typedef struct {
 #define CM_V1 2u
 #define CM_NT 254u                       /* the map's lines: 0 .. 119 the controllers' bytes, 128 .. 253 the parameters
                                           * on the patch's later bytes (no number of their own) */
+#define CM_POT 124u                      /* (1.26.1) the map's lines 124 .. 127: POT 1 .. POT 4, the screen's knobs K1 .. K4
+                                          * (pot_in, pot_run; set.cm[c] 125 .. 128). No number of their own (none as
+                                          * shipped). Never a line before: 1.19.6 .. 1.26.0 refuse 120 .. 127 in cm_put
+                                          * and drop a controller on such a line (cm_par / cm_line: no parameter), keep
+                                          * the byte at load (only cm_ok is checked) and write it back (glo_save copies
+                                          * the map): a downgrade keeps the POT lines unharmed and inactive */
+#define CM_POTN 4u
+#define CM_ISPOT(t) ((uint32_t)(t) - CM_POT < CM_POTN)
 #define PC_V1 1u
 #define MO_B 31u                         /* settings_t mo: B OUT (1.19.4) */
 #define MO_AOFF 32u                      /* A OUT OFF */
@@ -1027,6 +1383,16 @@ typedef struct {
 #define CK_OFS_MAX 50                    /* CLK OFFSET's range, ms */
 #define SCC_A 1u                         /* settings_t scc (1.19.55, GLO > MULTI > SPLIT CC): PART A (0 BOTH) */
 #define SCC_B 2u                         /* PART B */
+#if HYB_KEYHOLD
+#define HM_SUST 0x08u                    /* (1.32.1, not a migration) GLO > LOOK & FEEL > HOLD MODE SUSTAIN: under HOLD every
+                                          * note struck adds to those held. 0 LATCH (an older object's, the default): a
+                                          * note struck takes the place of those let go (kh_*). 1.19.7 .. 1.32.0 keep the
+                                          * byte as stored, as KN_OFF's */
+#define HM_LATCH() (!(set.mig & HM_SUST))
+#define HM_MASK HM_SUST                  /* (glo_save: HOLD MODE's bit as set) */
+#else
+#define HM_MASK 0u
+#endif
 #define CK_FL_UNLOCK 1u                  /* settings_t ck_fl: CLK LOCK OFF (1.19.5) */
 #define CK_FL_USBFIX 2u                  /* settings_t ck_fl: GLO > AUDIO > USB LEVEL FIXED (1.19.17; 0 KNOB, as before: the
                                           * USB audio input at MASTER). FIXED: the USB audio input at full level (the
@@ -1039,6 +1405,26 @@ typedef struct {
 #define CK_FL_UHOST 16u                  /* settings_t ck_fl: GLO > USB HOST ON (1.19.57; 0 OFF, as an older object
                                           * holds it: 1.19.5 .. 1.19.56 clear the bit at load. Not bit 3: an old
                                           * prototype's, see CK_FL_PCOFF) */
+#define CK_FL_AOUT 32u                   /* settings_t ck_fl: GLO > MIDI > ARP OUT ON (1.27.6; 0 OFF, as an older object
+                                          * holds it: 1.19.5 .. 1.27.5 clear the bit at load; a downgrade reads OFF) */
+#define CK_FL_NOMET 64u                  /* settings_t ck_fl: the drums' EDIT > METRONOME OFF (1.27.9; 0 ON, as an older
+                                          * object holds it: 1.19.5 .. 1.27.8 clear the bit at load, a downgrade ON) */
+#define CK_FL_NOSTEP 128u                /* settings_t ck_fl: the drums' EDIT > STEP SOUND OFF (1.27.9; 0 ON, the same) */
+#define CK_FL_MIDIB 8u                   /* settings_t ck_fl: GLO > MULTI > MODE SINGLE+MIDI (1.27.11): mx_mode SINGLE with
+                                          * this bit, part B a MIDI-only part (mb_on). Bit 3: 1.19.28 .. 1.27.10 clear
+                                          * it at load (CK_FL_PCOFF's prototype bit), so a downgrade reads plain SINGLE
+                                          * and keeps the MULTI block (a new mx_mode value would reset it there) */
+#if HYB_MIDIPART
+#define MB_MODE (set.ck_fl & CK_FL_MIDIB)   /* (1.27.11) SINGLE+MIDI (kept clear in the other modes) */
+#else
+#define MB_MODE 0u                       /* (1.32.0, HYB_MIDIPART 0: a stored SINGLE+MIDI is plain SINGLE; its bit is kept as
+                                          * loaded until another MODE is chosen, no effect) */
+#endif
+#if HYB_ARPOUT
+#define AO_SET (set.ck_fl & CK_FL_AOUT)  /* (1.27.6) GLO > MIDI > ARP OUT ON */
+#else
+#define AO_SET 0u                        /* (1.32.0, HYB_ARPOUT 0: a stored ON kept as loaded, no effect) */
+#endif
 #define PC_RX() (!(set.ck_fl & CK_FL_PCOFF))   /* PROG CHG RX (1.19.28: MIDI Program Change and Bank Select
                                           * received, docs/program-change.md; the two-part builds alone) */
 #define DC_V1 1u
@@ -1152,6 +1538,8 @@ void hyb_rv_shim(const uint8_t *v);      /* (the engine: FX > SHIMMER's values, 
 void hyb_rv_lend(float *ring);            /* (the engine: REVERB FULL on this float ring of 128 KB, Bluetooth's memory) */
 #endif
 #define TR_MAX 24                        /* TRANSPOSE's range, semitones each way */
+#define MT_LO 50                         /* (1.31.6) MASTER TUNE's range in half hertz from 440: 415.0 .. 466.0 Hz */
+#define MT_HI 52
 _Static_assert(__builtin_offsetof(settings_t, dev_ok) == SET_LEN_V1, "the first release's settings come first");
 _Static_assert(__builtin_offsetof(settings_t, qa_ok) <= SET_LEN_V2 && __builtin_offsetof(settings_t, glo_ok) > SET_LEN_V2,
                "the second release's settings come first");
@@ -1185,7 +1573,18 @@ _Static_assert(__builtin_offsetof(settings_t, ub_ok) == SET_LEN_V10 && sizeof(se
                "the eleventh release's settings: SET_LEN_V10 bytes, then the USER blocks (1.19.29)");
 #endif
 static settings_t set;
+#ifndef HYB_BVSTACK
+#define HYB_BVSTACK 0                    /* (1.30.7; 0 since 1.31.6, the owner: the flash) 1 (1.30.7 .. 1.31.5): GLO >
+                                          * LOOK & FEEL > BLOCK VIEW, STACK / TABS. 0 (as shipped): the view
+                                          * always TABS, everything STACK needs out (the line, the dim second block, the
+                                          * kit pages' second row, the reader's "NEXT"); the stored byte set.bv kept as
+                                          * loaded. Cost: docs/switches.md */
+#endif
+#if HYB_BVSTACK
 static int bv_tabs(void) { return (set.bv ? set.bv : BV_DEF) == BV_TABS; }   /* (1.19.32) GLO > BLOCK VIEW TABS */
+#else
+static inline int bv_tabs(void) { return 1; }   /* (1.30.7, HYB_BVSTACK 0: always TABS; set.bv kept as loaded) */
+#endif
 #ifdef HYB_MULTI
 static UI_LATE uint32_t pv_cc_of(uint32_t p)   /* part p's volume controller (VOL A / B CC), 128 none */
 {
@@ -1218,9 +1617,10 @@ static UI_LATE int pv_cc(uint32_t c, uint32_t v)   /* audio interrupt: controlle
  * loop as for every controller on a patch parameter, cx_drain); its old number goes nowhere.
  * Lines kept: the engine's fixed map as before. Never mapped (pm_cc_bad): 1, 64, 120, 123, the VOL A / B CCs, 7 while
  * GLO > MIDI > CC 7 takes it, 0 and 32 while GLO > MIDI > PROG CHG is RX (1.19.28: Bank Select; learn does not take
- * them either, pc_in has them first) */
+ * them either, pc_in has them first). 1.26.1: the list starts with POT 1 .. POT 4 (lines CM_POT ..: the page's knobs
+ * K1 .. K4, pot_run), learnt and given by hand as the others, none as shipped and after RESET ALL */
 static volatile uint8_t cm_arm;          /* learn armed (cm_run: a line waiting) */
-static volatile uint8_t cm_lrn;          /* the controller learn took, | 0x80 */
+static volatile uint8_t cm_lrn;          /* the controller learn took, | 0x80; (1.26.1) 1: a POT line's value came (pot_in) */
 static uint8_t cm_ed, cm_v;              /* the list: 1 a line's number changed (cm_v, 128 none; learn armed), 2 RESET
                                           * ALL asked */
 static UI_LATE int pm_cc_bad(uint32_t c)
@@ -1231,7 +1631,8 @@ static UI_LATE int pm_cc_bad(uint32_t c)
 static UI_LATE uint32_t cm_tgt(const uint8_t *m, uint32_t c)   /* incoming c's line, 255 none */
 {
     const uint32_t v = m[c];
-    return !v ? c : v == 0xFFu ? 255u : v - 1u;
+    return !v ? (CM_ISPOT(c) ? 255u : c) : v == 0xFFu ? 255u : v - 1u;   /* (1.26.1: 124 .. 127 on the fixed map have no
+                                          * line: their numbers are the POT lines' ids, which have no number of their own) */
 }
 static UI_LATE uint32_t cm_num(const uint8_t *m, uint32_t t)   /* line t's number, 128 none */
 {
@@ -1243,12 +1644,14 @@ static UI_LATE uint32_t cm_put(uint8_t *m, uint32_t n, uint32_t t)   /* line t t
                                           * lost n and has no number now, 255 none */
 {
     uint32_t o, u = 255u;
-    if ((t >= 120u && t < 128u) || t >= CM_NT || (n < 128u && pm_cc_bad(n))) return 255u;
+    if ((t >= 120u && t < 128u && !CM_ISPOT(t)) || t >= CM_NT || (n < 128u && pm_cc_bad(n))) return 255u;
     o = cm_num(m, t);
     if (o < 128u) m[o] = 0xFFu;
-    if (n < 128u) { u = cm_tgt(m, n); m[n] = (uint8_t)(n == t ? 0u : t + 1u); }
-    if (o < 128u && o != n && o != t && cm_num(m, o) >= 128u) m[o] = 0u;   /* (its old number: back to its own line) */
-    if (u < 128u && m[u] == 0xFFu) m[u] = 0u;   /* (the line that lost it: its own number, if free) */
+    if (n < 128u) { u = cm_tgt(m, n); m[n] = (uint8_t)(n == t && !CM_ISPOT(t) ? 0u : t + 1u); }
+    if (o < 128u && o != n && (CM_ISPOT(o) || (o != t && cm_num(m, o) >= 128u))) m[o] = 0u;   /* (its old number: back to
+                                          * its own line; 124 .. 127 to the fixed map, they have no line) */
+    if (u < 128u && !CM_ISPOT(u) && m[u] == 0xFFu) m[u] = 0u;   /* (the line that lost it: its own number, if free; a
+                                          * POT line has none) */
     return u < CM_NT && cm_num(m, u) >= 128u ? u : 255u;
 }
 static UI_LATE int cm_in(uint32_t st, uint32_t c, uint32_t v);   /* (audio interrupt; after ui.c) */
@@ -1354,6 +1757,28 @@ static __attribute__((noinline)) void glo_defaults(settings_t *s)  /* GLO as shi
 }
 #ifdef HYB_MULTI
 #define HYB_VELO 1                       /* GLO > VELOCITY (1.18C26; the two-part builds: its settings after OSC's) */
+#endif
+/* (cost, 1.27.14) HYB_VELO: not measured (set by HYB_MULTI, not a switch of its own) */
+#ifndef HYB_VCAL
+#define HYB_VCAL 0                       /* (1.30.7, the owner: CALIBRATE was not needed any more) 1: GLO > VELOCITY >
+                                          * CALIBRATE, the top row's learning page (ve_cal_*, vg_*, GP_VCAL). 0 (as
+                                          * shipped): the page out of the menu and the image; the stored ends
+                                          * set.ve_lo / ve_hi stay in the settings object and keep working (ve_apply),
+                                          * written back as loaded (glo_save). Cost: docs/switches.md */
+#endif
+#if defined(HYB_VELO) && HYB_VCAL
+#define VE_CAL 1
+#endif
+#ifndef HYB_CLKLOCK_OPT
+#define HYB_CLKLOCK_OPT 0                /* (1.30.7, the owner: no reason to turn it off) 1: GLO > MIDI > CLOCK > LOCK, ON /
+                                          * OFF (set.ck_fl CK_FL_UNLOCK). 0 (as shipped): the line out, CLK LOCK always
+                                          * on; the stored bit is ignored and kept in the object as loaded. Cost:
+                                          * docs/switches.md */
+#endif
+#if HYB_CLKLOCK_OPT
+#define CK_UNLOCKED() (set.ck_fl & CK_FL_UNLOCK)
+#else
+#define CK_UNLOCKED() 0u
 #endif
 #ifdef HYB_VELO
 enum { VC_SOFT2, VC_SOFT, VC_NORMAL, VC_HARD, VC_HARD2, VC_N };   /* CURVE: SOFT louder for a light touch, HARD
@@ -1480,6 +1905,33 @@ static UI_LATE void mx_defaults(settings_t *s)   /* the two parts as shipped: SI
                                           * .. 1.19.66 keep the byte), 1 A: in LAYER and SPLIT the panel's wheel moves
                                           * part A alone (mw_parts, mw_send) */
 #define MW_A1() ((set.mig & MW_AONLY) != 0u)
+#define TR_OFF 0x40u                     /* (1.26.2, not a migration) GLO > MIDI > CLOCK > TRANSPORT OFF: with CLOCK
+                                          * EXTERNAL a MIDI START / CONTINUE / STOP received starts and stops no
+                                          * sequencer (input: seq_req dropped); the tempo, CLK LOCK's count and the
+                                          * engine's clock events as with ON. 0 ON (an older object's, the default and
+                                          * the defaults': 1.19.7 .. 1.26.1 keep the byte as stored, set_migrate m | d,
+                                          * glo_save's loaded copy, mx_save_set's set: a downgrade and back keeps it;
+                                          * those versions ignore the bit, their transport as ON). Not ck_fl: 1.19.57 ..
+                                          * 1.26.1 clear its unknown bits at load and the next write drops them */
+#define TR_ON() (!(set.mig & TR_OFF))
+#define BA_OFF 0x20u                     /* (1.27.23, not a migration) GLO > BOOT ANIM OFF: no animation after the boot
+                                          * logo (splash.c bi_anim). 0 ON (an older object's, the default: 1.19.7 ..
+                                          * 1.27.22 keep the byte as stored, as TR_OFF's) */
+#define BA_ON() (!(set.mig & BA_OFF))
+#ifdef HYB_BOOTANIM
+#define BA_MASK BA_OFF                   /* (glo_save: BOOT ANIM's bit as set; without the switch as loaded) */
+#else
+#define BA_MASK 0u
+#endif
+#ifdef HYB_KEYNOTES
+#define KN_OFF 0x10u                     /* (1.27.25, not a migration) GLO > KEY NOTES OFF: the key lights show no notes
+                                          * (kn_mask). 0 ON (an older object's, the default: 1.19.7 .. 1.27.24 keep the
+                                          * byte as stored, as BA_OFF's) */
+#define KN_ON() (!(set.mig & KN_OFF))
+#define KN_MASK KN_OFF                   /* (glo_save: KEY NOTES' bit as set) */
+#else
+#define KN_MASK 0u
+#endif
 #define MIG(b, x) do { if (!(m & (b))) { x; } d |= (b); } while (0)   /* a migration: bit b, the change x */
 static UI_LATE uint32_t set_migrate(settings_t *s)
 {
@@ -1522,15 +1974,31 @@ static UI_SMALL UI_LATE int ln_rows_bad(const uint8_t *t)   /* a table of LN_ROW
         bad = t[0] > SQ_PATS || t[1] > SQ_PATS || t[2] > DR_PATS || t[3] >= LN_NMODE || (t[0] && t[0] == t[1]);
     return (int)bad;
 }
+#define MF_ST 8u                         /* (1.27.25) MASTER FX's stored bytes in ln (mf_put: MF_N) */
 static UI_LATE void ln_check(settings_t *s, int n)   /* settings_load: the table is not restored (1.18C27: the launcher
                                           * starts empty at every power-on; its rows are kept by its sets, ls_*). The
                                           * fields stay where they were (SET_LEN_V13 .., the layout; an older object's
                                           * table is ignored), written as zeros by the saves from here on */
 {
     uint32_t r;
-    (void)n;
-    for (r = 0; r < sizeof s->ln; r++) ((uint8_t *)s->ln)[r] = 0;
-    s->ln_ok = s->ln_pad[0] = s->ln_pad[1] = s->ln_pad[2] = 0;
+    if (n < SET_LEN_V13
+#if HYB_MTUNE
+        || s->mtune < -MT_LO || s->mtune > MT_HI
+#endif
+        )
+        s->mtune = 0;                    /* (1.31.6: MASTER TUNE, an older object's or a damaged one's: 440.0. 1.32.0:
+                                          * without the switch kept as stored, no effect (cleared up to 1.31.9) */
+    r = MF_ST + 1u;                      /* (1.27.25: the first two rows' bytes the MASTER FX values, as stored: mf_boot
+                                          * takes them out of set; an older release clears and writes them 0, as
+                                          * shipped. 1.30.6: the next, GLO > AUDIO > MCOMP + 1 (0: ALL); 1.30.5 and
+                                          * older clear it at load and write it 0: ALL. 1.32.0: a build without these
+                                          * features keeps them as stored too, mf_kp) */
+    for (; r < sizeof s->ln; r++) ((uint8_t *)s->ln)[r] = 0;
+#if HYB_SYNCOUT
+    if (n < SET_LEN_V13 || s->syo > 1u)
+#endif
+        s->syo = 0;                      /* (1.31.7: SYNC OUT, an older object's or a damaged one's: OFF) */
+    s->ln_ok = s->ln_pad = 0;
 }
 static struct {
     uint8_t sel;                         /* the row selected (drawn at the table's top) */
@@ -1551,6 +2019,8 @@ static struct {
     uint8_t epd, esel;                   /* (1.18C21) the drums chosen as the part edited (a part key held: LN_EP); a part chosen
                                           * so (the launcher's SEQ: that part's sequencer) */
     uint8_t rh;                          /* (1.18C30) the row held for a recording (ln_rec): see ln_idle */
+    uint8_t lfo;                         /* (1.27.5) the launcher opened by LFO on SEQ B's MIDI-only page (SINGLE): its SEQ
+                                          * back there (the drums' page's LFO: the drums', SEQ's own way) */
     uint8_t sc[3], sc0;                  /* (1.18C21) the parts' patterns last seen (1 + ln_cur, 0 NONE; sc0: seen once; 1.18C48:
                                           * bit 7 the part running), ln_sync */
     uint32_t kt[3];                      /* (1.18C21) each part key's down time (ln_keys) */
@@ -1576,7 +2046,19 @@ static uint8_t sqb_nocyc = 1;            /* (host tests: SEQ's round in SINGLE w
                                           * rendered. It runs, records and launches as in the other modes, its notes go
                                           * to MIDI out alone (sq_out: B CHANNEL, OFF: OUT CHANNEL), its page and the
                                           * launcher's SYNTH 2 column in grey with "MIDI ONLY" / "MIDI" (1.18C11 ..
-                                          * 1.19.2: LN_BOFF, SYNTH 2's column, knob and key off there) */
+                                          * 1.19.2: LN_BOFF, SYNTH 2's column, knob and key off there). 1.27.11: in
+                                          * SINGLE+MIDI alone; plain SINGLE hides it (SQ_BHID). 1.32.0,
+                                          * HYB_MIDIPART 0: in SINGLE again, as 1.19.3 .. 1.27.10 */
+#if HYB_MIDIPART
+#define SQ_BHID (SQ_BMO && !MB_MODE)    /* (1.27.11) plain SINGLE: SEQ B not shown, not chosen, not started (sq_start,
+                                          * sq_show; the launcher's SYNTH 2 column empty), its patterns kept */
+static uint8_t mb_on PLAT_POOL;          /* (1.27.11) SINGLE+MIDI, the MIDI part (B) selected: its grey HOME, the keys to
+                                          * B's OUT (key_out); ed_part stays 0 (nothing swapped: every other page is
+                                          * part A's, ui_theme_follow returns there). RAM only */
+#else
+#define SQ_BHID 0
+#define mb_on 0u                         /* (1.32.0, HYB_MIDIPART 0: never selected) */
+#endif
 #define LN_SILENT(q) ((q) == 2u ? set.eng == EN_MIDI : set.eng != EN_ALL || ((q) && SQ_BMO))   /* (1.19.3, the owner's
                                           * rule) launcher row q has no internal sound (ENGINE; SEQ B in SINGLE): its
                                           * MUTE mutes its MIDI out instead (sq_out, dr_out); with a sound MUTE is the
@@ -1611,7 +2093,8 @@ typedef struct {
     uint8_t pt[2][2];                    /* part A's, part B's patch: its number over all banks (PATCH_N's), low byte first */
     char nm[2][10];                      /* their names then (bytes 240 .. 249) */
     dr_kit_t kit;                        /* the drum kit (kit_*: its record in OBJ_DRUM) */
-    uint8_t rsv[16];                     /* 0 */
+    uint8_t rsv[16];                     /* 0; (1.27.1) the kit's growth (kit_xget: the COMP SENDs, the bus's knobs, a
+                                          * mark; a set saved before: zeros, an old kit) */
 } ls_rec_t;
 _Static_assert(sizeof(ls_rec_t) == LS_REC && sizeof(dr_kit_t) == 80u && __builtin_offsetof(ls_rec_t, kit) == 96u,
                "a set's record: 192 bytes, the kit at 96");
@@ -1678,6 +2161,9 @@ static UI_LATE void sq_defaults(sq_pat_t *q, uint32_t k0)   /* a pattern as ship
     for (k = k0; k < SQ_NMAX; k++) {
         sq_step0(&q->st[k]);
         if (k < SQ_N && !(k % 4u)) q->st[k].ev |= SQ_ON;
+#ifdef HYB_TEST_SWODD
+        if (k < SQ_N && (k % 4u) == 1u) q->st[k].ev |= SQ_ON;   /* (1.27.5 load test: odd steps too, SWING's) */
+#endif
     }
     if (k0) return;
     q->mark = SQ_MARK;
@@ -1697,9 +2183,15 @@ static UI_LATE int sq_valid(const sq_pat_t *q, uint32_t k0, uint32_t k1)   /* st
     return (int)ok;
 }
 static UI_LATE void sq_load_to(sq_pat_t *q, uint32_t n);
+#ifdef HYB_STEPREC
+static uint8_t sq_lgen PLAT_POOL;        /* (1.27.34) sq_load's count (STEP RECORD's VEL forgotten: st_idle) */
+#endif
 static UI_LATE void sq_load(uint32_t n)  /* pattern n from the store into sqp (sq_load_to). Read in place: the audio
                                           * interrupt may mix the two for a tick */
 {
+#ifdef HYB_STEPREC
+    sq_lgen++;
+#endif
     sq_load_to(&sqp, n);
     sq_cut[UN_SQI] = 1u;                 /* (the notes of the pattern before off: a long one would sound on) */
     un_load(1u + UN_SQI);
@@ -1789,6 +2281,9 @@ static UI_LATE void dr_defaults(dr_pat_t *q, int beat, uint32_t b0)   /* a patte
         q->on[0][DR_BD] = 0x1111u;
         q->on[0][DR_SD] = 0x1010u;
         q->on[0][DR_CH] = 0x5555u;
+#ifdef HYB_TEST_SWODD
+        q->on[0][DR_CH] = 0xFFFFu;       /* (1.27.5 load test: every step, SWING's odd ones) */
+#endif
     }
     q->mark = DR_MARK;
     q->div = SQ_DIV1;
@@ -1937,16 +2432,25 @@ static uint16_t patch_o;
 static uint8_t sx_o;
 static UI_LATE void mx_apply(void);
 #define GOV_MAX M.max_voices             /* the governor's limit: both parts' (the engine splits it by VOICES) */
+#define MB_ARP (mb_on & ed_part)         /* (1.27.12) the MIDI part's ARP page open (mb_swap: part B's bytes the panel's) */
 #else
+#define MB_ARP 0u
 #define GOV_MAX S.max_voices
 #endif
 #if FM1B_BLE && !defined(HYB_MULTI)
 static UI_LATE void uni_apply(void);
 #endif
 #ifdef HYB_MULTI
+#if HYB_MTUNE
+float sy_log2_f(float x);                /* (the engine's, sy_tables.c) */
+#endif
 static UI_LATE void osc_apply(void)      /* GLO > AUDIO > OSC and FILT KNOBS to both parts (taken at their next
-                                          * block: synth.c) */
+                                          * block: synth.c); (1.31.6) GLO > MASTER TUNE (one word, both parts') */
 {
+#if HYB_MTUNE
+    sy_mtune = set.mtune ? 12.f * sy_log2_f((float)(880 + set.mtune) * (1.f / 880.f)) : 0.f;   /* (440.0: 0 exactly,
+                                          * the engine's output as without it; 880 x (1 / 880) rounds below 1) */
+#endif
 #if SY_OSC_CLEAN
     S.osc_clean = SB.osc_clean = set.osc_cl ? 1.f : 0.f;
 #endif
@@ -2116,6 +2620,8 @@ static volatile uint8_t cx_e PLAT_HIRAM; /* the bank the audio interrupt marks; 
 static uint32_t cx_seen PLAT_HIRAM;      /* cx_w as cx_drain last took it */
 static uint16_t cm_pc[128] PLAT_HIRAM;   /* a moved line's parameter as the audio interrupt found it (cm_par): (the line +
                                           * 1) << 8 | param_ix's index, per incoming number */
+static volatile uint8_t pot_v[CM_POTN] PLAT_HIRAM;   /* (1.26.1) POT n's newest value as the audio interrupt took it, |
+                                          * 0x80 (0: none since power-on); the main loop's pot_run */
 /* the fixed map's numbers whose byte has a parameter on the panel (param_of; the host checks it: "cxpais"): 5, 10,
  * 17-31 (18 and 23 the PWs on the waves' knobs), 33-49, 51-63, 67-91, 93, 94, 97-102, 105-110, 112-119 */
 static const uint32_t CX_PA[4] = {0xFFFE0420u, 0xFFFBFFFEu, 0x6FFFFFF8u, 0x00FF7E7Eu};
@@ -2263,6 +2769,79 @@ static struct {
 #define CK_BPM() (S.xclk_on && S.xclk_per > 0.f ? 60.f * S.fs / (24.f * S.xclk_per) \
                   : S.bpm_now > 1.f ? S.bpm_now : (float)S.patch[128 + 16] + 63.f)
 static UI_LATE void eng_panic(void);
+#if SY_ARPHOOK
+/* (1.27.7) ARP OUT with the synth off (ENGINE DRUMS ONLY / MIDI ONLY): while the hook is set (sy_arp_out) the notes,
+ * the pedal and all-notes-off go on to the parts' queues as with the synth on (ao_feed), and app_render runs each part's
+ * events and arpeggiator alone (sy_arp_tick, no voices rendered); with the synth on this test is not reached */
+static UI_LATE void ao_feed(uint32_t to, uint32_t st, uint32_t d1, uint32_t d2)   /* audio interrupt: eng_to's (eng_midi's)
+                                          * message with the synth off and the hook set: a note, the pedal or all
+                                          * notes off to the part(s) as with the synth on; the rest as before */
+{
+    if (!((st & 0xE0u) == 0x80u || ((st & 0xF0u) == 0xB0u && (d1 == 64u || d1 == 120u || d1 == 123u)))) return;
+    if (to == 2u) sy_multi_play(&M, (uint8_t)st, (uint8_t)d1, (uint8_t)d2);   /* (eng_to's EM_KEYS 2, EM_IN 3,
+                                          * EM_B 1, defined below) */
+    else if (to == 3u) sy_multi_midi(&M, (uint8_t)st, (uint8_t)d1, (uint8_t)d2);
+    else sy_midi(to == 1u ? &SB : &S, (uint8_t)st, (uint8_t)d1, (uint8_t)d2);
+}
+static uint8_t ao_tk;                    /* (1.27.7) app_render ran the arpeggiators alone last block */
+static UI_LATE void ao_note(int p, int n, int v);
+#endif
+#ifdef HYB_MULTI
+static volatile uint8_t prof_shown;      /* HOME held: the times are smoothed (else not: nothing reads them). 1.27.12:
+                                          * bit 1 the MIDI part's arpeggiator ticks (mb_tick; set by the main loop while
+                                          * SINGLE+MIDI is on or its end is owed): app_render's one test for both */
+#endif
+#if SY_ARPHOOK
+static UI_LATE __attribute__((noinline)) void sb_tick(void)   /* audio interrupt: part B's events and arpeggiator
+                                          * alone (sy_arp_tick), the MIDI clock as part A reads it (eng_clock; 1.27.7's
+                                          * ao_tick, 1.27.12 mb_tick) */
+{
+    SB.xclk_on = S.xclk_on; SB.xclk_n = S.xclk_n;
+    SB.xclk_per = S.xclk_per; SB.xclk_pw = S.xclk_pw; SB.xclk_arp = S.xclk_arp;
+    sy_arp_tick(&SB);
+}
+#endif
+#if HYB_MIDIPART
+static uint8_t mb_tk;                    /* (1.27.12) mb_tick ran the MIDI part's arpeggiator: its end owed when left */
+#define PROF_MB (MB_MODE || mb_tk ? 2u : 0u)   /* (1.27.12) prof_shown's bit 1 as the main loop sets it */
+static UI_LATE __attribute__((noinline)) void mb_tick(void)   /* (1.27.12) audio interrupt, a block in SINGLE+MIDI:
+                                          * the MIDI part's (B's) events and arpeggiator alone (sy_arp_tick), part A's
+                                          * MIDI clock (as ao_tick), B's voice cap 0 (no voice: SINGLE gives B none, nv 0,
+                                          * multi_setup never sets its cap there); its notes to B's OUT (ao_note, the
+                                          * hook set here). Left: its keys and notes end once (sy_all_off: the hook's -1) */
+{
+    if (MB_MODE && M.mode_now == SY_M_SINGLE) {
+        mb_tk = 1u;
+        sy_arp_out = ao_note;
+        SB.max_voices = 0;
+        sb_tick();
+    } else if (mb_tk) {
+        mb_tk = 0u;
+        sy_all_off(&SB);
+    }
+}
+#else
+#define PROF_MB 0u
+#endif
+#if SY_ARPHOOK
+static UI_LATE void ao_tick(void)      /* audio interrupt, a block with the synth off (1.27.7): ARP OUT's arpeggiators
+                                          * alone (sy_arp_tick); out of app_render, whose code stays as it was */
+{
+#if HYB_MIDIPART
+    if (prof_shown & 2u) mb_tick();      /* (1.27.12: the MIDI part's arpeggiator) */
+#endif
+    if (sy_arp_out) {            /* (1.27.7: ARP OUT, the arpeggiators run on without the voices) */
+        ao_tk = 1u;
+        sy_arp_tick(&S);
+        if (M.mode_now != SY_M_SINGLE) sb_tick();   /* (part B: the MIDI clock as part A reads it, eng_clock) */
+    } else if (ao_tk) {          /* (ARP OUT turned off: the arpeggiators' keys and notes gone, none hangs
+                                  * nor plays later) */
+        ao_tk = 0u;
+        sy_all_off(&S);
+        sy_all_off(&SB);
+    }
+}
+#endif
 static UI_LATE void eng_midi(uint32_t st, uint32_t d1, uint32_t d2)   /* audio interrupt: a message to the engine
                                           * (sy_midi), the synth off: the clock's to eng_clock, a patch byte
                                           * (SY_EV_PARAM) set at once, the rest dropped */
@@ -2272,6 +2851,9 @@ static UI_LATE void eng_midi(uint32_t st, uint32_t d1, uint32_t d2)   /* audio i
     if (eng.syn) sy_midi(&S, (uint8_t)st, (uint8_t)d1, (uint8_t)d2);
     else if (st == SY_EV_PARAM) sy_set_param(&S, (int)d1, (int)d2);
     else if (st >= 0xF8u) eng_clock(st);
+#if SY_ARPHOOK
+    else if (sy_arp_out) ao_feed(0u, st, d1, d2);
+#endif
 }
 #ifdef HYB_MULTI
 enum { EM_A, EM_B, EM_KEYS, EM_IN };     /* (EM_A 0, EM_B 1: SCC_A - 1, SCC_B - 1, app_render; the part, cm_in) eng_to: part A alone, part B alone, the panel's keys (by the setup), MIDI in
@@ -2291,6 +2873,9 @@ static UI_LATE void eng_to(uint32_t to, uint32_t st, uint32_t d1, uint32_t d2)  
         else sy_midi(p, (uint8_t)st, (uint8_t)d1, (uint8_t)d2);
     } else if (st == SY_EV_PARAM) sy_set_param(p, (int)d1, (int)d2);
     else if (st >= 0xF8u) eng_clock(st);
+#if SY_ARPHOOK
+    else if (sy_arp_out) ao_feed(to, st, d1, d2);
+#endif
 }
 #define eng_midi(st, d1, d2) eng_to(EM_KEYS, st, d1, d2)   /* (the rest: the panel's) */
 #endif
@@ -2312,6 +2897,51 @@ static volatile uint16_t sq_mute[2] PLAT_POOL;   /* main loop: RECORD on the arp
                                           * the clock's start (13 bits) + 1; 0 none. Per arp sequencer */
 static volatile uint8_t sq_metro PLAT_POOL;   /* main loop: RECORD on the arp sequencer's page: 1 + its index, the
                                           * metronome on its grid (sq_block); 0 none */
+#ifdef HYB_STEPREC
+static struct {                          /* (1.27.31) STEP RECORD on the arp sequencer's page (st_*) */
+    uint8_t on;                          /* on */
+    uint8_t cur;                         /* the cursor: the step a note goes into (0 .. 63) */
+    uint8_t mi;                          /* the arp sequencer it records (0 A, 1 B) */
+    uint8_t end;                         /* the pattern's last step written: the cursor stays there, "END" */
+    uint8_t pl;                          /* PLAY once running (to the cursor) */
+    uint8_t ce, in;                      /* CHORD ENTRY opened on the cursor's step; sq_knob called for the cursor */
+    sq_step_t ces;                       /* the cursor's step as CHORD ENTRY opened (changed when it closes: on) */
+    uint8_t vs, vp, vg;                  /* (1.27.34) VEL turned in the session: the notes entered take it (1 .. 127;
+                                          * 0: not turned, their played velocity); the pattern and sq_load's count it
+                                          * belongs to (another: forgotten, st_idle) */
+    uint8_t stay;                        /* (1.30.7) the step being entered held a note: replaced, the cursor stays */
+    uint8_t md;                          /* (1.27.35, the owner) the record mode REC turns on: 0 LIVE (RECORD), 1 STEP;
+                                          * SHIFT + REC switches it. RAM alone (the pool: LIVE at power-on), the
+                                          * page's, not the pattern's; kept when recording ends by itself */
+} srs PLAT_POOL;
+#define ST_VEL0 100u                     /* (1.27.34) the VEL shown before it is turned (sq_step0's velocity) */
+static UI_LATE uint32_t st_vel(void)     /* (1.27.34) STEP RECORD's VEL as K3 shows it: the cursor's step's if it is on,
+                                          * else the one turned (ST_VEL0 before) */
+{
+    const sq_step_t *t = &sqp.st[srs.cur];
+    return !srs.end && (t->ev & SQ_ON) ? t->vel : srs.vs ? srs.vs : ST_VEL0;
+}
+static volatile uint8_t sq_stm PLAT_POOL;   /* main loop: STEP RECORD on: 1 + its sequencer (MIDI notes in taken as
+                                          * RECORD's are, sr_mi_in); 0 none */
+static volatile uint8_t sq_lim[2] PLAT_POOL;   /* main loop: STEP RECORD's PLAY once: the steps from the start played
+                                          * (sq_steps), 0 no limit; the audio interrupt clears it as the sequencer stops */
+static volatile uint8_t sq_limd[2] PLAT_POOL;   /* audio interrupt: that limit reached (the main loop stops it) */
+#define ST_ON srs.on
+#define ST_IN srs.in                     /* (sq_knob called for STEP RECORD's cursor) */
+#else
+#define ST_ON 0
+#define ST_IN 0
+#endif
+#ifdef HYB_SEQFIND
+#ifdef HYB_STEPREC
+#define SQF_CUR srs.cur                  /* (1.30.6) the finder's cursor: STEP RECORD's (one position for both) */
+#else
+static uint8_t sqf_cur PLAT_POOL;
+#define SQF_CUR sqf_cur
+#endif
+static uint32_t sqf_t PLAT_POOL;         /* (1.30.6) the finder turned last then (plat_ms; 0: never) */
+#define SQF_BLINK 1200u                  /* the cursor's key blinks this long after the last turn (128 ms on / off) */
+#endif
 /* (1.18C40) GLO > SEQ > PRECOUNT: PLAY from a stop with RECORD armed on the page shown (the arp
  * sequencer's or the drums') counts in 1 or 2 bars of 4 beats (a beat: 4 steps of that sequencer's time division, as
  * RECORD's metronome) before step 1. The shared clock starts that many ticks before 0 (ck.mt negative, the main
@@ -2351,6 +2981,7 @@ static uint32_t dr_org PLAT_POOL, dr_qm PLAT_POOL;   /* the drums': in the clock
                                           * the pattern's */
 #ifdef APP_HOST_CMD
 static int sq_log;                       /* (the host simulator: each note of the arp sequencers printed, hostcmd.c) */
+static int sw_log;                       /* (1.27.5, the host simulator: each drum hit printed with its time, "swlog") */
 static uint32_t sq_qt_now;               /* (the host: the tick from the origin being played, sq_lastt) */
 static uint32_t sq_mt_now, sq_lastm[2], sq_line_mt[2];  /* (1.14, the host: the clock's tick being played; each arp sequencer's last
                                           * note on's, recqt) */
@@ -2425,6 +3056,91 @@ static UI_LATE void sq_so_eng(uint32_t p, uint32_t n, uint32_t v)   /* audio int
     if (v) eng_to(p ? EM_B : EM_A, 0x90u, n | SY_PLAIN, v);
 }
 #endif
+#if HYB_KEYHOLD
+/* (1.32.1) HOLD for the MIDI notes in, and its LATCH. The panel's keys: the main loop's (hold_bits, key_on, hold_up) as
+ * before; the notes in never pass it, so the audio interrupt keeps those let go under HOLD itself (kh.b, a part each):
+ * the note-off held back, given to the engine as HOLD ends, as a note is struck (LATCH) or as it is struck again
+ * (SUSTAIN). One rule for both and for KEY LATCH (sq_grip): a note struck takes the place of the notes let go, those
+ * still down stay. A part whose arp sequencer takes the notes: its KEY LATCH alone, as before. The two sides tell each
+ * other by bytes one of them writes: counts (n, xn, pn), and rq, which the interrupt clears */
+static struct {
+    volatile uint8_t on;                 /* main loop: the parts whose HOLD acts on the notes in (1 A, 2 B; ARP HOLD
+                                          * acting there: not), | 4 LATCH */
+    volatile uint8_t rq;                 /* main loop: the parts whose notes in let go end now */
+    volatile uint8_t n[2], xn, pn, pm;   /* audio interrupt: notes in struck under HOLD, a part each; all notes off;
+                                          * the pedal down in LATCH and its parts */
+    uint8_t any, pd;                     /* audio interrupt: b not empty; the pedal down, the parts */
+    uint8_t dm, sn[2], sx, sp;           /* main loop: ARP HOLD acting (kh_dom), the counts seen */
+    uint32_t b[2][4];                    /* audio interrupt: the notes in let go and kept, a bit a note */
+} kh PLAT_POOL;
+static UI_LATE void kh_off(uint32_t p, uint32_t w, uint32_t x)   /* audio interrupt: part p's notes kept x (word w): off */
+{
+    uint32_t n;
+    for (x &= kh.b[p][w]; x; x &= x - 1u) {
+        n = w << 5 | (uint32_t)__builtin_ctz(x);
+        kh.b[p][w] &= ~(1u << (n & 31u));
+        if (SQ_OWNS(p, n)) sq_so_eng(p, n, 0u);   /* (played over a sequence: its off as such) */
+        else eng_to(p ? EM_B : EM_A, 0x80u, n, 0u);
+    }
+}
+static UI_LATE void kh_rel(uint32_t m)   /* audio interrupt: the parts m's notes kept: off */
+{
+    uint32_t i, a = 0;
+    for (i = 0; i < 8u; i++) {
+        if (m >> (i >> 2) & 1u) kh_off(i >> 2, i & 3u, ~0u);
+        a |= kh.b[i >> 2][i & 3u];
+    }
+    kh.any = a != 0;
+}
+static UI_LATE void kh_blk(void)         /* audio interrupt, a block with notes kept or rq, after the panel's events */
+{
+    const uint32_t m = (~kh.on | kh.rq) & 3u;
+    kh.rq = 0;
+    if (m) kh_rel(m);
+}
+static UI_LATE uint32_t kh_in(uint32_t on, uint32_t w, uint32_t b, uint32_t m)   /* audio interrupt: a MIDI note (on or
+                                          * off) for the parts m, which play it themselves: the parts that keep its off */
+{
+    uint32_t p;
+    m &= kh.on & 3u;
+    if (!m) return 0;
+    if (on && (kh.on & 4u)) kh_rel(m);   /* (LATCH: before the new note) */
+    for (p = 0; p < 2u; p++)
+        if (m >> p & 1u) {
+            if (on) { kh.n[p]++; kh_off(p, w, b); }   /* (SUSTAIN: the same note kept: struck again, one voice) */
+            else { kh.b[p][w] |= b; kh.any = 1; }
+        }
+    return on ? 0u : m;
+}
+static UI_LATE void kh_seq(void)         /* audio interrupt: arp sequencer sq_ii starts: its part's notes kept end; KEY
+                                          * LATCH ON: its input, as the keys' HOLD's are */
+{
+    uint32_t w;
+    if (!(SQPI.pad & (SQ_NLAT | SQ_POV)))
+        for (w = 0; w < 4u; w++) SQI.lat[w] = kh.b[sq_ii][w];
+    kh_rel(1u << sq_ii);
+}
+#if HYB_KEYHOLD_PED
+static UI_LATE uint32_t in_parts(uint32_t st);
+static UI_LATE void kh_ped(uint32_t st, uint32_t v)   /* audio interrupt: CC 64 in. LATCH: from 64 up HOLD toggled (kh_run),
+                                          * no sustain pedal for the engine (still a matrix source); SUSTAIN: a pedal */
+{
+    const uint32_t p = M.mode == SY_M_CHANNELS ? in_parts(st) : M.mode == SY_M_SINGLE ? 1u : 3u, d = v >= 64u ? p : 0u;
+    if (kh.on & 4u) {
+        S.opt |= SY_OPT_NOPED;
+        SB.opt |= SY_OPT_NOPED;
+        if (d & ~(uint32_t)kh.pd) { kh.pm = (uint8_t)(d & ~(uint32_t)kh.pd); kh.pn++; }
+    } else {
+        S.opt &= ~(uint32_t)SY_OPT_NOPED;
+        SB.opt &= ~(uint32_t)SY_OPT_NOPED;
+    }
+    kh.pd = (uint8_t)((kh.pd & ~p) | d);
+}
+#endif
+#endif
+#ifdef PARTC
+static UI_LATE void pc_sqb(uint32_t st, uint32_t n, uint32_t v);
+#endif
 static UI_LATE void sq_out(uint32_t p, uint32_t st, uint32_t note, uint32_t vel)   /* audio interrupt: a note to arp
                                           * sequencer p's part and out (st | SQ_MO: out alone, 1.02) */
 {
@@ -2438,9 +3154,22 @@ static UI_LATE void sq_out(uint32_t p, uint32_t st, uint32_t note, uint32_t vel)
     if (!(st & 0x100u) && !(p && SQ_BMO)) eng_to(p ? EM_B : EM_A, st, note, vel);   /* (SEQ A plays part A, on OUT
                                           * CHANNEL; SEQ B part B, on part B's channel, none set: OUT CHANNEL. 1.19.3:
                                           * SINGLE, SEQ B MIDI out alone: part B has no voices there) */
+#if HYB_MIDIPART
+    else if (p && SQ_BMO && SB.patch[129]) {   /* (1.27.12) SINGLE+MIDI, the MIDI part's arpeggiator on (not held
+                                          * off: PATCH ARP ON): SEQ B's notes its keys, as a part's (sq_af); its notes go
+                                          * out (mb_tick), these not. Out alone (SQ_MO, a restart's off), a muted row's
+                                          * on: nothing */
+        if (!(st & 0x100u) && (st != 0x90u || !(ln_mute & 2u))) eng_to(EM_B, st, note, vel);   /* (LN_MMUTE(1): SEQ B
+                                          * silent here) */
+        return;
+    }
+#endif
     st &= 0xFFu;
     if (st == 0x90u && LN_MMUTE(p)) return;   /* (1.19.3: its row muted, no sound of its own: no note-on out; the
                                           * offs go on, its notes sounding were cut at the mute, ln_keys) */
+#ifdef PARTC
+    if (p) pc_sqb(st, note, vel);        /* (1.26.6: SEQ B's notes on Part C's channel, Part C's too) */
+#endif
     midi_send_p(p, st, note, vel);       /* (1.19.4: SEQ A on A's OUT, SEQ B on B's; OFF: none) */
 #else
     (void)p;
@@ -2514,9 +3243,50 @@ static UI_LATE void sq_emit(uint32_t st, uint32_t note, uint32_t vel)   /* audio
 #endif
     sq_out(SQ_IIX, st, note, vel);
 }
+#define B_SWING 134u                     /* (1.27.5) the patch's B 6, the arpeggiator's SWING (SWING SRC PATCH) */
+#ifdef HYB_MULTI
+#define SET_SW set.sw                    /* (1.27.5) SWING SRC (bit 7 SEQ) and SWING SEQ's value: GLO's settings */
+#else
+static uint8_t sw_ns;                    /* (the one-part build: not stored, PATCH after a power-on) */
+#define SET_SW sw_ns
+#endif
+#ifdef HYB_MULTI
+#define SET_DRF set.ck_fl                /* (1.27.9) the drums' METRONOME / STEP SOUND OFF (CK_FL_NOMET, CK_FL_NOSTEP) */
+#else
+static uint8_t drf_ns;                   /* (the one-part build: not stored, ON / ON after a power-on) */
+#define SET_DRF drf_ns
+#define CK_FL_NOMET 64u
+#define CK_FL_NOSTEP 128u
+#endif
+#ifdef HYB_DRSELST
+#ifdef HYB_MULTI
+#define MD_DRSEL 2u                      /* (1.30.8) settings_t md_pad bit 1 (free in the two-part builds: 1.30.7 and
+                                          * before keep it as stored, read MD_AUTO alone): the drums' EDIT > SELECT STEP
+                                          * (0 INSTR, an older object's) */
+#define DR_SELST (set.md_pad & MD_DRSEL)
+#else
+static uint8_t drsel_ns;                 /* (the one-part build: md_pad's bits are the unison settings: not stored) */
+#define MD_DRSEL 2u
+#define DR_SELST (drsel_ns & MD_DRSEL)
+#endif
+static uint8_t dr_fc PLAT_POOL;          /* (1.30.8) the drums' SELECT STEP cursor (0 .. 63) */
+#else
+#define DR_SELST 0
+#endif
+#if defined(HYB_DRSELK) || defined(HYB_DRSELST)
+static uint32_t dr_sel_t PLAT_POOL;      /* (1.30.8) SELECT turned last then on the drums' page (plat_ms) */
+#define DR_SEL_BLINK 1200u               /* the instrument's / the cursor's key blinks this long after (128 ms on / off) */
+#endif
+#define DR_METRO_V() (sqv.rec ? (SET_DRF & CK_FL_NOMET ? 2u : 1u) : 0u)   /* (1.27.9) dr_metro: bit 0 the click (RECORD's
+                                          * and PRECOUNT's), any bit RECORD armed (MIDI drum notes recorded) */
+static struct { uint32_t m; float d; uint16_t t0; uint8_t on; sq_step_t st; } swq[2] PLAT_POOL;   /* (1.27.5, SWING:
+                                          * an arp sequencer's late step: its clock tick, the delay, its tick, the
+                                          * step; sw_pend) */
+static uint32_t sw_mt PLAT_POOL;         /* (the clock's tick being played, sq_block) */
 static UI_LATE void sq_all_off(void)     /* audio interrupt: its notes off */
 {
     uint32_t i;
+    swq[SQ_IIX].on = 0;                  /* (1.27.5: a late step waiting: gone) */
     for (i = 0; i < SQ_NT; i++)
         if (SQI.nt[i].live) { SQI.nt[i].live = 0; sq_emit(0x80u, SQI.nt[i].note, 0u); }
 }
@@ -2578,24 +3348,61 @@ static UI_LATE void sq_lat_clr(void)     /* audio interrupt: SQI's latch gone */
     SQG.hd[0] = SQG.hd[1] = SQG.hd[2] = SQG.hd[3] = 0;
     SQI.ldn = SQI.lclr = 0;
 }
+static UI_LATE void sq_grip(sq_rt_t *q)  /* audio interrupt: a note struck: q's latch the notes held now, those let go
+                                          * before give way (the grip, 1.08; one place since 1.32.1: sq_latch, sq_lat_on;
+                                          * HOLD's LATCH goes by the same rule: kh_in, key_on) */
+{
+    uint32_t w;
+    for (w = 0; w < 4u; w++) q->lat[w] = q->keys[w] | q->midi[w];
+}
 static UI_LATE uint32_t sq_latch(void)   /* audio interrupt, a block's start, SQI on: its latch after the input now;
                                           * 1: a note struck since the last look (the grip changed, sq_follow) */
 {
-    uint32_t w, c[4], s = 0;
+    uint32_t w, s = 0;
     if (SQI.lclr || sq_metro == 1u + SQ_IIX) { sq_lat_clr(); return 0; }
     if (SQPI.pad & SQ_POV) return 0;     /* (1.19.39: PLAY OVER: the keys are no input, the latch kept as it was) */
     for (w = 0; w < 4u; w++) {
-        c[w] = SQI.keys[w] | SQI.midi[w];
-        s |= c[w] & ~SQG.hd[w];
-        SQG.hd[w] = c[w];
+        const uint32_t c = SQI.keys[w] | SQI.midi[w];
+        s |= c & ~SQG.hd[w];
+        SQG.hd[w] = c;
     }
-    if (s)                               /* (a key struck: the grip the notes held now) */
-        for (w = 0; w < 4u; w++) SQI.lat[w] = c[w];
+    if (s) sq_grip(&SQI);                /* (a key struck: the grip the notes held now) */
     s |= SQI.ldn;                        /* (a MIDI note struck in, sq_lat_on: in the latch already) */
     SQI.ldn = 0;
     return s != 0;
 }
-static UI_LATE void sq_fire(const sq_step_t *p);
+static UI_LATE void sq_fire(const sq_step_t *p, uint32_t e);
+/* (1.27.5) SWING (EDIT > SWING SRC, SWING on both sequencers' pages; GLO's settings, set.sw): both sequencers' odd steps
+ * (the second, fourth .. of the pattern) start late by the arpeggiator's law for the same value (synth.c sy_swing48,
+ * arp_sw): a sequencer's step is the pattern's sixteenth, the arpeggiator's step (q) two of them (its default clock,
+ * an eighth: its notes on odd sixteenths late by rint(b x 12 q / 128) 48ths of a beat), so a step of s beats takes
+ * q = 2 s (at 1x: 0 .. 6 48ths, half a step at most). b: SWING SRC PATCH part A's patch's B 6 as its engine has it
+ * (the byte its arpeggiator reads), SEQ the setting's own value (the engines' arpeggiators follow it too: sy_swo).
+ * Playback alone: the stored steps, RECORD and its quantising unchanged. The delay on the shared clock's place (its
+ * ticks and their fraction: an internal and an external clock alike), a block's accuracy as the ticks'. A late
+ * note's end stays where the grid put it (its gate shortened by the delay's ticks, one tick at least): a late step
+ * never hangs into the next one. One step waiting a sequencer (a later one before it is due: the first one at once;
+ * only a late ALIGN followed by an early one at the largest swing can do so) */
+static UI_LATE float sw_d(uint32_t div)   /* audio interrupt: an odd step's delay at time division div (its step 2^(4 -
+                                          * div) / 16 beats: CK_SH), the clock's ticks (0: none) */
+{
+    const uint32_t b = sy_swo & 0x80u ? sy_swo & 0x7Fu : (uint32_t)S.patch[B_SWING];
+    return b ? sy_swing48((int)b, (float)(1u << (4u - div)) * 0.125f) * (8.f / 3.f) : 0.f;
+}
+static UI_LATE void sw_fire(void)        /* audio interrupt: SQI's late step now (its end on the grid: sq_fire's e) */
+{
+    swq[SQ_IIX].on = 0;
+    sq_fire(&swq[SQ_IIX].st, (uint16_t)(SQI.tick - swq[SQ_IIX].t0));
+}
+static UI_LATE void sw_pend(const sq_step_t *p, float d)   /* audio interrupt: SQI's odd step p late by d */
+{
+    if (swq[SQ_IIX].on) sw_fire();
+    swq[SQ_IIX].st = *p;
+    swq[SQ_IIX].m = sw_mt;
+    swq[SQ_IIX].d = d;
+    swq[SQ_IIX].t0 = SQI.tick;
+    swq[SQ_IIX].on = 1;
+}
 static UI_LATE const sq_step_t *sq_cel(const sq_step_t *p, uint32_t s, sq_step_t *t);   /* (1.05: CHORD ENTRY heard
                                           * live, after ui.c) */
 static UI_LATE const uint8_t *sq_cech(void);
@@ -2612,15 +3419,31 @@ static UI_LATE void sq_steps(uint32_t t, uint32_t g, int line)   /* audio interr
     sq_qt_now = t;
 #endif
     SQI.step = (uint8_t)st;
+#ifdef HYB_STEPREC
+    const uint32_t lim = sq_lim[SQ_IIX] ? sq_lim[SQ_IIX] : 8192u;   /* (1.27.31: STEP RECORD's PLAY once: its
+                                          * steps, else none) */
+    if ((t >> 3) >= lim && !swq[SQ_IIX].on) {   /* (done once the last note has rung its LENGTH: the main loop stops
+                                          * it; 1.27.35, the owner: up to 1.27.34 cut at the limit's step) */
+        for (i = 0; i < SQ_NT && SQI.nt[i].live != SQ_LV; i++)
+            ;
+        if (i == SQ_NT) sq_limd[SQ_IIX] = 1u;
+    }
+#endif
     for (i = 0; i < 2u; i++) {
         const sq_step_t *p = sq_cel(&SQPI.st[(st + i) & m], (st + i) & m, &ce);
         const int32_t a = SQ_AL(p);
         if ((p->ev & SQ_ON) && p->vel && (((a < 0) == (int)i && (uint32_t)(a & 7) == (t & 7u)) || (line && !i && a < 0))
             && (((t >> 3) + i) & 0x1FFFu) + 1u != sq_mute[SQ_IIX]   /* (RECORD: played live already, this pass) */
             && !(sq_pvm >> SQ_IIX & 1u)  /* (a step held heard as it is turned: its preview alone, 0.94) */
-            && !(i && g && !((t + 8u) & ~7u & (g - 1u))))   /* (the next step past the line, g its ticks: the
+#ifdef HYB_STEPREC
+            && (t >> 3) + i < lim        /* (1.27.31: STEP RECORD's PLAY once) */
+#endif
+            && !(i && g && !((t + 8u) & ~7u & (g - 1u)))) {   /* (the next step past the line, g its ticks: the
                                           * pattern after it, 0.96) */
-            sq_fire(p);
+            float d;
+            if (((st + i) & 1u) && (d = sw_d(SQPI.div)) > 0.f) sw_pend(p, d);   /* (1.27.5: SWING) */
+            else sq_fire(p, 0u);
+        }
     }
 }
 static UI_LATE void sq_tick(void)        /* audio interrupt: tick SQI.tick's events: the notes ending, then a step's
@@ -2738,7 +3561,8 @@ static UI_LATE void sq_follow(void)      /* audio interrupt, a block's start, SQ
     }
     sq_endp();
 }
-static UI_LATE void sq_fire(const sq_step_t *p)   /* audio interrupt: step p played now */
+static UI_LATE void sq_fire(const sq_step_t *p, uint32_t e)   /* audio interrupt: step p played now (e: its ticks
+                                          * late, SWING's: the end kept on the grid) */
 {
     uint32_t i, w, n, ev = p->ev & 15u, lv;
     int32_t o = p->off;
@@ -2758,13 +3582,17 @@ static UI_LATE void sq_fire(const sq_step_t *p)   /* audio interrupt: step p pla
     w = SQ_LEN(p->la & 31u);             /* (the length in ticks; over its block and the loop's end tied, at most the
                                           * pattern's LENGTH: there the step plays again) */
     if (w > SQ_STEPS(SQPI.lc) * 8u) w = SQ_STEPS(SQPI.lc) * 8u;
+    if (e) w = w > e ? w - e : 1u;       /* (1.27.5: SWING's late step ends where its grid put it) */
     if (ev == SQ_CHORD) {                /* (1.02: the chord on the base, as NOTE's offset; out of range: left out) */
         const uint32_t k = sq_chord(&SQPI, p, co), bs = in[0];
         for (i = n = 0; i < k; i++)
             if (bs + (uint32_t)(int32_t)co[i] < 128u) in[n++] = (uint8_t)(bs + (uint32_t)(int32_t)co[i]);
-    } else if (ev != SQ_POLY) {          /* (NOTE: the base + OFFSET; FING n: a finger not held, skipped; 1.18C31: its
-                                          * note + OFFSET; out of range, either: skipped) */
-        const uint32_t x = ev == SQ_NOTE ? in[0] + (uint32_t)o : ev - SQ_FING < n ? in[ev - SQ_FING] + (uint32_t)o : 128u;
+    } else if (ev != SQ_POLY) {          /* (NOTE: the base + OFFSET; FING n: its note + OFFSET (1.18C31); 1.27.5, the
+                                          * owner's decision: a finger not held plays what FING 1 would, the lowest
+                                          * input note (the BASE NOTE with none held) + OFFSET, no longer silent; out
+                                          * of range: skipped) */
+        const uint32_t x = in[ev - SQ_FING < n ? ev - SQ_FING : 0u] + (uint32_t)o;   /* (NOTE: ev - SQ_FING wraps
+                                          * above n: in[0]) */
         in[0] = (uint8_t)x;
         n = x < 128u;
     }
@@ -2866,18 +3694,26 @@ static const dr_ins_t DR_INS[DR_NI] = {   /* (0.62: SD, CP +4 dB, the hats +4.5 
     /* CY */ {3600.f,  0.f,   0.f,   0.f,    1.30f, 3.8f},
     /* CB */ {540.f,   800.f, 0.f,   0.035f, 0.30f, 0.69f},   /* tb: the attack's fast part */
 };
-static const dr_ins_t DR_909[DR_HT + 1] = {   /* the 909 voices (the kit's MODEL): BD its own voice (dr_bd909: a
-                                          * soft-clipped triangle, a slow deep pitch envelope, a pulse and noise at
-                                          * the attack, shorter); SD two tones and brighter,
-                                          * louder noise (dr_render); the toms a little higher, shorter, a noisy
-                                          * attack (the click) */
-    /*      f0       f1     sw     tb      ta     g */
-    /* BD */ {50.f,    0.f,   4.5f,  0.14f,  0.40f, 0.90f},   /* sw: x f0 at the hit, linear in the envelope */
-    /* SD */ {195.f,   2400.f, 0.f,  0.17f,  0.075f, 1.27f},
-    /* LT */ {100.f,   0.f,   0.9f,  0.06f,  0.38f, 0.85f},
-    /* MT */ {144.f,   0.f,   0.8f,  0.055f, 0.32f, 0.80f},
-    /* HT */ {202.f,   0.f,   0.75f, 0.05f,  0.27f, 0.75f},
-};
+static const dr_ins_t DR_909SD = {195.f, 2400.f, 0.f, 0.17f, 0.075f, 1.27f};   /* the SD's 909 voice (its MODEL):
+                                          * two tones and brighter, louder noise (dr_render). (1.27.4: the 909 toms
+                                          * and the old 909 BD removed; the BD's 909 is 1.27.0's TEK) */
+/* (1.27.0) the BD's MODEL 909 (1.27.0 .. 1.27.3: TEK; this project's own design): a layered kick computed live
+ * (dr_bdtek). f0, sw: the body's pitch and the sweep's depth as dr_render computes them; f1: as documentation (the
+ * punch's 3 x f0); tb: the sweep's -60 dB time (also the punch's level and the click's decay); ta: the body's tail
+ * (-60 dB from the drive DR_TKD down: held loud while the soft clip flattens it, then decaying); g: the level */
+static const dr_ins_t DR_TEK = {50.f, 150.f, 4.5f, 0.08f, 0.6f, 0.75f};
+#define DR_BDCK 8u                       /* (1.27.4) the BD's CLICK, fixed (the knob gone, SWEEP in its place; the
+                                          * stored ATTACK / CLICK byte of the BD unused): the 909's punch and click at
+                                          * 8 of 25 (32 %); the 808 BD none (DR_BDCK8) */
+#define DR_BDCK8 0u
+#define DR_TKD 2.5f                      /* the body's drive into the clip at the hit (the hold: ~ta ln(DR_TKD) / 6.9) */
+#define DR_TKP0 0.45f                    /* the punch's level, and its step per CLICK */
+#define DR_TKP1 0.03f
+#define DR_DECA 0.35f                    /* (1.27.3) the BD's DECAY law's linear share (dr_decf) */
+#define DR_TKQ 0.024f                    /* (1.27.3) the punch's share after the clip per CLICK step (x g; 0.6 g at 25) */
+#define DR_TKL 0.012f                    /* (1.27.3) the body's level less per CLICK step (0.7 g at 25: the punch's room,
+                                          * the peak kept) */
+#define DR_TKZ 4.f                       /* dr_hit -> dr_bdtek: g + DR_TKZ x CLICK (g < DR_TKZ: 0.75 x 1.0 x 1.61 at most) */
 static const uint8_t DR_VOICE[DR_NI] = {0, 1, 2, 3, 4, 5, 6, DR_HH, DR_HH, 8, 9};
 #define DR_SWEPT(i) ((i) == DR_BD || ((i) >= DR_LT && (i) <= DR_HT))   /* BD, the toms (instrument = voice) */
 static const float DR_SEMI[DR_KN + 1] = {   /* 2^((i - 12) / 12): the kit's TUNE, TONE and DECAY (squared) */
@@ -2887,7 +3723,77 @@ static const float DR_SEMI[DR_KN + 1] = {   /* 2^((i - 12) / 12): the kit's TUNE
 static const float DR_LMUL[DR_NLEN] = {0.15f, 0.25f, 0.4f, 0.6f, 1.f, 1.4f, 2.f, 3.f};   /* the lengths' factors */
 static const float DR_ACCG[DR_NACC] = {0.6f, 0.8f, 1.f};   /* the accents' levels */
 static const float DR_MHZ[6] = {205.3f, 304.4f, 369.6f, 522.7f, 540.f, 800.f};   /* the metal's squares, Hz */
+#define DR_CPBT 7u                       /* (1.27.3) the bright clap (1.27.4 the only one): its band higher, wider (dr_hit) */
+#define DR_CPBW 9u
 #define DR_CP_GAP 0.0095f                /* CP: the bursts' spacing, s (three, then the tail) */
+/* (1.27.34) the kit's added models, for test (HYB_SDMODELS, HYB_CPMODELS, HYB_BDMODEL3; docs/v1.27.34.md): this
+ * project's own voices after the owner's listening sketches (cleaner/tools/drums/proposals), every figure fitted
+ * on the host in the voices' structure (cleaner/tools/drums/fit-1.27.34). One voice for all of them (dr_xr): a
+ * sine (the parabola) swept down exponentially, the noise times two envelopes (SD: the noise and the click; CP: the
+ * tail and the bursts; BD: the click alone), a one-pole high-pass, two state-variable stages (zero-delay form:
+ * a high-pass, then a low-pass or none; the two together the 4th-order band-pass of the sketch), the sum through
+ * the soft clip of dr_bdtek (x clamped at 1.5, x - x^3 / 6.75, g at 1.5); the kick faded out at its end */
+#if DR_HALF
+#define DX_SD (HYB_SDMODELS + 0)
+#define DX_CP (HYB_CPMODELS + 0)
+#define DX_BD (HYB_BDMODEL3 + 0)
+#else
+#define DX_SD 0                          /* (DR_HALF 0: none) */
+#define DX_CP 0
+#define DX_BD 0
+#endif
+#define DX_ON (DX_SD || DX_CP || DX_BD)
+#if DX_ON
+#define DR_MX 0x40u                      /* dr_voice_t m: the voice is dr_xr's (its state in dxv) */
+typedef struct {                         /* a model (flash) */
+    float f1, sw, tsw, tb;               /* the body: its pitch at the end of the sweep, Hz (0: none), the sweep's
+                                          * depth (x f1 at the hit), its time and the body's (-60 dB, s) */
+    float b0, tn, c0, tc;                /* the noise's (the tail's) level and time, the click's (a burst's) */
+    float fa, fb, k, fh;                 /* the high-pass stage's and the low-pass stage's frequency, Hz (fb 0: none),
+                                          * their damping (1 / Q), the one-pole high-pass's (0: none) */
+    float kd, g;                         /* the drive into the soft clip, the level after it (the RMS of the first
+                                          * 100 ms as SD 808's, CP STD's, BD 909's at the same LEVEL) */
+    uint8_t full, nb, bt[4];             /* at the full rate; the bursts (0: none): their times, ms (the last starts
+                                          * the tail) */
+} dx_mod_t;
+enum { DX_BRT, DX_HRD, DX_CLS, DX_SNP, DX_SKT, DX_NM };
+static const dx_mod_t DX_MOD[DX_NM] = {
+    /*        f1     sw          tsw        tb         b0         tn         c0         tc
+     *        fa          fb          k          fh       kd         g   full nb bt */
+    /* SD BRT: snare-2 (360 -> 210 Hz, noise 3-12 kHz), at the full rate for its top */
+    {210.f, 0.7142857f, 0.069078f, 0.379929f, 0.913326f, 0.759858f, 0.563383f, 0.0103617f,
+     3409.54f, 10558.6f, 0.911207f, 0.f,     2.368725f, 0.2213f, 1, 0, {0}},
+    /* SD HRD: snare-5 (280 -> 170 Hz, noise 0.7-6 kHz, hard clipped) */
+    {170.f, 0.6470588f, 0.069078f, 0.310851f, 1.512065f, 0.587163f, 0.859271f, 0.0103617f,
+     769.139f,  5460.65f, 1.203143f, 0.f,     5.074690f, 0.1862f, 1, 0, {0}},
+    /* CP CLS: clap-1 (four bursts, band 0.9-2.2 kHz) */
+    {0.f, 0.f, 0.f, 0.f,                0.578009f, 0.621702f, 0.749457f, 0.0276312f,
+     979.937f,  2000.13f, 0.647770f, 600.f,   1.361409f, 0.813f, 1, 4, {0, 10, 21, 31}},
+    /* CP SNP: clap-3 (three bursts, band 1.5-3.5 kHz) */
+    {0.f, 0.f, 0.f, 0.f,                0.406161f, 0.414468f, 0.621282f, 0.0207234f,
+     1699.75f,  3112.22f, 0.563299f, 1100.f,  1.586678f, 0.813f, 1, 3, {0, 8, 17}},
+    /* BD SKT: the sketch kick (220 -> 48 Hz, tau 28 ms, decay 0.16 s, click above 2 kHz), at the half rate */
+    {48.f, 3.583333f, 0.193418f, 1.105248f, 0.f,       0.f,       0.642873f, 0.0138156f,
+     2000.f,    0.f,      1.414214f, 0.f,     2.165283f, 0.646f, 0, 0, {0}},
+};
+#define DX_KH 0.29f                      /* the kick's hold before its fade and the fade (s, x the length's factor) */
+#define DX_KF 0.06f
+typedef struct {                         /* a voice's state (BD, SD, CP: dxv[DX_VI(vi)]) */
+    float A, Ad, s, sd, ph, f;           /* the body: level, factor a frame; the sweep (x f), its factor; phase, step */
+    float B, Bd, C, Cd, lb, tb;          /* the noise (tail), the click (bursts) and their factors; a burst's level, the
+                                          * tail's */
+    float h, hc;                         /* the one-pole high-pass: state, factor */
+    float s1, s2, s3, s4;                /* the stages' states */
+    float a1, a2, a3, k, b1, b2, b3, m0, m2;   /* the stages' factors (m0, m2: the second's output, LP or none) */
+    float g;                             /* the level */
+    float u, du;                         /* the kick's fade (above 0: fading, to 1) and its step a frame */
+    uint32_t n;                          /* the frames since the hit (CP) */
+    uint16_t bf[4];                      /* the bursts' frames */
+    uint8_t bi, nb;                      /* the next burst, their count */
+} dx_v_t;
+static dx_v_t dxv[3] PLAT_POOL;
+#define DX_VI(vi) ((vi) > 1u ? 2u : (vi))
+#endif
 static struct {
     volatile uint8_t run;                /* main loop: on */
     volatile uint8_t step;               /* the step sounding (the audio interrupt's, latency included; the screen) */
@@ -2901,6 +3807,8 @@ static struct {
     uint16_t fm;                         /* the voices at the full rate (DR_MF; dr_hit) */
 #endif
     volatile float gain;                 /* main loop: the level (set.dr_lev) as a factor */
+    float gv;                            /* (1.27.8) the audio interrupt's: the level applied (dr_render), led to gain
+                                          * over one block when it changes (dr_gx) */
     uint32_t nz;                         /* the noise's state */
     uint32_t mph[6];                     /* the metal's phases */
     dr_voice_t v[DR_NV];
@@ -2913,12 +3821,44 @@ static struct {
     float b[2u * SY_BLOCK];              /* the bus: L, then R, in the space's units (S.dr_b) */
     float ig[DR_NI];                     /* each instrument's factor into it (dr_level; 0: SEND 0) */
     uint8_t vi[DR_NV];                   /* the instrument each voice sounds (at its hit) */
+#ifdef HYB_DRCOMP
+    float cg[DR_NI];                     /* (1.27.1) each instrument's COMP SEND as dr_split takes it (dr_sends;
+                                          * 1.27.3: -send / 127, 1 at send 0 or COMP OFF: the voice's path as before) */
+#endif
 } ds PLAT_POOL;
+/* (1.27.1; 1.27.3 parallel) COMP SEND (GLO > DRUM KIT, SENDS K2, 0 .. 127, 127 as shipped and for every kit stored
+ * before 1.27.1): parallel compression. Each instrument plays into the mix whole (the dry path as with COMP OFF)
+ * and send / 127 of it (its pan's mid: the compressor's mix is mono) into the mix DRUM COMP works on; the compressed
+ * mix is added to the drums' mix at RETURN's level (dr_split, dr_dry). 1.27.1 / 1.27.2 crossfaded (send 127: only
+ * compressed): the owner wanted the dry signal kept whole. RETURN 0 = COMP OFF to the bit. Stored outside the kit's
+ * record (kit_csend) */
+static uint8_t drcs[DR_NI] PLAT_POOL;    /* each instrument's COMP SEND, 0 .. 127 */
+/* (1.27.1) the bus's knobs beside DRIVE's curve and COMP's type (drk.drv), kept with the COMP SENDs (DR_CS_OFF):
+ * DRIVE AMOUNT (the kick's drive, before: LEVEL above 100; LEVEL is now the drums' output level alone) and COMP's
+ * THRESHOLD, RELEASE and RETURN (before: fixed by the type, DC_PRE: a type chosen sets them to its own) */
+#define DX_AMAX 108u                     /* DRIVE AMOUNT 0 (off) .. 108: 4 steps a step of the old LEVEL above 100 (an
+                                          * old kit's LEVEL L > 100: 4 (L - 100), the drive as it was, to the bit) */
+#define DX_TMAX 40u                      /* THRESHOLD: 0 .. -40 dB */
+#define DX_RMIN 1u                       /* RELEASE: 10 ms a step, 10 .. 1000 ms */
+#define DX_RMAX 100u
+#define DX_RET0 100u                     /* RETURN as shipped: the compressed mix at its type's makeup ((v / 100)^2) */
+static struct { uint8_t amt, thr, rel, ret; } drx PLAT_POOL;   /* (1.27.36, no HYB_DRCOMP: thr, rel, ret and
+                                          * drcs kept as stored, not used) */
+#if DR_HALF && defined(HYB_DRCOMP)
+static struct {                          /* (1.27.1) the dry mix (COMP SEND below 127): mid and side at the half rate
+                                          * (after DR_UPH frames of history, kept here between blocks: dr_up), at the
+                                          * full rate (the kick driven, the sampled hat) */
+    float hm[DR_UPH + DR_CHUNK / 2u], hs[DR_UPH + DR_CHUNK / 2u], m[DR_CHUNK], s[DR_CHUNK];
+} dd PLAT_HIRAM;
+#endif
 #if DR_HALF
 static struct {                          /* (1.18C42) dr_render's state between blocks: the upsampler's histories (the
                                           * mix, its side, the send's two sides: DR_UPH frames of the half rate each) */
     float h[DR_UPH], hs[DR_UPH], hb[2][DR_UPH];
     uint8_t hsl, hbl, upz;               /* the side's, the send's history still to be played out; the histories 0 */
+#ifdef HYB_DRCOMP
+    uint8_t hdl;                         /* (1.27.1) the dry mix's history still to be played out */
+#endif
 } drb PLAT_POOL;
 #endif
 /* the clock both sequencers share: ticks at 4x (1/32 of a step at 1x) from the tempo, the fraction carried; a
@@ -2940,7 +3880,25 @@ static struct {
     float adj;                           /* the shift still to make, s (+ earlier): at most a quarter of each block */
 #endif
     struct { uint32_t m0; uint32_t n; } q[CK_Q];   /* each of the last blocks' ticks: the first, how many */
+    float qf[CK_Q];                      /* (1.27.5, the clock running) each one's fraction at its end (SWING: dsw_blk;
+                                          * apart from q: its stride and sq_block's code as 1.27.4's) */
 } ck;
+#ifdef HYB_CKCATCH
+/* (1.30.7) the lost halves caught up (HYB_CKCATCH): all musical time counts rendered blocks (sq_block's frames); a
+ * half the codec played as silence because no block was ready (the FIFO empty, or the audio interrupt a half late:
+ * plat_xruns counts both) put the whole timeline a block behind the wall clock for good (up to 1.30.6: load cost
+ * tempo). Now each new one adds a block's frames to the clock's next advance: the ticks of the lost time fire in the
+ * next block rendered (once, at most a block late), the tempo stays on the wall clock. CK_CATCH_N blocks a block at
+ * most (a burst spread: at most 5 blocks of music in one); more than CK_CATCH_MAX waiting (a long stall): the rest
+ * dropped, as before. Not caught up: the patch arpeggiator and the engine's tempo-synced LFOs and delay (their own
+ * block time, synth.c), the radio's start and a flash erase's silent time (not counted as xruns by the platform). The
+ * drums take the clock's ticks two blocks later (ck.q): they stay with the notes. The MIDI clock out (CLOCK MASTER)
+ * follows the same frames. Nothing while the clock is stopped (dropped) */
+#define CK_CATCH_N 4u
+#define CK_CATCH_MAX 16u
+static uint32_t ck_xr PLAT_POOL;         /* the platform's xruns seen */
+static uint8_t ck_cp PLAT_POOL;          /* the lost blocks still to catch up */
+#endif
 #ifdef HYB_MULTI
 /* (1.19.5) CLK LOCK (GLO > MIDI, ON as shipped; set.ck_fl): with CLOCK EXTERNAL the shared clock (ck) is steered onto
  * the master's place, not only its tempo. The master's place: its ticks (24 a beat) counted from the first after
@@ -3016,6 +3974,31 @@ static UI_LATE void xk_rt(uint32_t st)   /* audio interrupt, CLOCK EXTERNAL: a c
     }
 }
 #endif
+#ifdef HYB_MULTI
+/* (1.26.3, the owner's decision) GLO > MIDI > CLOCK > TRANSPORT OFF, CLOCK EXTERNAL, a sequencer started by hand
+ * running (the shared clock on: the arp sequencers, the drums, the launcher's run) and the external clock's ticks stop
+ * (with or without a STOP): the engine's reading of the clock is held (synth.c sy_clock, SY_XCLK_HOLD) instead of
+ * giving way to the patch's tempo a second later (1.26.2): the sequencers (CK_BPM), the patch arpeggiator, the
+ * tempo-synced LFOs and delay and the tempo shown run on at the clock's last tempo, its smoothed reading (the windows'
+ * xclk_pw), no jump. A STOP alone leaves the reading as it is while this holds (the ticks may go on: followed as
+ * before). Ticks again: the reading afresh from them (as after a START), the clock followed as before (CLK LOCK from
+ * the next START / CONTINUE, as 1.26.2). The shared clock stopped (PLAY, the last sequencer off): the hold ends at the
+ * next frame, the patch's tempo as before. TRANSPORT ON, CLOCK INTERNAL / MASTER: never held (1.26.2's reading).
+ * Nothing per block: the engine asks sy_xclk_keep at a STOP and at the event; the main loop looks once a frame, with
+ * TRANSPORT OFF only (xh_frame), and sends the event when no tick came for XH_WAIT (before the engine's own second
+ * without a tick ends the reading: a main loop held up longer than that ends the hold as 1.26.2 would) and when the
+ * shared clock stopped while held */
+#define XH_WAIT 0.5f                     /* (1.26.3) s without a tick before the reading is held */
+UI_LATE int sy_xclk_keep(void)           /* audio interrupt (the engine: a STOP, SY_XCLK_HOLD): hold the clock's reading */
+{
+    return !TR_ON() && set.clk == CLK_EXT && ck.on;
+}
+static UI_LATE void xh_frame(void)       /* main loop, each frame with TRANSPORT OFF (app_frame): the hold's event */
+{
+    if (S.xclk_on == 2 ? !ck.on : S.xclk_on == 1 && ck.on && set.clk == CLK_EXT && S.xclk_frames > XH_WAIT * S.fs)
+        ev_put(SY_XCLK_HOLD, 0u, 0u);
+}
+#endif
 static UI_LATE float dr_decay(float t)   /* the factor a frame for -60 dB in t seconds (~exp(-6.9 / (t fs)), > 0) */
 {
     float x = 6.9078f * S.ifs / (t > 1e-4f ? t : 1e-4f);
@@ -3027,8 +4010,8 @@ static UI_LATE float dr_decay(float t)   /* the factor a frame for -60 dB in t s
  * full rate, before its pan, send and the mix; COMP after it on the whole kit), every other instrument at the level of
  * 100, clean; the strip says KICK DRIVE. The curve (GLO > DRUM KIT > BUS: DRIVE, kept with the kit: drk.drv): WARM a cubic soft
  * clip (the 909 BD's), TANH the engine's rational tanh (sy_math.h), then the engine's distortion types as stateless
- * functions (sy_fx.c distortion; sy_dist_tab.c): LIGHT, SOFT, MIDDLE, HARD the measured static curves (fitted),
- * DIGITAL the hard clip, SHAPER the sine folder, BIT RED the quantiser. (Not the voices' saturation types: their curve
+ * functions (sy_fx.c distortion; sy_dist_tab.c): HARD the measured static curve (fitted), DIGITAL the hard clip,
+ * SHAPER the sine folder (1.27.4: LIGHT, SOFT, MIDDLE, the same law as HARD with other tables, and BIT RED gone). (Not the voices' saturation types: their curve
  * is a table built per patch, sy_sat_build.) The drive d = (LEVEL - 100) / 27: WARM and TANH x (1 + 3d) into the
  * curve (+12 dB at 127), the engine's at intensity 127 d. The makeup holds a decaying sine's RMS (a hit's) as it was
  * dry, + 2 dB at most (1 + 0.25 d): the loudness grows gently (the demo beat's RMS at 127: +0.4 .. +2.9 dB). Set by the main loop (dr_level), read per chunk by
@@ -3050,18 +4033,33 @@ float sy_sin2pi_f(float t);             /* (1.19.28: the cold callers, dr_level'
 #define sy_tanpi(x) sy_tanpi_f(x)
 #define sy_db2lin(x) sy_exp2_f((x) * 0.166096405f)
 #define sy_lin2db(x) (6.020599913f * sy_log2_f(x))
-enum { DV_WARM, DV_TANH, DV_LIGHT, DV_SOFT, DV_MIDDLE, DV_HARD, DV_DIGITAL, DV_SHAPER, DV_BITRED, DV_N };
+enum { DV_WARM, DV_TANH, DV_HARD = 5, DV_DIGITAL, DV_SHAPER, DV_N };   /* DRIVE's curves by their stored numbers (the
+                                          * kit's drv bits 0-3, unchanged; 1.27.4: LIGHT, SOFT, MIDDLE (2-4) and BIT RED
+                                          * (8) gone, a stored one plays the nearest, dv_fix: HARD, DIGITAL) */
+#define DV_NL 5u                         /* (1.27.4) the curves on the knob, in its order (DV_LIST) */
+#define DV_HI 3u                         /* (HARD: the engine's distortion type's index in CLN_D14_*) */
+#define dv_fix(t) ((t) < 2u || ((t) >= DV_HARD && (t) < DV_N) ? (t) : (t) < DV_HARD ? DV_HARD : (t) == 8u ? DV_DIGITAL \
+                   : DV_WARM)           /* (1.27.4) a stored curve number to one there is (none: WARM) */
+#define dv_idx(t) ((t) < 2u ? (t) : (t) - 3u)   /* a curve's (dv_fix'ed) place on the knob */
 static struct {
     volatile uint8_t on;                 /* LEVEL above 100: dr_drive runs */
     uint8_t type;                        /* DV_* (set last: the parameters below are the type's or the one before's) */
-    float pre, mk;                       /* the gain into the curve, the makeup */
-    const float *ts;                     /* the distortion curves (LIGHT .. HARD): the type's shapes [2][CLN_D14_N] */
+    float pre, mk, wd;                   /* the gain into the curve, the makeup (x the curve's share), the clean share
+                                          * (1.27.3) */
+    const float *ts;                     /* the distortion curve (HARD): its shapes [2][CLN_D14_N] */
     float ca[2], cb[2], ka[2], kb[2];    /* per half: the two intensities' out scales (their mix folded in), in scales */
     float g, lim;                        /* DIGITAL: the slope, the limit; SHAPER: the amplitude (g), the factor (lim);
-                                          * BIT RED: the step (g), its inverse (lim) */
-    volatile uint8_t comp;               /* DRUM COMP (DC_*; 0 OFF: nothing of it runs) */
+                                          */
+#ifdef HYB_DRCOMP
+    volatile uint8_t comp;               /* (1.27.3) DRUM COMP on the whole mix (dr_render: dr_comp with sd): every
+                                          * instrument's COMP SEND the same, ps (dr_sends): the compressor's mix is ps
+                                          * x the mix's mid, no voice split (dr_split); 0 else (the split, dr_dry) */
+    uint8_t pc;                          /* (1.27.3) DRUM COMP's type (DC_*; 0 OFF): parallel, on the COMP SENDs' mix
+                                          * (dr_split, dr_dry), added to the dry mix */
     uint8_t cidle;                       /* the drums were silent: the detector starts again */
     float env, cg;                       /* the compressor's detector (peak, full scale 1) and its last gain */
+    float ps;                            /* (1.27.3) the COMP SEND of every instrument while comp (send / 127) */
+#endif
 } dv PLAT_POOL;
 /* DRUM COMP (GLO > DRUM KIT > BUS: COMP, kept with the kit: drk.drv bits 4-5): a feed-forward compressor on
  * the drums' bus (1.18C42: the kick driven in it, DR_KDRIVE; before: before the bus's drive). The detector the chunk's peak (DR_CHUNK frames; both sides, linked), attack and
@@ -3071,9 +4069,10 @@ static struct {
 enum { DC_OFF, DC_LIGHT, DC_PUNCH, DC_HEAVY, DC_N };
 typedef struct { float thr, slope, att, rel, mk; } dc_pre_t;   /* threshold, 1 / ratio - 1, attack and release (s),
                                           * makeup (a factor) */
-static const char *const DV_NAME[DV_N] = {"WARM", "TANH", "LIGHT", "SOFT", "MIDDLE", "HARD", "DIGITAL", "SHAPER",
-                                          "BIT RED"};   /* DRIVE's curves (GLO > DRUM KIT's BUS, dr_level; the engine's distortion
-                                          * types' names from LIGHT on) */
+static const char *const DV_NAME[DV_NL] = {"WARM", "TANH", "HARD", "DIGITAL", "SHAPER"};   /* DRIVE's curves on the
+                                          * knob (the kit's BUS, dr_level; HARD on: the engine's distortion types'
+                                          * names) */
+static const uint8_t DV_LIST[DV_NL] = {DV_WARM, DV_TANH, DV_HARD, DV_DIGITAL, DV_SHAPER};   /* (their stored numbers) */
 static const char *const DC_NAME[DC_N] = {"OFF", "LIGHT", "PUNCH", "HEAVY"};   /* COMP's presets (the BUS) */
 static const dc_pre_t DC_PRE[DC_N] = {
     {1.f, 0.f, 0.01f, 0.1f, 1.f},
@@ -3081,29 +4080,45 @@ static const dc_pre_t DC_PRE[DC_N] = {
     {0.35f, -0.75f, 0.010f, 0.10f, 1.58f},   /* PUNCH: -9 dB, 4:1, 10 / 100 ms, +4 dB */
     {0.2f, -0.875f, 0.003f, 0.06f, 2.24f},   /* HEAVY: -14 dB, 8:1, 3 / 60 ms, +7 dB */
 };
+static const uint8_t DC_KT[DC_N] = {0, 6, 9, 14}, DC_KR[DC_N] = {10, 15, 10, 6};   /* (1.27.1) each type's THRESHOLD
+                                          * (-dB) and RELEASE (10 ms) on the knobs: there its own values exactly */
+#ifdef HYB_DRCOMP
+static dc_pre_t dcx PLAT_POOL;           /* (1.27.1) the compressor as the knobs set it (dr_level) */
+#endif
+#define DC_RETG (0.5f / 16129.f)         /* (1.27.3) RETURN's law: (v / 127)^2 x 1/2 */
+#define DC_GC(c, env, pk, nn, g1)                                                                         \
+    env += (pk > env ? 1.f - sy_exp2(-1.4427f * (float)nn * S.ifs / c->att)                                \
+                     : 1.f - sy_exp2(-1.4427f * (float)nn * S.ifs / c->rel)) * (pk - env);                 \
+    g1 = env > c->thr ? sy_exp2(c->slope * sy_log2(env / c->thr)) : 1.f   /* (1.27.25: the detector (env, from the peak
+                                          * pk of nn frames: attack, release) and the gain computer (g1, for the end
+                                          * of the frames), as one text for DRUM COMP and MASTER COMP (mf_block): the
+                                          * drums' code as before, to the instruction) */
+#ifdef HYB_DRCOMP
 static UI_LATE void dr_comp(float *d, float *sd, uint32_t nn, uint32_t side)   /* audio interrupt: a chunk of the
                                           * drums' mix through the compressor */
 {
-    const dc_pre_t *c = &DC_PRE[dv.comp < DC_N ? dv.comp : DC_OFF];
+    const dc_pre_t *c = &dcx;
+    const float ps = sd ? dv.ps : 1.f;   /* (1.27.3: sd given, from dr_render: every send ps, the compressed ps x d
+                                          * added to d (its mid); none, from dr_dry: the send mix itself, in place) */
     float pk = 0.f, env = dv.env, g0 = dv.cg, g1, dg;
     uint32_t k;
+    (void)side;
     if (dv.cidle) { dv.cidle = 0; env = 0.f; g0 = 1.f; }
     for (k = 0; k < nn; k++) {
-        const float a = sy_absf(d[k]) + (side ? sy_absf(sd[k]) : 0.f);   /* (|L| or |R|, the larger: |d| + |sd|) */
+        const float a = sy_absf(d[k]);
         if (a > pk) pk = a;
     }
-    env += (pk > env ? 1.f - sy_exp2(-1.4427f * (float)nn * S.ifs / c->att)
-                     : 1.f - sy_exp2(-1.4427f * (float)nn * S.ifs / c->rel)) * (pk - env);
-    g1 = env > c->thr ? sy_exp2(c->slope * sy_log2(env / c->thr)) : 1.f;
+    pk *= ps;
+    DC_GC(c, env, pk, nn, g1);
     dv.env = env;
     dv.cg = g1;
     dg = (g1 - g0) / (float)nn;
-    for (k = 0; k < nn; k++) {
-        const float g = c->mk * (g0 + dg * (float)(k + 1u));
-        d[k] *= g;
-        if (side) sd[k] *= g;
-    }
+    if (sd)
+        for (k = 0; k < nn; k++) d[k] *= 1.f + ps * c->mk * (g0 + dg * (float)(k + 1u));
+    else
+        for (k = 0; k < nn; k++) d[k] *= c->mk * (g0 + dg * (float)(k + 1u));
 }
+#endif
 static inline __attribute__((always_inline)) float dv_curve(uint32_t t, float x)   /* the curve t at x (the gain into
                                           * it included, no makeup; inlined: a loop per curve, dr_drive) */
 {
@@ -3118,9 +4133,7 @@ static inline __attribute__((always_inline)) float dv_curve(uint32_t t, float x)
         return sy_clampf(dv.g * x, -dv.lim, dv.lim);
     case DV_SHAPER:
         return dv.g * sy_sin2pi(dv.lim * sy_clampf(x, -1.f, 1.f));
-    case DV_BITRED:
-        return dv.g * (float)sy_floori(x * dv.lim + 0.5f);
-    default: {                           /* (LIGHT .. HARD: as sy_fx.c, the shape of x's half at both scales) */
+    default: {                           /* (HARD: as sy_fx.c, the shape of x's half at both scales) */
         const float v = sy_clampf(x, -1.f, 1.f), z = sy_absf(v);
         const int h = v < 0.f;
         const float *S = dv.ts + h * CLN_D14_N;
@@ -3131,14 +4144,15 @@ static inline __attribute__((always_inline)) float dv_curve(uint32_t t, float x)
 static UI_LATE void dr_drive(float *d, float *sd, uint32_t nn, uint32_t side)   /* audio interrupt: a chunk of the
                                           * drums' mix (d; side: the side sd too, each side driven) through the curve */
 {
-    const float mk = dv.mk;
+    const float mk = dv.mk, wd = dv.wd;
     uint32_t k;
 #define DV_LOOP(T)                                                                                  \
     if (!side)                                                                                      \
-        for (k = 0; k < nn; k++) d[k] = mk * dv_curve(T, d[k]);                                     \
+        for (k = 0; k < nn; k++) d[k] = wd * d[k] + mk * dv_curve(T, d[k]);                         \
     else                                                                                            \
         for (k = 0; k < nn; k++) {                                                                  \
-            const float l = mk * dv_curve(T, d[k] + sd[k]), r = mk * dv_curve(T, d[k] - sd[k]);     \
+            const float l = wd * (d[k] + sd[k]) + mk * dv_curve(T, d[k] + sd[k]),                   \
+                        r = wd * (d[k] - sd[k]) + mk * dv_curve(T, d[k] - sd[k]);                   \
             d[k] = 0.5f * (l + r);                                                                  \
             sd[k] = 0.5f * (l - r);                                                                 \
         }
@@ -3147,8 +4161,7 @@ static UI_LATE void dr_drive(float *d, float *sd, uint32_t nn, uint32_t side)   
     case DV_TANH: DV_LOOP(DV_TANH); break;
     case DV_DIGITAL: DV_LOOP(DV_DIGITAL); break;
     case DV_SHAPER: DV_LOOP(DV_SHAPER); break;
-    case DV_BITRED: DV_LOOP(DV_BITRED); break;
-    default: DV_LOOP(DV_LIGHT); break;
+    default: DV_LOOP(DV_HARD); break;
     }
 #undef DV_LOOP
 }
@@ -3180,38 +4193,85 @@ static UI_LATE void dr_sends(void)       /* main loop: the kit's SENDs to the bu
         if (w[i] > dw) dw = w[i];
     }
     if (dw > 0.f) S.dr_w = dw;
-    DS_NO_UNROLL for (i = 0; i < DR_NI; i++) ds.ig[i] = w[i] * k;
+#ifdef HYB_DRCOMP
+    for (i = 1; i < DR_NI && drcs[i] == drcs[0]; i++)
+        ;
+    dv.ps = (float)drcs[0] * (1.f / 127.f);
+    dv.comp = (uint8_t)(dv.pc && drcs[0] && i == DR_NI);   /* (1.27.3: every send the same: on the whole mix) */
+#endif
+    DS_NO_UNROLL for (i = 0; i < DR_NI; i++) {
+        ds.ig[i] = w[i] * k;
+#ifdef HYB_DRCOMP
+        ds.cg[i] = !dv.pc || !drcs[i] || dv.comp ? 1.f : (float)drcs[i] * (-1.f / 127.f);   /* (1.27.3: COMP SEND, parallel:
+                                          * -send / 127 (negative: 1 means none, the voice's path as before); 1 at
+                                          * send 0 and while COMP is OFF) */
+#endif
+    }
     S.dr_w = dw;
     S.dr_b = ds.b;
     if (dw != was) S.fx_wake = 1;
 }
+#ifndef DX_MIX
+#define DX_MIX(u) (u)                    /* (1.27.3) DRIVE AMOUNT's mix law: the curve's share at the amount u (0 .. 1) */
+#endif
+static volatile uint16_t dr_im PLAT_POOL;   /* (1.27.3) the instruments muted on the drums' page (SHIFT + a black
+                                          * key, dr_imute): their steps not struck (dr_tick); a performance state, not
+                                          * stored, 0 at power-on. The launcher's DRUMS mute (ln_mute) adds every
+                                          * instrument and the drums' audio off (dr_imx, dr.gain) */
+static volatile uint16_t dr_imx PLAT_POOL;   /* (1.27.8) the instruments not struck (dr_tick): dr_im's, all of them while
+                                          * the launcher's DRUMS are muted (dr_imset) */
+static UI_LATE void dr_imset(void)      /* (1.27.8) dr_imx from dr_im and the launcher's DRUMS mute (the owner's device
+                                          * finding: muted, as the drums' page's mute of every instrument: no step
+                                          * struck, no DRUM OUT; what sounds faded over a block, dr_gx) */
+{
+#ifdef HYB_MULTI
+    dr_imx = (uint16_t)(dr_im | (ln_mute & 4u ? (1u << DR_NI) - 1u : 0u));
+#else
+    dr_imx = dr_im;
+#endif
+}
 static UI_SMALL UI_LATE void dr_level(void)       /* main loop: LEVEL (set.dr_lev) and DRUM DRIVE (drk.drv) to the drums */
 {
-    const uint32_t lv = set.dr_lev > DR_LCLEAN ? DR_LCLEAN : set.dr_lev, t = (drk.drv & 15u) < DV_N ? drk.drv & 15u : DV_WARM;
+    const uint32_t lv = set.dr_lev, t = dv_fix(drk.drv & 15u);   /* (1.27.1: LEVEL the output
+                                          * alone, up to 127; before 1.27.1 up to 100, the drive above) */
     float dd, it, w, sw = 0.f, sd = 0.f;
     uint32_t i, j, k;
     dr.gain = (float)lv * (float)lv * 1e-4f;   /* (as before) */
 #ifdef HYB_MULTI
     if (ln_mute & 4u) dr.gain = 0.f;     /* (the launcher's MUTE) */
 #endif
+    dr_imset();                          /* (1.27.8) */
     if (fv_aud) dr.gain = 0.f;           /* (1.18C33: the favorites editor's audition) */
-    dr_sends();
-    if ((uint32_t)(drk.drv >> 4) != dv.comp) {   /* (DRUM COMP: from a fresh detector) */
+#ifdef HYB_DRCOMP
+    if ((uint32_t)(drk.drv >> 4) != dv.pc) {   /* (DRUM COMP: from a fresh detector) */
         dv.cidle = 1;
-        dv.comp = (uint8_t)(drk.drv >> 4 < DC_N ? drk.drv >> 4 : DC_OFF);
+        dv.pc = (uint8_t)(drk.drv >> 4 < DC_N ? drk.drv >> 4 : DC_OFF);
     }
-    if (set.dr_lev <= DR_LCLEAN) { dv.on = 0; return; }
-    dd = (float)(set.dr_lev - DR_LCLEAN) * (1.f / (float)(DR_LMAX - DR_LCLEAN));
+    {                                    /* (1.27.1) the compressor from its type and the knobs (a knob at the type's own
+                                          * value: the type's number itself, as before to the bit) */
+        dc_pre_t c = DC_PRE[dv.pc];
+        if (drx.thr != DC_KT[dv.pc]) c.thr = sy_db2lin(-(float)drx.thr);
+        if (drx.rel != DC_KR[dv.pc]) c.rel = 0.01f * (float)drx.rel;
+        c.mk *= (float)drx.ret * (float)drx.ret * DC_RETG;   /* (1.27.3: RETURN the level of the compressed signal
+                                          * added to the dry mix, (v / 127)^2 / 2 x the type's makeup: -8 .. -3 dB at
+                                          * 100 as shipped, so switching COMP on does not jump the level much) */
+        dcx = c;
+    }
+#endif
+    dr_sends();                          /* (after COMP: its COMP SENDs, 1.27.1) */
+    if (!drx.amt) { dv.on = 0; return; }   /* (1.27.1: DRIVE AMOUNT; before: LEVEL above 100) */
+    dd = (float)(drx.amt > DX_AMAX ? DX_AMAX : drx.amt) * 0.25f * (1.f / (float)(DR_LMAX - DR_LCLEAN));   /* (u: the
+                                          * amount 0 .. 1) */
     it = 127.f * dd;
     k = it >= 112.f ? 7u : (uint32_t)(it * (1.f / 16.f));   /* (the curves' intensities 0, 16, .., 112, 127) */
     w = k == 7u ? (it - 112.f) * (1.f / 15.f) : it * (1.f / 16.f) - (float)k;
     dv.pre = t <= DV_TANH ? 1.f + 3.f * dd : 1.f;
-    if (t >= DV_LIGHT && t <= DV_HARD) {
+    if (t == DV_HARD) {
         for (j = 0; j < 2u; j++) {
-            dv.ca[j] = (1.f - w) * CLN_D14_A[t - DV_LIGHT][j][k]; dv.cb[j] = w * CLN_D14_A[t - DV_LIGHT][j][k + 1u];
-            dv.ka[j] = CLN_D14_K[t - DV_LIGHT][j][k]; dv.kb[j] = CLN_D14_K[t - DV_LIGHT][j][k + 1u];
+            dv.ca[j] = (1.f - w) * CLN_D14_A[DV_HI][j][k]; dv.cb[j] = w * CLN_D14_A[DV_HI][j][k + 1u];
+            dv.ka[j] = CLN_D14_K[DV_HI][j][k]; dv.kb[j] = CLN_D14_K[DV_HI][j][k + 1u];
         }
-        dv.ts = CLN_D14_S[t - DV_LIGHT][0];
+        dv.ts = CLN_D14_S[DV_HI][0];
     } else if (t == DV_DIGITAL) {
         i = (uint32_t)(it + 0.5f);
         dv.g = SY_DIST5_G[i];
@@ -3221,9 +4281,6 @@ static UI_SMALL UI_LATE void dr_level(void)       /* main loop: LEVEL (set.dr_le
                                    0.04689f};
         dv.g = A[k] + w * (A[k + 1u] - A[k]);
         dv.lim = 4.f * sy_exp2(0.748f * it * (1.f / 32.f));
-    } else if (t == DV_BITRED) {         /* (sy_fx.c's quantiser: the step 0.117 at 127, an octave less per 23) */
-        dv.g = 0.117f * sy_exp2((it - 127.f) * (1.f / 23.f));
-        dv.lim = 1.f / dv.g;
     }
     dv.type = (uint8_t)t;
     for (i = 0; i < 24u; i++) {          /* the makeup: a decaying sine (0.45 down by 1.1 dB a period), its RMS kept
@@ -3237,6 +4294,9 @@ static UI_SMALL UI_LATE void dr_level(void)       /* main loop: LEVEL (set.dr_le
         }
     }
     dv.mk = sw > 1e-12f ? fm_sqrtf(sd / sw) * (1.f + 0.25f * dd) : 1.f;
+    dv.wd = 1.f - DX_MIX(dd);            /* (1.27.3) the clean signal's share, the curve's DX_MIX(u): the drive sets in
+                                          * gently (its harmonics in proportion), 0 at 100 % (the end as before) */
+    dv.mk *= DX_MIX(dd);
     dv.on = 1;
 }
 static UI_LATE void dr_init(void)
@@ -3269,6 +4329,9 @@ static UI_LATE void dr_init(void)
 #ifndef HYB_MULTI
 #define HYB_HAT_SMALL 1                  /* (the Bluetooth build: the 4-bit table; the 8-bit one does not fit) */
 #endif
+/* (cost, from docs/open-savings.md, 1.19.53) HYB_HAT_SMALL: the 4-bit table saves 3,316 B of flash against the 8-bit
+ * one (docs/drum-hat-sample.md: the Bluetooth build 1,564 B over with the 8-bit one); RAM the same. Not set in the
+ * Bluetooth two-part build (HYB_HAT_EXT: the tables outside the image) */
 #endif
 #if !defined(HYB_NO_HAT) && defined(HYB_HAT_SMALL) && __has_include("hat_tab4.h")
 #define HAT_HAVE 1
@@ -3490,18 +4553,38 @@ static UI_LATE void hat_hit(uint32_t h, float f, float g, uint32_t tune, uint32_
     hs.on = 1;
     hat_frame();
 }
+#define HAT_SEC(c, z, x, t)  { y = (c)[0] * (x) + (z)[0]; (z)[0] = (t) * (c)[0] * (x) - (c)[1] * y + (z)[1]; \
+                               (z)[1] = (c)[0] * (x) - (c)[2] * y; (x) = y; }   /* (a section, transposed direct form II:
+                                          * t 2 a low-pass, -2 a high-pass) */
 static UI_LATE int hat_render(float *o, const float *nz, uint32_t nn)   /* audio interrupt: the sampled hat added
-                                          * into o (nn frames; nz the drums' white noise): 0 once it has ended */
+                                          * into o (nn frames; nz the drums' white noise): 0 once it has ended.
+                                          * 1.27.35: the two sections' loops unrolled (HAT_SEC), the 8-bit sample's
+                                          * decoding inline (hat_next's), the fade's frame test and the decoder's place
+                                          * kept locally: every float operation as before, in the same order */
 {
     const hat_hit_t *p = &HAT_H[hs.h];
     const uint32_t inc = hs.inc;
     const float gl = hs.gl, fdc = hs.fdc;
-    uint32_t pos = hs.pos, fe = (hs.k + 1u) * HAT_FLS, k, j;
+    uint32_t pos = hs.pos, fe = (hs.k + 1u) * HAT_FLS, k, fo = hs.k >= p->kp;
     float s0 = hs.s0, s1 = hs.s1, eh = hs.eh, ehd = hs.ehd, el = hs.el, eld = hs.eld, fd = hs.fd;
     float (*c)[3] = hs.c, (*z)[2] = hs.z;
+#if HAT_BITS == 8u
+    const uint8_t *const dd = &HAT_D[p->d];
+    const uint32_t n = p->n;
+    uint32_t di = hs.di;
+#endif
     for (k = 0; k < nn; k++) {
         float x, y, w;
+#if HAT_BITS == 8u
+        while ((pos >> 16) + 1u >= di) {   /* (hat_next, inline) */
+            const uint32_t cc = di < n ? dd[di] : 0u;
+            const float m = (float)HAT_MU[cc & 127u];
+            s0 = s1;
+            s1 = di++ >= n ? 0.f : cc & 128u ? -m : m;
+        }
+#else
         while ((pos >> 16) + 1u >= hs.di) { s0 = s1; s1 = hat_next(p); }
+#endif
         x = s0 + (float)(pos & 0xFFFFu) * (1.f / 65536.f) * (s1 - s0);
         if (el != 0.f) {                 /* (the low tail: noise high-passed here, low-passed with the sample) */
             w = c[4][0] * nz[k] + z[4][0];
@@ -3509,31 +4592,27 @@ static UI_LATE int hat_render(float *o, const float *nz, uint32_t nn)   /* audio
             z[4][1] = c[4][0] * nz[k] - c[4][2] * w;
             x += el * w;
         }
-        for (j = 0; j < 2u; j++) {       /* (the low-pass: two sections, transposed direct form II) */
-            y = c[j][0] * x + z[j][0];
-            z[j][0] = 2.f * c[j][0] * x - c[j][1] * y + z[j][1];
-            z[j][1] = c[j][0] * x - c[j][2] * y;
-            x = y;
-        }
+        HAT_SEC(c[0], z[0], x, 2.f)      /* (the low-pass: two sections) */
+        HAT_SEC(c[1], z[1], x, 2.f)
         w = nz[k];
-        for (j = 2u; j < 4u; j++) {      /* (the noise's high-pass) */
-            y = c[j][0] * w + z[j][0];
-            z[j][0] = -2.f * c[j][0] * w - c[j][1] * y + z[j][1];
-            z[j][1] = c[j][0] * w - c[j][2] * y;
-            w = y;
-        }
+        HAT_SEC(c[2], z[2], w, -2.f)     /* (the noise's high-pass) */
+        HAT_SEC(c[3], z[3], w, -2.f)
         o[k] += (gl * x + eh * w) * fd;
         eh += ehd;
         el += eld;
-        if (hs.k >= p->kp) fd *= fdc;
+        if (fo) fd *= fdc;
         pos += inc;
         if ((pos >> 16) >= fe) {         /* (the next frame) */
             hs.k++;
             fe += HAT_FLS;
             hat_frame();
             eh = hs.eh; ehd = hs.ehd; el = hs.el; eld = hs.eld;
+            fo = hs.k >= p->kp;
         }
     }
+#if HAT_BITS == 8u
+    hs.di = di;
+#endif
     hs.pos = pos; hs.s0 = s0; hs.s1 = s1; hs.eh = eh; hs.el = el; hs.fd = fd;
     if (fd < 1e-3f) return 0;            /* (faded: -60 dB) */
     if (hs.k <= p->nf) return 1;         /* (the hit itself) */
@@ -3543,34 +4622,252 @@ static UI_LATE int hat_render(float *o, const float *nz, uint32_t nn)   /* audio
 #else
 #define HAT_ON 0u
 #endif
-#define KIT_MODEL(i) ((i) <= DR_HT || (HAT_HAVE && ((i) == DR_CH || (i) == DR_OH)))   /* instrument i has two
-                                          * models (the hats: with the sample's table, 0.98) */
+#define KIT_MODEL(i) ((i) <= DR_SD || (HAT_HAVE && ((i) == DR_CH || (i) == DR_OH)) || (DX_CP && (i) == DR_CP))   /*
+                                          * instrument i has two models or more (the hats: with the sample's table,
+                                          * 0.98; 1.27.4: the toms and CP one; 1.27.34: CP's added, HYB_CPMODELS) */
+#if !DX_ON
+#define kit_mv(i) ((uint32_t)drk.k[i].m909)   /* instrument i's MODEL: 0 808 / SYN, 1 909 / SMP (1.27.4: RS's bit, 1.27.0's
+                                          * TEK, not read: a kit with BD 909 or TEK plays the 909, 1.27.0's TEK) */
+#define kit_mn(i) 2u
+static UI_LATE const char *kit_mname(uint32_t i)   /* its MODEL's word (the strip, the page, the reader) */
+{
+    static const char *const W[4] = {"808", "909", "SYN", "SMP"};
+    return i <= DR_SD ? W[kit_mv(i)] : KIT_MODEL(i) ? W[2u + kit_mv(i)] : "--";
+}
+#else
+/* (1.27.34) the added models' choice: an instrument's MODEL bit (m909) and one more bit, drxb's, stored as bit 7 of
+ * its COMP SEND byte in the kit's growth (kit_xget: DR_CS_OFF, a launcher set's rsv). No release wrote that bit
+ * (127 - send, 0 .. 127): a kit stored before reads as before, to the bit. An older release (1.27.1 .. 1.27.33)
+ * reads such a byte as "send 127" (kit_xput: above 127, as shipped) and plays MODEL's bit (808 / 909; CP its one
+ * clap); 1.27.0 and older do not read the growth. MODEL's order: BD 808 909 SKT (SKT: the bit, m909 1: an older
+ * release plays the 909); SD 808 909 BRT HRD (m909 + 2 x the bit: BRT falls back to 808, HRD to 909); CP STD CLS SNP
+ * (the bit, then m909: CP's m909 is read only with it, an older kit's stays meaningless) */
+#define DX_XB(i) ((DX_BD && (i) == DR_BD) || (DX_SD && (i) == DR_SD) || (DX_CP && (i) == DR_CP))   /* instrument i has
+                                          * added models */
+static uint16_t drxb PLAT_POOL;          /* the instruments on an added model (a bit each) */
+static UI_LATE uint32_t kit_mv(uint32_t i)   /* instrument i's MODEL (0 .. kit_mn(i) - 1) */
+{
+    const uint32_t m = drk.k[i].m909, x = drxb >> i & 1u;
+    return i == DR_CP ? (x ? 1u + m : 0u) : i == DR_BD && x ? 2u : m + 2u * x;
+}
+static UI_LATE uint32_t kit_mn(uint32_t i)   /* instrument i's models (a MODEL knob's range) */
+{
+    return i == DR_SD ? 2u + 2u * DX_SD : i == DR_BD ? 2u + DX_BD : i == DR_CP ? 1u + 2u * DX_CP : 2u;
+}
+static UI_LATE void kit_mset(uint32_t i, uint32_t m)   /* instrument i's MODEL to m */
+{
+    const uint32_t x = DX_XB(i) && (i == DR_CP ? m > 0u : m > 1u);
+    drk.k[i].m909 = (uint8_t)(i == DR_CP ? m > 1u : (i == DR_BD && x) || (m & 1u));
+    drxb = (uint16_t)((drxb & ~(1u << i)) | x << i);
+}
+static UI_LATE const char *kit_mname(uint32_t i)   /* its MODEL's word (the strip, the page, the reader) */
+{
+    static const char *const W[10] = {"808", "909", "BRT", "HRD", "SKT", "STD", "CLS", "SNP", "SYN", "SMP"};
+    const uint32_t m = kit_mv(i);
+    return i == DR_SD ? W[m] : i == DR_BD ? W[m > 1u ? 4u : m] : i == DR_CP ? W[5u + m] : KIT_MODEL(i) ? W[8u + m] : "--";
+}
+static UI_LATE void dx_svf(float *c, float f, float k, float r)   /* a stage's factors (zero-delay state-variable,
+                                          * f Hz, damping k, r = 1 / the voice's rate): a1, a2, a3. The prewarp
+                                          * tan(pi f r) as x (15 - x^2) / (15 - 6 x^2) (Pade; f r held below 0.36:
+                                          * 0.4 % off there). f 0: none (0, 0, 0: the stage passes nothing) */
+{
+    float x = f * r, g;
+    if (f <= 0.f) { c[0] = c[1] = c[2] = 0.f; return; }
+    x = 3.1415927f * (x < 0.36f ? x : 0.36f);
+    g = x * (15.f - x * x) / (15.f - 6.f * x * x);
+    c[0] = 1.f / (1.f + g * (g + k));
+    c[1] = g * c[0];
+    c[2] = g * c[1];
+}
+static UI_LATE void dx_hit(dx_v_t *x, const dx_mod_t *p, uint32_t ins, const dr_kp_t *q, float lm, float g,
+                           uint32_t full)   /* dr_hit: a voice of model p struck (lm: the length's factor, DECAY
+                                          * and the accent in it; g: the level, LEVEL and the accent). The knobs: TUNE
+                                          * the body and the filters; TONE SD's noise band (both stages), CP's upper
+                                          * stage (brighter, wider), the BD's SWEEP (the depth x tone^2, as the 808's);
+                                          * DECAY and the length the body's, the noise's (tail's) times and the kick's
+                                          * hold and fade */
+{
+    const float r = full ? S.ifs : 2.f * S.ifs, ts = full ? 1.f : 0.5f, tf = DR_SEMI[q->tune], tn = DR_SEMI[q->tone],
+                fa = ins == DR_SD ? tf * tn : ins == DR_CP ? tf : 1.f, fb = ins == DR_BD ? 1.f : tf * tn;
+    uint32_t i;
+    x->A = p->f1 > 0.f ? p->kd : 0.f;  /* (the drive in every level: the stages are linear) */
+    x->Ad = dr_decay(p->tb * lm * ts);
+    x->s = ins == DR_BD ? p->sw * tn * tn : p->sw;
+    x->sd = dr_decay(p->tsw * ts);
+    x->ph = 0.f;
+    x->f = p->f1 * tf * r;
+    x->B = p->nb ? 0.f : p->b0 * p->kd;
+    x->Bd = dr_decay(p->tn * lm * ts);
+    x->C = p->nb ? 0.f : p->c0 * p->kd;
+    x->Cd = dr_decay(p->tc * ts);
+    x->lb = p->c0 * p->kd;
+    x->tb = p->b0 * p->kd;
+    {
+        const float w = 6.2831853f * p->fh * tf * r;
+        x->hc = 1.f - 1.f / (1.f + w + 0.5f * w * w);   /* (1 - ~exp(-w); fh 0: 0, nothing taken) */
+    }
+    x->h = x->s1 = x->s2 = x->s3 = x->s4 = 0.f;
+    dx_svf(&x->a1, p->fa * fa, p->k, r);
+    dx_svf(&x->b1, p->fb * fb, p->k, r);
+    x->k = p->k;
+    x->m0 = p->fb > 0.f ? 0.f : 1.f;     /* (the second stage: its low-pass, or none) */
+    x->m2 = 1.f - x->m0;
+    x->g = g * p->g;
+    x->u = ins == DR_BD ? -DX_KH / DX_KF : -1e30f;   /* (the kick's fade: from -hold / fade, a step of 1 / (fade fs)) */
+    x->du = ins == DR_BD ? r / (DX_KF * lm) : 0.f;
+    x->n = 0;
+    x->bi = 0;
+    x->nb = p->nb;
+    for (i = 0; i < p->nb; i++) x->bf[i] = (uint16_t)((float)p->bt[i] * 0.001f * S.fs * ts + 0.5f);
+}
+/* the voice's loop (dr_xr), in two kinds: BODY 1 the sine and the kick's fade, the second stage LP or none (SD, BD);
+ * BODY 0 the bursts, the one-pole high-pass, the second stage LP (CP). The drive is in the levels (dx_hit) */
+#define DX_STAGES(W) do { \
+        t = W - s2;                      /* (the first stage: its high-pass) */ \
+        v1 = a1 * s1 + a2 * t; \
+        v2 = s2 + a2 * s1 + a3 * t; \
+        s1 = 2.f * v1 - s1; \
+        s2 = 2.f * v2 - s2; \
+        W = W - k * v1 - v2; \
+        t = W - s4;                      /* (the second: its low-pass) */ \
+        v1 = b1 * s3 + b2 * t; \
+        v2 = s4 + b2 * s3 + b3 * t; \
+        s3 = 2.f * v1 - s3; \
+        s4 = 2.f * v2 - s4; \
+    } while (0)
+#define DX_CLIP(Y) do { \
+        Y = Y > 1.5f ? 1.5f : Y < -1.5f ? -1.5f : Y; \
+        Y = g * Y * (1.f - Y * Y * (1.f / 6.75f));   /* (the soft clip, dr_bdtek's) */ \
+    } while (0)
+static UI_LATE __attribute__((noinline)) void dr_xr_cp(dx_v_t *x, float *o, const float *nz, uint32_t nk)   /* audio
+                                          * interrupt (dr_xr): CP's frames (1.27.35: two passes a chunk, the bursts, the
+                                          * noise and its high-pass into wb, then the two stages and the clip: fewer
+                                          * floats live in each, fewer on the stack; every float operation as before,
+                                          * in the same order. Its own function: SD's and BD's loop compiled as before) */
+{
+    float B = x->B, C = x->C, s1 = x->s1, s2 = x->s2, s3 = x->s3, s4 = x->s4;
+    const float Bd = x->Bd, Cd = x->Cd;
+    float wb[DR_CHUNK], h = x->h;
+    const float hc = x->hc;
+    uint32_t i, n = x->n, nx = x->bi < x->nb ? x->bf[x->bi] : 0xFFFFFFFFu;
+    for (i = 0; i < nk; i++) {           /* (the bursts: n the frames since the hit, nx the next burst's) */
+        float w;
+        if (n++ == nx) {                 /* (a burst; the last also starts the tail) */
+            if (++x->bi == x->nb) { C += 1.25f * x->lb; B = x->tb; nx = 0xFFFFFFFFu; }
+            else { C += x->lb; nx = x->bf[x->bi]; }
+        }
+        w = (B + C) * nz[i];
+        B *= Bd;
+        C *= Cd;
+        h += hc * (w - h);
+        wb[i] = w - h;
+    }
+    x->h = h;
+    x->n = n;
+    {
+        const float a1 = x->a1, a2 = x->a2, a3 = x->a3, k = x->k, b1 = x->b1, b2 = x->b2, b3 = x->b3, g = x->g;
+        for (i = 0; i < nk; i++) {
+            float w = wb[i], t, v1, v2;
+            DX_STAGES(w);
+            DX_CLIP(v2);
+            o[i] += v2;
+        }
+    }
+    x->B = B < 1e-20f ? 0.f : B; x->C = C < 1e-20f ? 0.f : C;
+    x->s1 = s1; x->s2 = s2; x->s3 = s3; x->s4 = s4;
+}
+static UI_LATE __attribute__((noinline)) void dr_xr_sd(dx_v_t *x, float *o, const float *nz, uint32_t nk)   /* audio
+                                          * interrupt (dr_xr): SD's and BD's frames: the body, the noise or click; the
+                                          * kick's fade (1.27.35: its own function, as CP's) */
+{
+    float B = x->B, C = x->C, s1 = x->s1, s2 = x->s2, s3 = x->s3, s4 = x->s4;
+    const float Bd = x->Bd, Cd = x->Cd, a1 = x->a1, a2 = x->a2, a3 = x->a3, k = x->k, b1 = x->b1, b2 = x->b2,
+                b3 = x->b3, g = x->g;
+    float A = x->A, s = x->s, ph = x->ph, u = x->u;
+    const float Ad = x->Ad, sd = x->sd, f = x->f, m0 = x->m0, m2 = x->m2, du = x->du;
+    uint32_t i;
+    for (i = 0; i < nk; i++) {
+        float y, w, t, v1, v2;
+        ph += f + f * s;                 /* (the body: the sweep, then the sine) */
+        if (ph >= 1.f) ph -= 1.f;
+        s *= sd;
+        t = 2.f * ph - 1.f;
+        y = A * 4.f * t * (1.f - (t < 0.f ? -t : t));
+        A *= Ad;
+        w = (B + C) * nz[i];
+        B *= Bd;
+        C *= Cd;
+        DX_STAGES(w);
+        y += m0 * w + m2 * v2;
+        DX_CLIP(y);
+        if (u > 0.f) {                   /* (the kick's fade: 1 - u^2 (3 - 2 u), raised-cosine-like, to 0 at u 1) */
+            if (u >= 1.f) { A = B = C = 0.f; break; }
+            y *= 1.f - u * u * (3.f - 2.f * u);
+        }
+        u += du;
+        o[i] += y;
+    }
+    x->A = A < 1e-20f ? 0.f : A; x->s = s; x->ph = ph; x->u = u;
+    x->B = B < 1e-20f ? 0.f : B; x->C = C < 1e-20f ? 0.f : C;
+    x->s1 = s1; x->s2 = s2; x->s3 = s3; x->s4 = s4;
+}
+static UI_LATE float dr_xr(dx_v_t *x, float *o, const float *nz, uint32_t nk)   /* audio interrupt (dr_render): nk
+                                          * frames of an added model's voice added to o; what still sounds (0: its end) */
+{
+    if (x->nb) dr_xr_cp(x, o, nz, nk);   /* (CP) */
+    else dr_xr_sd(x, o, nz, nk);         /* (SD, BD) */
+    return x->A + x->B + x->C;
+}
+#endif
 
+static UI_LATE float dr_decf(uint32_t ins, uint32_t dec)   /* DECAY's factor (dr_hit, the page, the reader): 2^((dec -
+                                          * 12) / 6); (1.27.3) the BD's (every model) 2^(2 (a x + (1 - a) x^3)), x = (dec
+                                          * - 12) / 12, a = DR_DECA: flat around the middle (4 % a step there, 12 %
+                                          * before), steeper towards the ends, the same ends (x 1/4, x 4) */
+{
+    float x;
+    if (ins != DR_BD) return DR_SEMI[dec] * DR_SEMI[dec];
+    x = ((float)dec - (float)DR_K0) * (1.f / (float)DR_K0);
+    return sy_exp2(2.f * x * (DR_DECA + (1.f - DR_DECA) * x * x));
+}
+#define DR_SD_GAIN 2.f                   /* (1.31.2, HYB_DRGAINS) the snare's output, +6.02 dB */
+#define DR_CP_GAIN 1.4125375f            /* (1.31.2, HYB_DRGAINS) the clap's, +3.00 dB (10^(3/20)) */
 static UI_LATE void dr_hit(uint32_t ins, uint32_t sb)   /* audio interrupt: instrument ins struck (sb: its step byte):
                                           * its voice from the start (CH and OH: the other one cut), the kit's
                                           * settings now (a factor of 1 where they are as shipped: the sound as before
                                           * the kit, to the bit) */
 {
     const dr_kp_t *q = &drk.k[ins];
-    const uint32_t m9 = ins <= DR_HT && q->m909, vi = DR_VOICE[ins], acc = (sb & 3u) > 2u ? 2u : sb & 3u;
-    const dr_ins_t *p = m9 ? &DR_909[ins] : &DR_INS[ins];
+    const uint32_t m9 = ins == DR_SD && q->m909, tk = ins == DR_BD && q->m909, vi = DR_VOICE[ins],
+                   acc = (sb & 3u) > 2u ? 2u : sb & 3u,
+                   ck = ins == DR_BD ? (tk ? DR_BDCK : DR_BDCK8) : q->att;   /* (1.27.4: SD's 909; the BD's 909, the
+                                          * TEK; the BD's CLICK fixed) */
+    const dr_ins_t *p = tk ? &DR_TEK : m9 ? &DR_909SD : &DR_INS[ins];
     dr_voice_t *v = &dr.v[vi];
 #if DR_HALF
-    uint32_t full = (DR_KDRIVE && ins == DR_BD && dv.on) || (DR_HATF && vi >= DR_HH && vi <= 8u);   /* (the kick
+    uint32_t full = (DR_KDRIVE && ins == DR_BD && dv.on) || (DR_HATF && vi >= DR_HH && vi <= 8u)
+                    || ins == DR_CP;     /* (1.27.3: the bright clap, its top up to 20 kHz; the kick
                                           * driven, DR_HATF the hats and CY: at the full rate) */
     const float ts = full ? 1.f : 0.5f;  /* (the decays' times in the voice's frames) */
 #else
 #define ts 1.f
 #endif
-    const float df = DR_SEMI[q->dec] * DR_SEMI[q->dec],
+#ifdef HYB_DRGAINS
+    const float gi = ins == DR_SD ? DR_SD_GAIN : ins == DR_CP ? DR_CP_GAIN : 1.f;   /* (1.31.2: SD and CP louder, last in
+                                          * the products below; x 1 elsewhere: those to the bit as before) */
+#else
+#define gi 1.f
+#endif
+#define lg (DR_ACCG[acc] * ((float)(q->lev * q->lev) / 10000.f) * gi)
+    const float df = dr_decf(ins, q->dec),
                 lm = DR_LMUL[sb >> 2 & 7u] * (1.f + 0.15f * (float)acc) * df,
-                g = p->g * DR_ACCG[acc] * ((float)(q->lev * q->lev) / 10000.f);
+                g = p->g * DR_ACCG[acc] * ((float)(q->lev * q->lev) / 10000.f) * gi;
     v->a = g;
     v->ad = dr_decay(p->ta * lm * ts);
     v->b = 0.f;
     v->bd = dr_decay(p->tb * ts);
     v->ph = v->ph2 = v->z1 = v->z2 = v->e = 0.f;
-    v->m = (uint8_t)(m9 | q->att << 1);
+    v->m = (uint8_t)(m9 | tk | q->att << 1);
     v->tune = q->tune;
     v->tone = q->tone;
     v->pan = q->pan;
@@ -3578,14 +4875,18 @@ static UI_LATE void dr_hit(uint32_t ins, uint32_t sb)   /* audio interrupt: inst
     switch (ins) {
     case DR_BD: case DR_LT: case DR_MT: case DR_HT:
         v->b = 1.f + 0.12f * (float)acc; /* (the sweep; the accent: higher) */
-        if (m9 && ins == DR_BD) {        /* (the 909's BD: the triangle from its zero crossing, rising; the attack's
-                                          * pulse, ph2, 1.6 ms) */
-            v->ph = 0.75f;
-            v->ph2 = 0.6f * g;
-        }
-        if (q->att || m9) {              /* (the click: noise for a few ms, CLICK's and the 909's) */
-            v->z1 = g * (0.028f * (float)q->att + (m9 ? 0.12f : 0.f));
-            v->z2 = dr_decay((ins == DR_BD ? (m9 ? 0.008f : 0.004f) : m9 ? 0.014f : 0.006f) * ts);
+        if (tk) {                        /* (1.27.0, the 909 (TEK until 1.27.3): a the body's drive, z2 the level, ph /
+                                          * ph2 the body's and the punch's phases; the sweep's time x TONE (SWEEP);
+                                          * the click: noise, its level CLICK's (DR_BDCK), its decay the sweep's ^ 8;
+                                          * the sweep's depth DR_TEK's sw x SWEEP^2) */
+            v->a = DR_TKD;
+            v->z2 = g + DR_TKZ * (float)ck;   /* (dr_bdtek's zk) */
+            v->bd = dr_decay(p->tb * DR_SEMI[q->tone] * ts);
+            v->z1 = g * (0.08f + 0.03f * (float)ck);
+            dr.ck = (uint16_t)(dr.ck | 1u << vi);
+        } else if (ck) {                 /* (the click: noise for a few ms, CLICK's) */
+            v->z1 = g * 0.028f * (float)ck;
+            v->z2 = dr_decay((ins == DR_BD ? 0.004f : 0.006f) * ts);
             dr.ck = (uint16_t)(dr.ck | 1u << vi);
         } else
             dr.ck = (uint16_t)(dr.ck & ~(1u << vi));
@@ -3603,8 +4904,14 @@ static UI_LATE void dr_hit(uint32_t ins, uint32_t sb)   /* audio interrupt: inst
         break;
     }
     case DR_CP: {                        /* (a burst; the tail, its decay the length's; the next burst's frame. TUNE
-                                          * moves the band-pass: the level kept about, / ~tune^0.5) */
-        const float t = DR_SEMI[(q->tune + DR_K0) / 2u];
+                                          * moves the band-pass: the level kept about, / ~tune^0.5. 1.27.3's bright clap,
+                                          * the only one since 1.27.4: the band DR_CPBT semitones higher and DR_CPBW wider (TUNE,
+                                          * TONE as the voice takes them, at most their tops), at the full rate (dr_render
+                                          * unchanged) */
+        float t;
+        v->tune = (uint8_t)(q->tune + DR_CPBT < DR_KN ? q->tune + DR_CPBT : DR_KN);   /* (1.27.4: the only clap) */
+        v->tone = (uint8_t)(q->tone + DR_CPBW < DR_KN ? q->tone + DR_CPBW : DR_KN);
+        t = DR_SEMI[(v->tune + DR_K0) / 2u];
         v->a = g / t;
         v->ad = dr_decay(p->ta * ts);
         v->b = 0.5f * g / t;
@@ -3634,6 +4941,22 @@ static UI_LATE void dr_hit(uint32_t ins, uint32_t sb)   /* audio interrupt: inst
         }
     }
 #endif
+#if DX_ON
+    {                                    /* (1.27.34) an added model: dr_xr's voice (the old model's figures above unused;
+                                          * its level and length without the old model's) */
+        const uint32_t m = kit_mv(ins);
+        const int xi = DX_SD && ins == DR_SD && m > 1u ? (int)(DX_BRT + m - 2u)
+                       : DX_CP && ins == DR_CP && m ? (int)(DX_CLS + m - 1u) : DX_BD && ins == DR_BD && m > 1u ? DX_SKT : -1;
+        if (xi >= 0) {
+            full |= DX_MOD[xi].full;     /* (the BD: at the full rate while the drive is on, as the others) */
+            dx_hit(&dxv[DX_VI(vi)], &DX_MOD[xi], ins, q, lm, lg, full);
+            v->m |= DR_MX;
+            v->a = 1.f;
+            v->b = 0.f;
+            if (ins == DR_BD) dr.ck = (uint16_t)(dr.ck | 1u << vi);   /* (the noise, for its click) */
+        }
+    }
+#endif
     if (q->att && !DR_SWEPT(ins)) v->e = 1.f;   /* (ATTACK: the fade-in; BD and the toms have CLICK instead) */
 #if DR_HALF
     if (full) {
@@ -3644,12 +4967,15 @@ static UI_LATE void dr_hit(uint32_t ins, uint32_t sb)   /* audio interrupt: inst
 #else
 #undef ts
 #endif
+#undef lg
+#undef gi
     dr.act = (uint16_t)(dr.act | 1u << vi);
 }
 static volatile uint32_t dr_mute PLAT_POOL;   /* main loop: a step recorded ahead of its hit (dr_rec_hit), its
                                           * instruments not struck again there: the step counted from the clock's
                                           * start (21 bits) << 11 | the instruments (11 bits); 0 none */
-static volatile uint8_t dr_metro PLAT_POOL;   /* main loop: RECORD is on (sqv.rec, dr_idle): the metronome */
+static volatile uint8_t dr_metro PLAT_POOL;   /* main loop: RECORD is on (sqv.rec, dr_idle): the metronome (1.27.9:
+                                          * 1 with its click, 2 METRONOME OFF: DR_METRO_V) */
 #ifdef APP_HOST_CMD
 static void host_click(uint32_t m, uint32_t acc);   /* (1.18C40, hostcmd.c: the metronome's clicks, "mcis") */
 #endif
@@ -3690,6 +5016,31 @@ static UI_LATE void dr_out(uint32_t i, uint32_t sb)   /* audio interrupt: instru
 #else
 #define dr_out(i, sb) ((void)0)
 #endif
+static struct { uint32_t m[DR_NI]; float d; uint16_t on; uint8_t sb[DR_NI]; } dsw PLAT_POOL;   /* (1.27.5, SWING,
+                                          * sw_d) the drums' late hits: each instrument's clock tick, the delay, the
+                                          * ones waiting, their step bytes */
+static UI_LATE void dsw_fire(uint32_t i) /* audio interrupt: instrument i's late hit now */
+{
+    dsw.on = (uint16_t)(dsw.on & ~(1u << i));
+    dr_hit(i, dsw.sb[i]);
+    dr_out(i, dsw.sb[i]);
+    dr.hit = (uint16_t)(dr.hit | 1u << i);
+#ifdef APP_HOST_CMD
+    dr_hon++;
+    if (sw_log) printf("  drhit %u late ms %u\n", (unsigned)i, (unsigned)plat_ms());
+#endif
+}
+static UI_LATE __attribute__((noinline)) void dsw_due(uint32_t m, float f)   /* audio interrupt: the late hits due by the clock's place m + f */
+{
+    uint32_t i;
+    for (i = 0; i < DR_NI; i++)
+        if ((dsw.on >> i & 1u) && (float)(int32_t)(m - dsw.m[i]) + f >= dsw.d) dsw_fire(i);
+}
+static UI_LATE __attribute__((noinline)) void dsw_blk(uint32_t q)   /* audio interrupt: the late hits due by the end
+                                          * of the block whose ticks are ck.q[q] (out of sq_block) */
+{
+    dsw_due(ck.q[q].m0 + ck.q[q].n - 1u, ck.qf[q]);
+}
 static UI_LATE void dr_tick(uint32_t t, uint32_t fl)   /* audio interrupt: the drums' tick t (1/8 step, from their
                                           * origin): its step's hits there (ALIGN 0 .. 7/8 late), the next step's early
                                           * ones (ALIGN -7/8 .. -1/8: 8 - its eighths into this step; over the loop's end
@@ -3700,21 +5051,34 @@ static UI_LATE void dr_tick(uint32_t t, uint32_t fl)   /* audio interrupt: the d
     const uint32_t m = SQ_STEPS(drp.lc) - 1u, st = t >> 3 & m, sub = t & 7u, mu = dr_mute;
     uint32_t i, j, h = 0;
     if ((t & 7u) == 0u) { dr.step = (uint8_t)st; dr.hit = 0; }
-    if (dr_metro && sub == 0u && !(st & 3u)) {   /* (RECORD: the rim shot as the metronome on each beat, the bar's
-                                          * first accented; heard only, never recorded) */
+    if ((dr_metro & 1u) && sub == 0u && !(st & 3u)) {   /* (RECORD: the rim shot as the metronome on each beat,
+                                          * the bar's first accented; heard only, never recorded. 1.27.9: METRONOME
+                                          * OFF, 2: none) */
         dr_hit(DR_RS, ((st & 15u) ? 0u : 2u) | 4u << 2);
 #ifdef APP_HOST_CMD
         host_click(dr_qm, !(st & 15u));
 #endif
     }
     for (j = 0; j < 2u - (fl & 1u); j++) {   /* (this step's, the next's early) */
-        const uint32_t s = (st + j) & m, skip = mu >> 11 == (((t >> 3) + j) & 0x1FFFFFu) ? mu : 0u;   /* (the
+        const uint32_t s = (st + j) & m, skip = (mu >> 11 == (((t >> 3) + j) & 0x1FFFFFu) ? mu : 0u) | dr_imx;   /* (the
                                           * instruments recorded at it: heard) */
         for (i = 0; i < DR_NI; i++) {    /* (CH before OH: on one step OH sounds) */
             const uint32_t sb = DR_ST(i, s), a = sb >> 5, e = a && DR_NEG(i, s);
             if (DR_ON(i, s) && ((e == j && (e ? 8u - a : a) == sub) || ((fl & 2u) && !j && e)) && !(skip >> i & 1u)
                 && !(sq_pvm & 4u)) {     /* (a
                                           * step held heard as it is turned: its hit alone, 0.94) */
+                float d;
+                if ((s & 1u) && (d = sw_d(drp.div)) > 0.f) {   /* (1.27.5: SWING, an odd step's hit late) */
+                    if (dsw.on >> i & 1u) dsw_fire(i);
+                    dsw.on = (uint16_t)(dsw.on | 1u << i);
+                    dsw.m[i] = dr_qm;
+                    dsw.sb[i] = (uint8_t)sb;
+                    dsw.d = d;
+                    continue;
+                }
+#ifdef APP_HOST_CMD
+                if (sw_log) printf("  drhit %u ms %u\n", (unsigned)i, (unsigned)plat_ms());
+#endif
                 dr_hit(i, sb);
                 dr_out(i, sb);                  /* (1.19.3: DRUM OUT) */
                 h |= 1u << i;
@@ -3755,6 +5119,7 @@ static UI_LATE void dr_clk(uint32_t m, uint32_t sh)   /* audio interrupt: the dr
     const uint32_t rq = sq_qr[2];
     uint32_t s = sq_qs[2], r = (m - dr_org) >> sh, line = 0;
     const uint32_t p8 = s == SQ_QS_LOAD ? SQ_QP8(sq_qd[2], sq_ql[2]) : SQ_QP8(drp.div, drp.lc);
+    if (dsw.on) dsw_due(m, 0.f);         /* (1.27.5: SWING's late hits due before this tick) */
     dr_qm = m;
 #ifdef APP_HOST_CMD
     if (!(r & 7u)) dr_jst++;             /* (drjit: a step passed, played or not) */
@@ -3798,6 +5163,82 @@ static UI_LATE void arp_realign(sy_synth *p)   /* audio interrupt, the shared cl
     p->arp_lt = 0.f;
     p->arp_wait = 0.f;
 }
+static UI_LATE __attribute__((noinline)) void sw_due(uint32_t m)   /* audio interrupt, SQI's clock tick m: its late
+                                          * step, if due before it; m kept for sw_pend (out of sq_block: its
+                                          * registers as 1.27.4's) */
+{
+    if (swq[SQ_IIX].on && (float)(int32_t)(m - swq[SQ_IIX].m) >= swq[SQ_IIX].d) sw_fire();
+    sw_mt = m;
+}
+static UI_LATE __attribute__((noinline)) void sw_late(void)   /* audio interrupt, the clock running (sq_block): the arp sequencers' late steps
+                                          * (SWING, sw_pend) due in this block, the clock's place at its end (as a
+                                          * tick's); those due before a tick of theirs: sq_block's tick loop */
+{
+    ck.qf[ck.blk % CK_Q] = ck.frac;      /* (the drums': dsw_blk, the block's end) */
+    if (!(swq[0].on | swq[1].on)) return;
+#ifdef HYB_MULTI
+    for (sq_ii = 0; sq_ii < SQ_NI; sq_ii++)
+#endif
+    if (swq[SQ_IIX].on && SQI.on && (float)(int32_t)(ck.mt - swq[SQ_IIX].m) + ck.frac >= swq[SQ_IIX].d) {
+        sw_fire();
+        sq_endp();
+    }
+}
+#if HYB_SYNCOUT
+/* (1.31.7) SYNC OUT (GLO > AUDIO, set.syo): the sync pulses of the analog jack's right channel. A pulse at every
+ * SO_TK ticks of the shared clock (128 a quarter note) from its start (0; PRECOUNT's ticks before 0: none), whatever
+ * the sequencers' time divisions and SWING; heard with the notes and the drums' hits of its tick (lat blocks later, as
+ * theirs) but placed to the frame: the notes are played at the start of the block their tick falls in, the pulse where
+ * in it the clock passes the tick (its fraction at the block's end, counted back at the tempo; CLK OFFSET's and CLK
+ * LOCK's corrections and a lost half caught up, HYB_CKCATCH, are in the clock's place; what lies before the block: its
+ * first frame). Here only where the pulse is (app_outw): the pulse and the mono sum are written by app_out, which the
+ * platform calls on the half going to the I2S (app.h APP_OUT), after MASTER and everything else, past the USB audio
+ * input's copy. The meter, the governor and the store's idle test read the render's buffer: they never see a pulse */
+#define SO_TK 64u                        /* the clock's ticks from pulse to pulse: 128 a quarter note / 2 */
+#define SO_LEN 221u                      /* a pulse's frames: 5.01 ms at 44.1 kHz (128 .. 255) */
+#define SO_LV 8388607                    /* its level: full scale, positive (24 bit) */
+_Static_assert(SO_LEN >= 128u && SO_LEN < 256u, "SYNC OUT: a pulse over a block, app_outw");
+uint16_t app_outw;                       /* the block rendered last, for app_out: 0 OFF (stereo as it is), else a | n << 7,
+                                          * n frames high from frame a (none: a 1, n 0; n SO_NEW: a pulse begins at a, to
+                                          * the block's end). The platform clears it before a render */
+#define SO_NEW 255u
+static uint8_t so_left;                  /* the pulse's frames still to come */
+static uint32_t so_h;                    /* the last blocks' pulses, the newest in the low byte: the frame + 1, 0 none */
+static UI_LATE __attribute__((noinline)) void so_block(uint32_t n, float bpm, uint32_t lat)   /* audio interrupt, SYNC
+                                          * OUT ON: the block's n ticks ending at ck.mt; lat: DR_LAT */
+{
+    const uint32_t k = ck.mt & (SO_TK - 1u);   /* (the ticks since the last pulse's) */
+    uint32_t w = so_left < 128u ? so_left : 128u, p;
+    so_h <<= 8;
+    if (!ck.on) so_h = 0;                /* (stopped: none to come; one sounding plays out) */
+    else if (k < n && (int32_t)(ck.mt - k) >= 0) {
+        const float f = 127.99f - ((float)k + ck.frac) * S.fs * (15.f / 32.f) / bpm;   /* (never 128: the clock
+                                          * exactly on it at the block's end) */
+        so_h |= f > 0.f ? (uint32_t)(int32_t)f + 1u : 1u;
+    }
+    so_left = (uint8_t)(so_left - w);
+    w <<= 7;
+    if ((p = so_h >> 8u * lat & 0xFFu) != 0u) {
+        w = (p - 1u) | SO_NEW << 7;
+        so_left = (uint8_t)(SO_LEN - 129u + p);
+    }
+    app_outw = (uint16_t)(w ? w : 1u);
+}
+UI_LATE void app_out(int32_t *d, uint32_t w)   /* audio interrupt: the half as it goes to the I2S: L the mono sum, R the pulse */
+{
+    static uint32_t x0;                  /* the platform's xruns as the last pulse began: one more, a silent half has come
+                                          * between two blocks; the rest of a pulse is then left out, or the gear would
+                                          * count it twice */
+    const uint32_t a = w & 127u, x = plat_xruns();
+    uint32_t i, n = w >> 7;
+    if (n == SO_NEW) x0 = x;
+    else if (x0 != x) n = 0;
+    for (i = 0u - a; i != 128u - a; i++, d += 2) {
+        d[0] = (d[0] + d[1]) >> 1;
+        d[1] = i < n ? SO_LV : 0;
+    }
+}
+#endif
 static UI_LATE void sq_block(uint32_t frames)   /* audio interrupt, a block's start: the sequencers on and off, the
                                           * shared clock's ticks, the arp sequencer's steps; the drums' steps of
                                           * DR_LAT blocks ago */
@@ -3840,9 +5281,15 @@ static UI_LATE void sq_block(uint32_t frames)   /* audio interrupt, a block's st
 #endif
         for (i = 0; i < SQ_NT; i++) SQI.nt[i].live = 0;
         sq_lat_clr();                    /* (KEY LATCH: from the BASE NOTE, or the notes held now) */
+#if HYB_KEYHOLD
+        if (kh.any) kh_seq();            /* (1.32.1: or the MIDI notes HOLD kept on its part: they end there) */
+#endif
     } else if (!SQI.run && SQI.on) {     /* off: its notes off (the main loop gives the arpeggiator back) */
         SQI.on = 0;
         sq_all_off();
+#ifdef HYB_STEPREC
+        sq_lim[SQ_IIX] = 0;              /* (1.27.31: STEP RECORD's PLAY once over) */
+#endif
     }
 #ifdef HYB_MULTI
     for (sq_ii = 0; sq_ii < SQ_NI; sq_ii++)
@@ -3855,6 +5302,7 @@ static UI_LATE void sq_block(uint32_t frames)   /* audio interrupt, a block's st
     if (!(sq_pva[2] & 4u) && dr.on != dr.run) {
         dr.on = dr.run;
         dr_org = 0;
+        dsw.on = 0;                      /* (1.27.5: SWING's late hits waiting: gone) */
     }   /* (0.96: the origin the clock's start)
                                           * (as the arp sequencers: a start together, the block after a preview's
                                           * note-off) */
@@ -3882,6 +5330,18 @@ static UI_LATE void sq_block(uint32_t frames)   /* audio interrupt, a block's st
 #endif
         }
     }
+#ifdef HYB_CKCATCH
+    {   /* (1.30.7) the halves lost since the last block: their frames added to the clock's advance (above) */
+        const uint32_t x = plat_xruns(), d = x - ck_xr;
+        ck_xr = x;
+        if (!ck.on) ck_cp = 0;
+        else if (d | ck_cp) {
+            const uint32_t w = ck_cp + (d < CK_CATCH_MAX ? d : CK_CATCH_MAX), c = w < CK_CATCH_N ? w : CK_CATCH_N;
+            ck_cp = (uint8_t)(w - c < CK_CATCH_MAX ? w - c : CK_CATCH_MAX);
+            frames += c * 128u;
+        }
+    }
+#endif
     m0 = ck.mt;
     bpm = CK_BPM();                      /* (1.19.10: the clock tick by tick, as before) */
 #ifdef HYB_MULTI
@@ -3927,7 +5387,7 @@ static UI_LATE void sq_block(uint32_t frames)   /* audio interrupt, a block's st
         ck.frac += (float)frames * bpm * (16.f * 2.f / 15.f) / S.fs;   /* (a tick at 1x: fs * 15 / bpm / 8 frames;
                                           * the clock's at 4x) */
 #ifdef HYB_MULTI
-        if (xk.lk && set.clk == CLK_EXT && S.xclk_on && !(set.ck_fl & CK_FL_UNLOCK)) {   /* (1.19.5) CLK LOCK: the
+        if (xk.lk && set.clk == CLK_EXT && S.xclk_on && !CK_UNLOCKED()) {   /* (1.19.5) CLK LOCK: the
                                           * clock steered onto the master's place (xk_rt) */
             const float dt = (float)frames * S.ifs, m = dt * 0.25f;
             float d = -(XK_K * xk.e + xk.ri) * dt;
@@ -3961,6 +5421,8 @@ static UI_LATE void sq_block(uint32_t frames)   /* audio interrupt, a block's st
             ck.frac -= 1.f;
             ck.mt++;
         }
+        sw_late();                       /* (1.27.5: SWING's late steps due in this block, the place for the drums';
+                                          * only while the clock runs: nothing more in a block without it) */
     }
 #ifdef HYB_MULTI
     for (sq_ii = 0; sq_ii < SQ_NI; sq_ii++)   /* (both on the one grid: each tick's place from the clock's) */
@@ -3982,6 +5444,7 @@ static UI_LATE void sq_block(uint32_t frames)   /* audio interrupt, a block's st
 #ifdef APP_HOST_CMD
             sq_mt_now = m;
 #endif
+            sw_due(m);                   /* (1.27.5: SWING's late step due before this tick; the tick kept) */
             sq_tick();
             sq_endp();                   /* (the notes ending in it that no step took on again, 1.02) */
         }
@@ -3989,6 +5452,9 @@ static UI_LATE void sq_block(uint32_t frames)   /* audio interrupt, a block's st
     ck.q[ck.blk % CK_Q].m0 = m0;
     ck.q[ck.blk % CK_Q].n = n;
     lat = S.opt & SY_OPT_LATENCY ? 2u : 0u;   /* (DR_LAT: the engine's note latency, its blocks) */
+#if HYB_SYNCOUT
+    if (set.syo) so_block(n, bpm, lat);  /* (1.31.7: SYNC OUT's pulses) */
+#endif
     dr_qcatch();                         /* (the request gone: its state cleared; after 0.99 no late load to catch) */
     if (dr.on) {                         /* the drums' ticks: the clock's of lat blocks ago (on its grid: the tick's
                                           * place in the bar from the clock, whenever the drums were turned on) */
@@ -3998,6 +5464,7 @@ static UI_LATE void sq_block(uint32_t frames)   /* audio interrupt, a block's st
                                           * tick: a pattern loaded before its line, the old grid to it, 0.96) */
             if (!(m & ((1u << sh) - 1u)) && (int32_t)m >= 0) dr_clk(m, sh);   /* (PRECOUNT's: none) */
         }
+        if (dsw.on) dsw_blk(q);          /* (1.27.5: SWING's late hits due in this block) */
     }
     if ((sq_metro || dr_metro) && ck.on) {   /* RECORD on the arp sequencer's page: the rim shot on its beats (every 4
                                           * steps at its time division), the bar's first accented, heard with its
@@ -4011,7 +5478,10 @@ static UI_LATE void sq_block(uint32_t frames)   /* audio interrupt, a block's st
         const uint32_t q = (ck.blk + CK_Q - lat) % CK_Q;
         for (i = 0; i < ck.q[q].n; i++) {
             const uint32_t m = ck.q[q].m0 + i, st = m >> sh >> 3;
-            if (!(m & ((8u << sh) - 1u)) && !(st & 3u) && (sq_metro || (int32_t)m < 0)) {
+            if (!(m & ((8u << sh) - 1u)) && !(st & 3u)
+                && ((int32_t)m < 0 || (sq_metro && !(SET_DRF & CK_FL_NOMET)))) {   /* (1.27.10: PRECOUNT's count
+                                          * clicks always; EDIT > METRONOME OFF: no RECORD click after it, every
+                                          * sequencer's) */
                 dr_hit(DR_RS, ((st & 15u) ? 0u : 2u) | 4u << 2);
 #ifdef APP_HOST_CMD
                 host_click(m, !(st & 15u));
@@ -4021,37 +5491,68 @@ static UI_LATE void sq_block(uint32_t frames)   /* audio interrupt, a block's st
     }
     ck.blk = (uint8_t)((ck.blk + 1u) % CK_Q);
 }
-/* The 909's BD (the kit's MODEL 909), this project's own design after published descriptions of
- * the classic machine's circuit: an oscillator whose wave is a triangle flattened by a soft clip (odd harmonics, not
- * a sine: the third at -20 dB, the 808's -29), driven harder at the attack (4.2x into the clip, 2.2x late: squarer);
- * its pitch from an exponential envelope, f0 (1 + sw e), e falling to -60 dB in 0.14 s (from ~5.5 f0 at the hit to
- * f0 + 50 % at 50 ms, + 10 % at 80 ms: the "thud" gliding down, where the 808's sweep is over in a few ms); at the
- * attack a pulse (1.6 ms) and a burst of noise (8 ms, gently low-passed: two taps). c: the amplitude, the pitch
- * envelope, the phase, the pulse (in, out); nz 0: the click over (no noise) */
-static UI_LATE void dr_bd909(float *o, const float *nz, uint32_t nn, float f, float sw, float ad, float bd, float *c,
-                             float *zc, float zd)   /* (nn a power of 2: the noise's second tap wraps) */
+/* (1.27.0) the BD's TEK: a layered kick, this project's own. The body: a sine (the parabola, as the 808's) at
+ * f (1 + sw e), e the sweep's exponential envelope (from ~5.5 f0 at the hit down to f0, -60 dB in DR_TEK.tb x
+ * SWEEP), its level a (DR_TKD at the hit, decaying to -60 dB in the tail's time) driven into the soft clip (1 at
+ * 1.5): held flat and full while a is above ~1.5 (the pressure), squarer there (harmonics that carry on small
+ * speakers), then a clean sub tail. The punch: a second sine at 3 f (1 + e) (150 Hz at TUNE 0), its level pk e (the
+ * knock, ~10 ms). Both through the one soft clip (no overs: |out| <= g), then the click: noise, decaying as e^8. The
+ * body and the punch computed at every second frame of the voices' rate (DR_HALF: a quarter of the output's, 11.025
+ * kHz; the envelopes and phases stepped by two) and linear between, the click at every frame (the CPU: below the
+ * 909 BD's; the images and aliases measured below -80 dB of the fundamental, docs/v1.27.0.md). c a,
+ * e, the body's and the punch's phases (in, out); zc the click's level (in, out); zk = g + DR_TKZ x CLICK (dr_hit:
+ * the level and the punch's step); nz 0: no click */
+#define DR_TKS(r) do {                   /* (dr_bdtek: the body and the punch at the state now, clipped) */ \
+        float x_ = 2.f * ph - 1.f, y_ = 2.f * ph2 - 1.f; \
+        x_ = 4.f * x_ * (1.f - (x_ < 0.f ? -x_ : x_)); \
+        y_ = 4.f * y_ * (1.f - (y_ < 0.f ? -y_ : y_)); \
+        x_ = a * x_ + pk * b * y_; \
+        x_ = x_ > 1.5f ? 1.5f : x_ < -1.5f ? -1.5f : x_; \
+        r = x_ * (g - x_ * x_ * (g / 6.75f)) + pq * b * y_;   /* (the soft clip: g at 1.5; 1.27.3: the punch's \
+                                          * share after it, CLICK's, pq) */ \
+    } while (0)
+static UI_LATE void dr_bdtek(float *o, const float *nz, uint32_t nn, float f, float sw, float ad, float bd, float *c,
+                             float *zc, float zk)   /* (the body and the punch at every second frame of the voice's
+                                          * rate, the frame between them linear; the click at every frame) */
 {
-    float a = c[0], b = c[1], ph = c[2], pu = c[3], z1 = *zc, x;
-    const float pd = zd * zd * zd * zd * zd;   /* (the pulse: five times the noise's rate) */
+    const uint32_t ck = (uint32_t)(zk * (1.f / DR_TKZ));
+    const float g0 = zk - DR_TKZ * (float)ck, g = g0 * (1.f - DR_TKL * (float)ck), pk = DR_TKP0 + DR_TKP1 * (float)ck, f2 = 2.f * f, fp2 = 6.f * f,
+                ad2 = ad * ad, bd2 = bd * bd, pq = DR_TKQ * (float)ck * g0;
+    float a = c[0], b = c[1], ph = c[2], ph2 = c[3], z1 = *zc, cd = bd2 * bd2, s0, s1;
     uint32_t k;
-    for (k = 0; k < nn; k++) {
+    if (!ck) cd *= cd;                   /* (the click's decay: e^8 of the sweep's; 1.27.3: e^4 with CLICK above 0, ~3 ms) */
+    DR_TKS(s0);
+    for (k = 0; k + 1u < nn; k += 2u) {  /* (two frames: the state on by two, its value; the frame between: the
+                                          * mean) */
+        ph += f2 * (1.f + sw * b * bd);
+        if (ph >= 1.f) ph -= 1.f;
+        ph2 += fp2 * (1.f + b * bd);
+        if (ph2 >= 1.f) ph2 -= 1.f;
+        a *= ad2;
+        b *= bd2;
+        DR_TKS(s1);
+        if (nz) {
+            o[k] += s0 + z1 * nz[k];
+            z1 *= cd;
+            o[k + 1u] += 0.5f * (s0 + s1) + z1 * nz[k + 1u];
+            z1 *= cd;
+        } else {
+            o[k] += s0;
+            o[k + 1u] += 0.5f * (s0 + s1);
+        }
+        s0 = s1;
+    }
+    if (k < nn) {                        /* (an odd frame left: its value, the state on by one) */
+        o[k] += s0 + (nz ? z1 * nz[k] : 0.f);
+        if (nz) z1 *= cd;
         ph += f * (1.f + sw * b);
         if (ph >= 1.f) ph -= 1.f;
-        x = 4.f * (ph < 0.5f ? 0.5f - ph : ph - 0.5f) - 1.f;   /* (the triangle) */
-        x *= 2.2f + 2.f * b;
-        x = x > 1.5f ? 1.5f : x < -1.5f ? -1.5f : x;
-        x *= 1.f - x * x * (1.f / 6.75f);        /* (the soft clip: 1 at 1.5) */
-        x = a * x + pu;
-        if (nz) {
-            x += z1 * 0.5f * (nz[k] + nz[(k + 1u) & (nn - 1u)]);
-            z1 *= zd;
-        }
-        o[k] += x;
+        ph2 += 3.f * f * (1.f + b);
+        if (ph2 >= 1.f) ph2 -= 1.f;
         a *= ad;
         b *= bd;
-        pu *= pd;
     }
-    c[0] = a; c[1] = b; c[2] = ph; c[3] = pu < 1e-6f ? 0.f : pu;
+    c[0] = a; c[1] = b; c[2] = ph; c[3] = ph2;
     *zc = z1;
 }
 #if !DR_HALF
@@ -4063,9 +5564,15 @@ static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio inter
 {
     uint32_t c0, k, vi, snd = 0;         /* (snd: a voice sent into the bus this block) */
     float d[DR_CHUNK], nz[DR_CHUNK], mt[DR_CHUNK], pv[DR_CHUNK], sd[DR_CHUNK];
-    if (!dr.act) { dv.cidle = 1; S.dr_on = 0; return; }   /* (silent: DRUM COMP's detector starts again with the next
+    if (!dr.act) {
+#ifdef HYB_DRCOMP
+        dv.cidle = 1;
+#endif
+        S.dr_on = 0;
+        return;
+    }   /* (silent: DRUM COMP's detector starts again with the next
                                           * hit; the bus empty) */
-    g *= dr.gain;
+    g *= dr.gv;                          /* (1.27.8: the level applied; dr_gx) */
     if (S.dr_w > 0.f)                    /* (an instrument sends: the bus from zeros; never an ig above 0 without it,
                                           * dr_sends) */
         for (k = 0; k < 2u * SY_BLOCK; k++) ds.b[k] = 0.f;
@@ -4113,18 +5620,18 @@ static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio inter
                 for (k = 0; k < nn; k++) pv[k] = 0.f;
             }
             if (DR_SWEPT(vi)) {           /* BD, the toms: a sine swept down (TONE: the sweep's depth, x 1/4 .. 4) */
-                const dr_ins_t *p = v->m & 1u ? &DR_909[vi] : &DR_INS[vi];
+                const dr_ins_t *p = v->m & 1u ? &DR_TEK : &DR_INS[vi];   /* (bit 0: the BD's 909 alone, 1.27.4) */
                 const float f = p->f0 * tf * S.ifs, sw = p->sw * tn * tn;
-                if ((v->m & 1u) && vi == 0u) {   /* (the 909's BD: dr_bd909) */
+                if (v->m & 1u) {         /* (the BD's 909: dr_bdtek) */
                     float c[4] = {a, b, ph, ph2};
                     if (z1 > 0.f) {
-                        dr_bd909(o, nz, nn, f, sw, ad, bd, c, &z1, z2);
+                        dr_bdtek(o, nz, nn, f, sw, ad, bd, c, &z1, z2);
                         if (z1 < 1e-5f) {    /* (the click over) */
                             z1 = 0.f;
                             dr.ck = (uint16_t)(dr.ck & ~(1u << vi));
                         }
                     } else
-                        dr_bd909(o, 0, nn, f, sw, ad, bd, c, &z1, z2);
+                        dr_bdtek(o, 0, nn, f, sw, ad, bd, c, &z1, z2);
                     a = c[0]; b = c[1]; ph = c[2]; ph2 = c[3];
                 } else if (z1 > 0.f) {   /* (a click: noise) */
                     for (k = 0; k < nn; k++) {
@@ -4157,7 +5664,7 @@ static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio inter
                                           * high-pass and low-pass); the 909's: the second tone higher and louder,
                                           * the noise brighter (less low-passed) and louder */
                 const uint32_t m9 = v->m & 1u;
-                const dr_ins_t *p = m9 ? &DR_909[DR_SD] : &DR_INS[DR_SD];
+                const dr_ins_t *p = m9 ? &DR_909SD : &DR_INS[DR_SD];
                 const float f = p->f0 * tf * S.ifs, c = 6.2832f * p->f1 * tn * S.ifs, r2 = m9 ? 1.78f : 1.6f,
                             t2 = m9 ? 0.8f : 0.5f, lp0 = (m9 ? 0.85f : 0.6f) * tn, lp = lp0 < 0.98f ? lp0 : 0.98f,
                             nm = m9 ? 1.8f : 1.3f;
@@ -4287,7 +5794,9 @@ static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio inter
             }
             v->a = a; v->b = b; v->ph = ph; v->ph2 = ph2; v->z1 = z1; v->z2 = z2;
         }
+#ifdef HYB_DRCOMP
         if (dv.comp) dr_comp(d, sd, nn, side);   /* (DRUM COMP, then the drive) */
+#endif
         if (!DR_KDRIVE && dv.on) dr_drive(d, sd, nn, side);   /* (LEVEL above 100: the bus driven) */
         if (!side)
             for (k = 0; k < nn; k++) {   /* (centred: the same into both sides, then clipped) */
@@ -4341,6 +5850,53 @@ static UI_LATE void dr_up(float *x, float *y, uint32_t nk, uint32_t add)   /* au
 #undef DR_UPO
     for (j = 0; j < DR_UPH; j++) x[j] = x[nk + j];
 }
+#ifdef HYB_DRCOMP
+static __attribute__((noinline)) UI_LATE uint32_t dr_split(const float *pv, float *md, float *ms, uint32_t hr,
+                                          uint32_t nk, float gc, float cm, float cs, uint32_t dry)   /* audio interrupt
+                                          * (1.27.1; 1.27.3 parallel): a voice's chunk (pv) with a COMP SEND (gc: -send
+                                          * / 127) into the mix whole (md, its side ms; split by the pan cm, cs; cs 0: no
+                                          * pan, ms not used) and send / 127 of its mid into the compressor's mix (dd.hm
+                                          * at the half rate, hr; dd.m at the full: mono, the pan's mid). dry: the
+                                          * chunk's compressor parts written so far (bit 0 the half rate's, 1 the
+                                          * full's); the bit of this one back */
+{
+    const uint32_t fb = hr ? 1u : 2u;
+    float *xm = hr ? dd.hm + DR_UPH : dd.m;
+    const float gs = -gc * cm;
+    uint32_t k;
+    if (!(dry & fb))                     /* (the chunk's first there: from zeros) */
+        for (k = 0; k < nk; k++) xm[k] = 0.f;
+    if (cs == 0.f)
+        for (k = 0; k < nk; k++) {
+            const float x = pv[k];
+            md[k] += cm * x;
+            xm[k] += gs * x;
+        }
+    else
+        for (k = 0; k < nk; k++) {
+            const float x = pv[k];
+            md[k] += cm * x;
+            ms[k] += cs * x;
+            xm[k] += gs * x;
+        }
+    return fb;
+}
+static UI_LATE void dr_dry(float *d, float *sd, uint32_t nn, uint32_t dry, uint32_t side)   /* audio interrupt
+                                          * (1.27.1; 1.27.3 parallel): the compressor's mix (dd: bit 0 of dry its half
+                                          * rate's part written this chunk, else that part's history played out; bit 1
+                                          * its full rate's) to the full rate, through DRUM COMP (mono), added to the
+                                          * mix's mid (d; sd untouched: the mix stays mono if it was) */
+{
+    const uint32_t nh = nn >> 1;
+    uint32_t k;
+    (void)sd; (void)side;
+    if (!(dry & 1u))                     /* (the half rate's part: none this chunk, its history played out) */
+        for (k = 0; k < nh; k++) dd.hm[DR_UPH + k] = 0.f;
+    dr_up(dd.hm, dd.m, nh, dry & 2u);
+    dr_comp(dd.m, 0, nn, 0);
+    for (k = 0; k < nn; k++) d[k] += dd.m[k];
+}
+#endif
 static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio interrupt: the voices sounding added to the
                                           * block (24 bit, g: MASTER's scale), clipped. 1.18C42 (DR_HALF): the voices
                                           * at half the rate into hx (its side hsx, the send's hbx), at the full rate
@@ -4351,22 +5907,31 @@ static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio inter
                                           * makes the mix stereo (the side, L - R over 2) for the chunk */
 {
     uint32_t c0, k, vi, snd = 0;         /* (snd: a voice sent into the bus this block) */
-    float d[DR_CHUNK], sd[DR_CHUNK], pv[DR_CHUNK], nz[DR_CHUNK], mt[DR_HATF ? DR_CHUNK : DR_HK];   /* (full rate) */
+    static float d[DR_CHUNK] PLAT_POOL;  /* (1.27.35: the pool's, zero between the chunks: the clip loop leaves it so,
+                                          * no clearing loop a chunk; zero at power-on) */
+    float sd[DR_CHUNK], pv[DR_CHUNK], nz[DR_CHUNK], mt[DR_HATF ? DR_CHUNK : DR_HK];   /* (full rate) */
     float hx[DR_UPH + DR_HK], hsx[DR_UPH + DR_HK], hbx[2][DR_UPH + DR_HK];   /* (half rate, after the histories) */
     float *const h = hx + DR_UPH, *const hsd = hsx + DR_UPH;
     if (!dr.act) {                       /* (silent: DRUM COMP's detector starts again with the next hit; the bus
                                           * empty; the upsampler's histories cleared once) */
+#ifdef HYB_DRCOMP
         dv.cidle = 1;
+#endif
         S.dr_on = 0;
         if (!drb.upz) {
+#ifdef HYB_DRCOMP
+            for (k = 0; k < DR_UPH; k++) drb.h[k] = drb.hs[k] = drb.hb[0][k] = drb.hb[1][k] = dd.hm[k] = dd.hs[k] = 0.f;
+            drb.hdl = 0;
+#else
             for (k = 0; k < DR_UPH; k++) drb.h[k] = drb.hs[k] = drb.hb[0][k] = drb.hb[1][k] = 0.f;
+#endif
             drb.hsl = drb.hbl = 0;
             drb.upz = 1;
         }
         return;
     }
     drb.upz = 0;
-    g *= dr.gain;
+    g *= dr.gv;                          /* (1.27.8: the level applied; dr_gx) */
     if (S.dr_w > 0.f)                    /* (an instrument sends: the bus from zeros; never an ig above 0 without it,
                                           * dr_sends) */
         for (k = 0; k < 2u * SY_BLOCK; k++) ds.b[k] = 0.f;
@@ -4384,9 +5949,11 @@ static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio inter
         const uint32_t nn = n - c0 < DR_CHUNK ? n - c0 : DR_CHUNK, nh = nn >> 1;
         const uint32_t act = dr.act, fv = act & dr.fm;   /* (fv: the voices at the full rate) */
         uint32_t side = 0, hside = 0, hsnd = 0;   /* (hsnd: a voice of the half rate sent this chunk) */
-        if (fv)
-            for (k = 0; k < nn; k++) d[k] = 0.f;
-        for (k = 0; k < nh; k++) h[k] = 0.f;
+#ifdef HYB_DRCOMP
+        uint32_t dry = 0;                /* (1.27.1: a voice's dry share in dd this chunk, COMP SEND below 127: bit 0
+                                          * at the half rate, bit 1 the full) */
+#endif
+        for (k = 0; k < nh; k++) h[k] = 0.f;   /* (d: zero from the last chunk's clip) */
         if (act & (0x1E2u | dr.ck)) {    /* the noise, one for all voices that use it (SD RS CP, the hats, CY; the
                                           * clicks): at the half rate's frames, the full rate's where a voice there
                                           * needs it */
@@ -4428,24 +5995,34 @@ static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio inter
             tf = DR_SEMI[v->tune];
             tn = DR_SEMI[v->tone];
             drv = DR_KDRIVE && !hr && vi == 0u && dv.on;
+#ifdef HYB_DRCOMP
+            post = v->e > 0.f || v->pan || gs != 0.f || drv || ds.cg[ds.vi[vi]] != 1.f;
+#else
             post = v->e > 0.f || v->pan || gs != 0.f || drv;
+#endif
             if (post) {                  /* (its own buffer: the fade-in, the pan, the send, the drive) */
                 o = pv;
                 for (k = 0; k < nk; k++) pv[k] = 0.f;
             }
+#if DX_ON
+            if (v->m & DR_MX) {          /* (1.27.34) an added model (BD, SD, CP): dr_xr; its end when it returns ~0 */
+                a = dr_xr(&dxv[DX_VI(vi)], o, nz, nk);
+                b = z1 = 0.f;
+            } else
+#endif
             if (DR_SWEPT(vi)) {           /* BD, the toms: a sine swept down (TONE: the sweep's depth, x 1/4 .. 4) */
-                const dr_ins_t *p = v->m & 1u ? &DR_909[vi] : &DR_INS[vi];
+                const dr_ins_t *p = v->m & 1u ? &DR_TEK : &DR_INS[vi];   /* (bit 0: the BD's 909 alone, 1.27.4) */
                 const float f = p->f0 * tf * ifs, sw = p->sw * tn * tn;
-                if ((v->m & 1u) && vi == 0u) {   /* (the 909's BD: dr_bd909) */
+                if (v->m & 1u) {         /* (the BD's 909: dr_bdtek) */
                     float c[4] = {a, b, ph, ph2};
                     if (z1 > 0.f) {
-                        dr_bd909(o, nz, nk, f, sw, ad, bd, c, &z1, z2);
+                        dr_bdtek(o, nz, nk, f, sw, ad, bd, c, &z1, z2);
                         if (z1 < 1e-5f) {    /* (the click over) */
                             z1 = 0.f;
                             dr.ck = (uint16_t)(dr.ck & ~(1u << vi));
                         }
                     } else
-                        dr_bd909(o, 0, nk, f, sw, ad, bd, c, &z1, z2);
+                        dr_bdtek(o, 0, nk, f, sw, ad, bd, c, &z1, z2);
                     a = c[0]; b = c[1]; ph = c[2]; ph2 = c[3];
                 } else if (z1 > 0.f) {   /* (a click: noise) */
                     for (k = 0; k < nk; k++) {
@@ -4479,7 +6056,7 @@ static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio inter
                                           * the noise brighter (less low-passed) and louder. (The one-poles' factors
                                           * at the half rate: two of the full rate's steps, c (2 - c)) */
                 const uint32_t m9 = v->m & 1u;
-                const dr_ins_t *p = m9 ? &DR_909[DR_SD] : &DR_INS[DR_SD];
+                const dr_ins_t *p = m9 ? &DR_909SD : &DR_INS[DR_SD];
                 const float f = p->f0 * tf * ifs, c0f = 6.2832f * p->f1 * tn * S.ifs, r2 = m9 ? 1.78f : 1.6f,
                             t2 = m9 ? 0.8f : 0.5f, lp0 = (m9 ? 0.85f : 0.6f) * tn, lp1 = lp0 < 0.98f ? lp0 : 0.98f,
                             lpx = lp1 > 0.6f ? lp1 - 0.6f : 0.f,
@@ -4621,6 +6198,12 @@ static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio inter
                         sr[k] += gb * pv[k];
                     }
                 }
+#ifdef HYB_DRCOMP
+                if (ds.cg[ds.vi[vi]] != 1.f)   /* (1.27.1, COMP SEND below 127: out of line, the shape of the
+                                          * path at 127 kept) */
+                    dry |= dr_split(pv, md, ms, hr, nk, ds.cg[ds.vi[vi]], pn ? cm : 1.f, pn ? cs : 0.f, dry);
+                else
+#endif
                 if (!pn)
                     for (k = 0; k < nk; k++) md[k] += pv[k];
                 else
@@ -4656,11 +6239,17 @@ static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio inter
             drb.hbl = (uint8_t)hsnd;
             snd = 1;
         }
-        if (dv.comp) dr_comp(d, sd, nn, side);   /* (DRUM COMP: the whole kit, the kick driven included) */
+#ifdef HYB_DRCOMP
+        if (dv.comp) dr_comp(d, sd, nn, side);   /* (DRUM COMP: the kit's COMP SENDs, the kick driven included) */
+        if (dry || drb.hdl)              /* (1.27.3: the compressed send mix added, once more after its last) */
+            dr_dry(d, sd, nn, dry, side);
+        drb.hdl = (uint8_t)(dry & 1u);
+#endif
         if (!DR_KDRIVE && dv.on) dr_drive(d, sd, nn, side);   /* (as 1.18C41: LEVEL above 100, the bus driven) */
         if (!side)
-            for (k = 0; k < nn; k++) {   /* (centred: the same into both sides, then clipped) */
+            for (k = 0; k < nn; k++) {   /* (centred: the same into both sides, then clipped; d left zero) */
                 const int32_t x = (int32_t)(d[k] * g);
+                d[k] = 0.f;
                 int32_t *o = lr + 2u * (c0 + k), l = o[0] + x, r = o[1] + x;
                 o[0] = l > 8388607 ? 8388607 : l < -8388607 ? -8388607 : l;
                 o[1] = r > 8388607 ? 8388607 : r < -8388607 ? -8388607 : r;
@@ -4669,6 +6258,7 @@ static UI_LATE void dr_render(int32_t *lr, uint32_t n, float g)   /* audio inter
             for (k = 0; k < nn; k++) {   /* (a voice panned: the mid and the side) */
                 int32_t *o = lr + 2u * (c0 + k), l = o[0] + (int32_t)((d[k] + sd[k]) * g),
                         r = o[1] + (int32_t)((d[k] - sd[k]) * g);
+                d[k] = 0.f;
                 o[0] = l > 8388607 ? 8388607 : l < -8388607 ? -8388607 : l;
                 o[1] = r > 8388607 ? 8388607 : r < -8388607 ? -8388607 : r;
             }
@@ -4686,8 +6276,7 @@ static UI_LATE void sq_lat_on(sq_rt_t *q, uint32_t w, uint32_t b)   /* audio int
                                           * input: in its latch at once (a note shorter than a block counts too), with
                                           * the notes held now (the grip, 1.08) */
 {
-    uint32_t k;
-    for (k = 0; k < 4u; k++) q->lat[k] = q->keys[k] | q->midi[k];
+    sq_grip(q);
     q->lat[w] |= b;
     q->ldn = 1;
 }
@@ -4703,7 +6292,12 @@ static UI_LATE uint32_t sr_mi_in(uint32_t t, uint32_t d1, uint32_t d2, uint32_t 
                                           * (t 0x80 / 0x90) for the parts to (1 A, 2 B); the part RECORD took it for
                                           * (1 or 2), 0 none */
 {
-    const uint32_t b = 1u << (d1 & 31u), w = d1 >> 5 & 3u, m = sq_metro, p = (m - 1u) & 1u;
+#ifdef HYB_STEPREC
+    const uint32_t m = sq_metro ? sq_metro : sq_stm;   /* (1.27.31: STEP RECORD's too) */
+#else
+    const uint32_t m = sq_metro;
+#endif
+    const uint32_t b = 1u << (d1 & 31u), w = d1 >> 5 & 3u, p = (m - 1u) & 1u;
     const uint32_t arm = m && (to >> p & 1u), on = t == 0x90u && d2, q = srq_w;
     if (!on) {
         const uint32_t h = srm[w] & b;
@@ -4738,12 +6332,43 @@ static const uint8_t DR_GM[DR_GM_N] = {   /* notes 35 .. 57: the instrument, DR_
 #ifdef APP_HOST_CMD
 static uint32_t dr_mhn, dr_mhv;          /* (the host: the drum channel's hits, the last one's instrument | accent << 8) */
 #endif
+#ifdef PARTC
+/* (1.26.6) Part C (sy_partc.h): its channel (GLO > MULTI > PART C > CHANNEL, sy_pc_par.ch: 0 OFF, 1 .. 16) takes
+ * every channel message on it, so neither part A (in OMNI) nor part B plays it: notes to Part C (mono, the last note;
+ * legato a SLIDE, velocity >= PC_ACC_VEL an ACCENT), CC 120 / 123 its note off, the rest dropped. The one exception:
+ * in LAYER / SPLIT / CHANNELS a channel that is part B's own (B CHANNEL > IN) stays B's (Part C silent there). Not
+ * stored: OFF at power-on. In the audio interrupt, per MIDI message (dr_mi_in), never per block */
+static UI_LATE uint32_t pc_mi(uint32_t st, uint32_t pkt)   /* audio interrupt: 1 = taken (Part C's) */
+{
+    const uint32_t c = sy_pc_par.ch;
+    if (!c || st >= 0xF0u || (st & 15u) + 1u != c) return 0;
+    if (M.mode != SY_M_SINGLE && M.ch_b >= 0 && (uint32_t)M.ch_b + 1u == c) return 0;   /* (part B's channel) */
+    if ((st & 0xE0u) == 0x80u) sy_pc_key((st & 0xF0u) == 0x90u, (int)(pkt >> 16 & 0x7Fu), (int)(pkt >> 24 & 0x7Fu));
+    else if ((st & 0xF0u) == 0xB0u && ((pkt >> 16 & 0x7Fu) == 120u || (pkt >> 16 & 0x7Fu) == 123u)) sy_pc_kill();
+    return 1;
+}
+/* (1.26.6) SEQ B's notes to Part C, inside the firmware: in SINGLE (SEQ B MIDI only) a note SEQ B sends on its OUT
+ * channel (B CHANNEL > OUT) plays Part C when that channel is Part C's; its MIDI out stays as it is. An off goes to
+ * Part C in every mode (a note started in SINGLE ends after a change to LAYER). Per note (sq_out), never per block */
+static UI_LATE void pc_sqb(uint32_t st, uint32_t n, uint32_t v)
+{
+    const uint32_t c = (set.mo & MO_B) - 2u;   /* (B's OUT channel as midi_send_p's, 16 and over OFF) */
+    if (!sy_pc_par.ch || c + 1u != sy_pc_par.ch) return;
+    if (st == 0x90u && v) { if (SQ_BMO) sy_pc_key(1, (int)n, (int)v); }
+    else if (st == 0x80u || st == 0x90u) sy_pc_key(0, (int)n, 0);
+}
+#endif
 static UI_LATE uint32_t dr_mi_in(uint32_t pkt)   /* audio interrupt: a MIDI packet in; 1 = the drum channel's note,
                                           * taken (struck if a note on of the map) */
 {
     const uint32_t st = pkt >> 8 & 0xFFu, d1 = (pkt >> 16 & 0x7Fu) - DR_GM0, v = pkt >> 24 & 0x7Fu;
     uint32_t i, acc, q;
+#ifdef PARTC
+    if (!DR_MCH || (st & 0xE0u) != 0x80u || (st & 0x0Fu) + 1u != DR_MCH) return pc_mi(st, pkt);   /* (1.26.6: Part C's
+                                          * channel, the drums' first) */
+#else
     if (!DR_MCH || (st & 0xE0u) != 0x80u || (st & 0x0Fu) + 1u != DR_MCH) return 0;
+#endif
     if (!(st & 0x10u) || !v || d1 >= DR_GM_N || (i = DR_GM[d1]) >= DR_NI) return 1;   /* (an off, a note not mapped) */
     acc = v >= 110u ? 2u : v >= 70u ? 1u : 0u;
     dr_hit(i, acc | DR_LEN1 << 2);
@@ -4763,6 +6388,18 @@ static UI_LATE void sq_panic(void)       /* audio interrupt: all notes off (CC 1
                                           * (both sequencers) */
 {
     srm[0] = srm[1] = srm[2] = srm[3] = 0;
+#ifdef PARTC
+    sy_pc_kill();                        /* (1.26.6: Part C's note too) */
+#endif
+#if HYB_KEYHOLD
+    {                                    /* (1.32.1: HOLD's MIDI notes: the engine's all off ends them; the keys'
+                                          * forgotten too, kh_run) */
+        uint32_t i;
+        for (i = 0; i < 8u; i++) kh.b[i >> 2][i & 3u] = 0;
+        kh.any = 0;
+    }
+    kh.xn++;
+#endif
     for (sq_ii = 0; sq_ii < SQ_NI; sq_ii++) {
         SQI.midi[0] = SQI.midi[1] = SQI.midi[2] = SQI.midi[3] = 0;
         sq_own[sq_ii][0] = sq_own[sq_ii][1] = sq_own[sq_ii][2] = sq_own[sq_ii][3] = 0;   /* (1.19.39: the solo
@@ -4786,7 +6423,9 @@ static UI_LATE uint32_t in_parts(uint32_t st)   /* (1.19.4) audio interrupt: the
  * in bits 0-6): the main loop (pc_poll) reads it once and takes a count it has not seen, so no request is half read,
  * none is lost by a clear, and a Bank Select sent after a Program Change never applies to it. Two before the main loop
  * looks: the last one alone (as a fast PRESET turn). Bank Select is 14 bits, CC 0 << 7 | CC 32; only 0-5 name a bank,
- * so pc_bank keeps what tells them: 0x80 one received, 8 CC 0 not 0, bits 0-2 CC 32 (6: 6 or more) */
+ * so pc_bank keeps what tells them: 0x80 one received, bits 4-6 CC 0, bits 0-2 CC 32 (each 6: 6 or more). 1.27.9 (a
+ * player's report: hosts that send the bank in CC 0 alone): CC 0 = 0: the bank CC 32; CC 32 = 0 (or none received)
+ * and CC 0 1-5: the bank CC 0; both not 0, or 6 or more: none (the Program Change ignored) */
 static volatile uint16_t pc_lat[2];      /* part A's, B's request (0: none since power-on) */
 static uint8_t pc_bank[2];               /* part A's, B's Bank Select; the audio interrupt's alone */
 static UI_LATE int pc_in(uint32_t st, uint32_t d1, uint32_t d2)   /* audio interrupt: a Program Change or Bank Select
@@ -4799,7 +6438,7 @@ static UI_LATE int pc_in(uint32_t st, uint32_t d1, uint32_t d2)   /* audio inter
                                           * before */
 {
     const uint32_t t = st & 0xF0u, c = st & 15u;
-    uint32_t p, q, b, f;
+    uint32_t p, q, b, f, v;
     if ((t != 0xC0u && !(t == 0xB0u && !(d1 & ~32u))) || !PC_RX()) return 0;
     if (M.mode != SY_M_SINGLE && M.ch_b >= 0 && c == (uint32_t)M.ch_b && !(M.mode == SY_M_CHANNELS && set.mo & MO_BOMNI))
         p = 2u;
@@ -4812,9 +6451,10 @@ static UI_LATE int pc_in(uint32_t st, uint32_t d1, uint32_t d2)   /* audio inter
         if (!(p >> q & 1u)) continue;
         b = pc_bank[q];
         if (t == 0xB0u)
-            pc_bank[q] = (uint8_t)(0x80u | (d1 ? (b & 8u) | (d2 < 6u ? d2 : 6u) : (b & 7u) | (d2 ? 8u : 0u)));
+            pc_bank[q] = (uint8_t)(0x80u | (d1 ? (b & 0x70u) | (d2 < 6u ? d2 : 6u) : (b & 7u) | (d2 < 6u ? d2 : 6u) << 4));
         else {
-            f = !b ? 0u : (b & 8u) || (b & 7u) >= 6u ? 7u : (b & 7u) + 1u;
+            v = (b >> 4 & 7u) | (b & 7u);    /* (1.27.9: one of the two not 0: its value) */
+            f = !b ? 0u : ((b & 0x70u) && (b & 7u)) || v >= 6u ? 7u : v + 1u;
             pc_lat[q] = (uint16_t)((((uint32_t)pc_lat[q] >> 10) + 1u) << 10 | f << 7 | d1);
         }
     }
@@ -4837,6 +6477,11 @@ static UI_LATE int sq_midi_in(uint32_t st, uint32_t d1, uint32_t d2)   /* audio 
 {
     const uint32_t t = st & 0xF0u, b = 1u << (d1 & 31u), w = d1 >> 5 & 3u, on = t == 0x90u && d2;
     uint32_t to, run, k, rec, pv = 0, s = 0;
+#if HYB_KEYHOLD
+    uint32_t h;
+#else
+    const uint32_t h = 0;
+#endif
     if (t == 0xB0u && d1 == 123u) sq_panic();
     if (t != 0x80u && t != 0x90u) return 0;
     to = sq_parts_in(st, d1);
@@ -4850,16 +6495,20 @@ static UI_LATE int sq_midi_in(uint32_t st, uint32_t d1, uint32_t d2)   /* audio 
             if (!(pv >> k & 1u)) sq_lat_on(&sqr[k], w, b);
         } else if (!on) sqr[k].midi[w] &= ~b;
     if (rec) return 1;
+    run = (sqr[0].on ? 1u : 0u) | (sqr[1].on ? 2u : 0u);
+#if HYB_KEYHOLD
+    h = kh_in(on, w, b, to & (~run | pv));   /* (1.32.1: HOLD, the parts that play the note themselves: its off kept there;
+                                          * a part whose sequencer takes it: KEY LATCH's alone, as before) */
+#endif
     for (k = 0; k < SQ_NI; k++)          /* (1.19.39: the solo notes: on where PLAY OVER is (SEQ B in SINGLE: none, no
                                           * voices), off where one sounds (sq_own; wherever it goes now) */
-        if (on ? (to & pv) >> k & 1u && !(k && SQ_BMO) : SQ_OWNS(k, d1)) {
+        if (on ? (to & pv) >> k & 1u && !(k && SQ_BMO) : SQ_OWNS(k, d1) && !(h >> k & 1u)) {
             s |= 1u << k;
             sq_so_eng(k, d1, on ? d2 : 0u);
         }
-    run = (sqr[0].on ? 1u : 0u) | (sqr[1].on ? 2u : 0u);
-    if (!s && !(to & run)) return 0;     /* (no sequencer of its parts runs: as before) */
+    if (!s && !(to & (run | h))) return 0;   /* (no sequencer of its parts runs: as before) */
     for (k = 0; k < SQ_NI; k++)          /* (the part not sequenced plays it) */
-        if ((to & ~run & ~s) >> k & 1u) eng_to(k ? EM_B : EM_A, st, d1, d2);
+        if ((to & ~run & ~s & ~h) >> k & 1u) eng_to(k ? EM_B : EM_A, st, d1, d2);
     return 1;
 }
 #else
@@ -4889,11 +6538,14 @@ static UI_LATE int sq_midi_in(uint32_t st, uint32_t d1, uint32_t d2)   /* audio 
 extern uint32_t (*sy_prof_clock)(void);
 extern uint32_t sy_prof[7], sy_prof_v[3], sy_split[2];
 static float prof_avg[10];
+#ifndef HYB_MULTI
 static volatile uint8_t prof_shown;      /* HOME held: the times are smoothed (else not: nothing reads them) */
+#endif
 
 #ifndef HYB_ONE_CORE
 #define HYB_ONE_CORE 0                   /* 1: the second core left off (a comparison build) */
 #endif
+/* (cost, 1.27.14) HYB_ONE_CORE: not measured */
 
 /* the governor (app_render): the share of the block it keeps the voices under, % */
 #define GOV_PCT 95.f                     /* (A013, one key, three voices: about 94 % on the device, played clean) */
@@ -5062,6 +6714,8 @@ void hyb_rv_clear(void);                 /* (the reverb's: its ring and its inpu
 #define HYB_HEALTH_LOG 0                 /* 1: the debug log's health lines (0.64; hl_*); off since
                                           * 0.67, none of its code, data or work in the image (-DHYB_HEALTH_LOG=1) */
 #endif
+/* (cost, measured 1.27.14: fw_build.sh, the Bluetooth two-part build, against it with the switch flipped)
+ * HYB_HEALTH_LOG=1: flash +1,884 B, pool +92 B; .data+.bss and RAM code the same */
 #if HYB_HEALTH_LOG
 int hyb_rv_health(uint32_t *h);          /* (its state for the debug log: hl_tick) */
 static UI_LATE void hl_paint(void);
@@ -5108,6 +6762,441 @@ static UI_LATE void eng_wake(void)       /* audio interrupt: the synth on again 
     S.xclk_n = 0;                        /* (the arpeggiator's tempo glides in again from the next tick) */
     S.xclk_arp = 0.f;
     eng.mute = 1;
+}
+#ifdef HYB_MASTERFX
+/* (1.27.25, the owner's wish) MASTER FX: three small effects on the final sum (part A + part B + the drums, after the
+ * drums are added, app_render), SAT -> EXCITE -> COMP (HYB_MASTERCOMP) -> WIDTH. AN OWN ADDITION, NOT IN THE
+ * REFERENCE: no measurement behind it, every design value below is a choice. The block is taken back from 24 bit to
+ * full scale 1.0 at the MASTER scale g (x / g: the engine's clamp level), so the MASTER volume does not change the
+ * drive or the threshold (SYNTH VOL and the drums' LEVEL act before it), and scaled and clipped again at the end.
+ * An effect at 0 runs no code: with all at 0 (as shipped) app_render tests one byte a block (mf.on) and the output
+ * is the one without it, to the bit. A change glides: each amount moves at most MF_SLEW a block (all of it in
+ * 64 blocks, 175 ms), interpolated frame by frame within the block; SAT's drive and makeup, FREQ, COMP's threshold,
+ * release and makeup take the block's value (a small step a block while the amount glides; THRESH / REL / MAKEUP
+ * steps as turned). Values: global, not the patch's (mf_v; stored in the settings object, mf_put / mf_boot).
+ *   SAT     u + s (mk f(d u) - u): f the drums' soft clip x (1 - x^2 / 6.75) on |x| <= 1.5 (DV_WARM), drive d =
+ *           2^(3 s) (1 .. 8, +18 dB), makeup mk = 2^(-2.25 s) (d^-0.75), s = SAT / 127: the dry signal crossfaded
+ *           into the driven one, quiet signals +4.5 dB at most, loud ones held at mk.
+ *           (1.27.26, the owner's wish: "warmer", even harmonics too) f(d u) = z becomes z + q (z^2 - m), q = 0.55 s^2,
+ *           m z^2's mean (a one-pole low-pass at MF_DCF, 8 Hz, per side, stepped once a block on the block's mean:
+ *           cheaper than a sample's step): the square adds even harmonics only (H1 and H3 as before), its DC taken
+ *           out by m (only the added term is high-passed: the signal itself is not). A design choice with no
+ *           measurement behind it: 1 kHz at -6 dBFS H2 about -30 dB at SAT 64, -20 dB at 127. The drums' DRIVE (dv_curve) and EXCITE keep the symmetric curve.
+ *   EXCITE  per side: a one-pole high-pass at MF_EXF (3 kHz) h = u - lp, then u + a / 4 f(4 h), a = EXCITE / 127:
+ *           the highs' overtones (odd: the curve is symmetric) and the highs up to +6 dB for quiet ones, the bass
+ *           clean.
+ *   COMP    (HYB_MASTERCOMP) serial, stereo-linked: the block's peak of both sides into the drums' detector and gain
+ *           computer (DC_GC: one gain for both sides), the type's ratio and attack (DC_PRE: LIGHT 2:1 15 ms, PUNCH
+ *           4:1 10 ms, HEAVY 8:1 3 ms), THRESH 0 .. -40 dB, REL 10 .. 1000 ms, MAKEUP -12 .. +12 dB on the type's
+ *           own makeup; the gain led linearly over the block; on / off glides (1 + c (mk g - 1)).
+ *   WIDTH   mid / side: side' = sl + (1 + w)(side - sl), sl the side's one-pole low-pass at FREQ (40 Hz x
+ *           25^(FREQ / 127): 40 Hz .. 1 kHz, 132 Hz as shipped), w = WIDTH / 127: the side above FREQ up to 2x
+ *           (+6 dB; 1.27.25 .. 1.27.29 3x), below it as it was. (1.27.31, the owner's device finding: it thickened)
+ *           The mid lowered as the width rises, so that a typical stereo signal keeps its power: mid' = mw mid,
+ *           mw = sqrt(1 - ((1 + w)^2 - 1) p / (1 - p)), p = MF_WP the side's assumed share of the power (0.1; a
+ *           design value, own addition: 0.82, -1.8 dB at 127; 0.93 at 64; computed as a quadratic, mf_wm); led
+ *           linearly over the block from its value at the block's start to the one at its end */
+enum { MF_SAT, MF_EXC, MF_WID, MF_FRQ, MF_CMP, MF_THR, MF_REL, MF_MKP, MF_N };
+#define MF_B0 248u                       /* the knobs' u_param_t byte: MF_B0 + the index (no patch byte: ui.c P_GL) */
+#define MF_FRQ_DEF 47u                   /* FREQ as shipped: 132 Hz */
+#define MF_MK0 12u                       /* MAKEUP's 0 dB (0 .. 24: -12 .. +12 dB) */
+#define MF_SLEW (1.f / 64.f)
+#define MF_EXF 3000.f
+#define MF_DCF 8.f                       /* (1.27.26) SAT's DC tracker (z^2's mean) */
+#define MF_Q 0.55f                       /* (1.27.26) SAT's square term at s = 1 (q = MF_Q s^2) */
+#define MF_WP 0.1f                       /* (1.27.31) WIDTH: the side's assumed share of a stereo signal's power (the
+                                          * mid's gain keeps that power: mf_wm; a design value) */
+#ifdef HYB_MASTERCOMP
+#define MF_NR 2u                         /* (ui.c: FX's blocks MASTER FX, MASTER COMP) */
+#else
+#define MF_NR 1u
+#endif
+static const uint8_t MF_DEF[MF_N] = {0, 0, 0, MF_FRQ_DEF, DC_OFF, 9, 10, MF_MK0};   /* (as shipped; THRESH and REL:
+                                          * PUNCH's own) */
+static const uint8_t MF_MAX[MF_N] = {127, 127, 127, 127, DC_N - 1u, DX_TMAX, DX_RMAX, 2u * MF_MK0};
+static uint8_t mf_v[MF_N] PLAT_POOL;     /* the values (the knobs) */
+static struct {
+    volatile uint8_t on;                 /* an effect set or still gliding: app_render runs mf_block (it clears this) */
+    float t[4], c[4];                    /* SAT, EXCITE, WIDTH (0 .. 1), COMP (0 / 1): set (main loop), now (gliding) */
+    float fw, ea;                        /* WIDTH's low-pass coefficient (FREQ), EXCITE's */
+    float lp[2], wz;                     /* EXCITE's low-passes, WIDTH's */
+    float dk, dc[2];                     /* (1.27.26) SAT's DC tracker: coefficient a block (MF_DCF), z^2's mean per
+                                          * side */
+#ifdef HYB_MASTERCOMP
+    dc_pre_t cp;                         /* the compressor as the knobs set it */
+    float mk, env, cg;                   /* its makeup, detector, last gain */
+#endif
+#ifdef HYB_MCOMP_TGT
+    volatile uint8_t tg, tgw;            /* (1.30.6) the target in use (the audio interrupt's: MC_ALL, MC_DRUMS), the one
+                                          * set (mf_apply): a change glides COMP out on the old target first, then
+                                          * in on the new from a fresh detector (mf_block, mf_drums) */
+#endif
+#ifdef HYB_MCOMP_VIEW
+    volatile uint8_t mv;                 /* (1.30.6) the MCMP block's level view is shown: the audio interrupt keeps
+                                          * the meters (mi, mg, mo), else it skips them */
+    float mi, mg, mo;                    /* the compressor's input peak (full scale 1), its gain (1: none), the output's
+                                          * peak (mi x the gain applied with the makeup and the on / off glide), the
+                                          * largest since the view's last read */
+#endif
+} mf PLAT_POOL;
+#ifdef HYB_MCOMP_TGT
+enum { MC_ALL, MC_DRUMS };
+static uint8_t mf_tg PLAT_POOL;          /* (1.30.6) GLO > AUDIO > MCOMP as set (the settings object's ln byte MF_ST:
+                                          * mf_boot, mf_tput) */
+#endif
+static inline __attribute__((always_inline)) float mf_f(float x)   /* the soft clip (dv_curve's DV_WARM) */
+{
+    x = x > 1.5f ? 1.5f : x < -1.5f ? -1.5f : x;
+    return x * (1.f - x * x * (1.f / 6.75f));
+}
+static UI_LATE uint32_t mf_hz(uint32_t v) { return (uint32_t)(40.f * sy_exp2((float)v * (4.64385619f / 127.f)) + 0.5f); }
+static UI_LATE void mf_apply(void)       /* main loop: the knobs to the effects (a turn, the power-on) */
+{
+    uint32_t k;
+    float a = 0.f;
+    for (k = 0; k < 3u; k++) mf.t[k] = (float)mf_v[k] * (1.f / 127.f);
+    mf.fw = 1.f - sy_exp2(-9.0647202f * (float)mf_hz(mf_v[MF_FRQ]) * S.ifs);   /* (1 - e^(-2 pi f / fs)) */
+    mf.ea = 1.f - sy_exp2(-9.0647202f * MF_EXF * S.ifs);
+    mf.dk = 1.f - sy_exp2(-9.0647202f * MF_DCF * (float)SY_BLOCK * S.ifs);   /* (a block's step) */
+#ifdef HYB_MASTERCOMP
+    {
+        dc_pre_t c = DC_PRE[mf_v[MF_CMP]];
+        c.thr = sy_db2lin(-(float)mf_v[MF_THR]);
+        c.rel = 0.01f * (float)(mf_v[MF_REL] ? mf_v[MF_REL] : DX_RMIN);
+        mf.mk = c.mk * sy_db2lin((float)mf_v[MF_MKP] - (float)MF_MK0);
+        mf.cp = c;
+        mf.t[3] = mf_v[MF_CMP] ? 1.f : 0.f;
+    }
+#endif
+#ifdef HYB_MCOMP_TGT
+    mf.tgw = mf_tg;                      /* (1.30.6: the target; the audio interrupt changes over, mf_block / mf_drums;
+                                          * COMP off and out: at once, nothing of it runs) */
+    if (mf.t[3] == 0.f && mf.c[3] == 0.f) mf.tg = mf_tg;
+#endif
+    for (k = 0; k < 4u; k++) a += mf.t[k] + mf.c[k];
+    if (a > 0.f) mf.on = 1;
+}
+static inline __attribute__((always_inline)) float mf_wm(float w)   /* (1.27.31) WIDTH w's mid gain: sqrt(1 - (2 w +
+                                          * w^2) MF_WP / (1 - MF_WP)) at MF_WP 0.1, as a quadratic through w = 0, 0.5,
+                                          * 1 (within 0.0008 of it, 0.01 dB; no root in the audio work) */
+{
+    return 1.f - w * (0.10465f + 0.07885f * w);
+}
+static inline __attribute__((always_inline)) float mf_abs(float x)   /* (1.27.33) sy_absf's operation (the sign bit
+                                          * cleared), inlined: the app's units call sy_absf out of line, from the flash */
+{
+    union { float f; uint32_t u; } v;
+    v.f = x;
+    v.u &= 0x7FFFFFFFu;
+    return v.f;
+}
+#ifdef HYB_MCOMP_VIEW
+#define MF_METER(pk, g1, q) \
+    if (mf.mv) {                         /* (1.30.6: the level view's meters, the largest since its last read) */ \
+        const float mo_ = (pk) * (q); \
+        if ((pk) > mf.mi) mf.mi = (pk); \
+        if ((g1) < mf.mg) mf.mg = (g1); \
+        if (mo_ > mf.mo) mf.mo = mo_; \
+    }
+#else
+#define MF_METER(pk, g1, q)
+#endif
+#ifdef HYB_MCOMP_TGT
+#define MF_MSK , uint32_t msk
+#define MF_ALLM , 15u                    /* (mf_block's msk: every effect, the target ALL) */
+#else
+#define MF_MSK
+#define MF_ALLM
+#endif
+static UI_LATE __attribute__((noinline)) void mf_block(int32_t *lr, float g MF_MSK)   /* audio interrupt: the final sum's
+                                          * block (24 bit at the MASTER scale g) through the effects set (1.30.6: those
+                                          * in msk, bit k effect k: 15 the target ALL; 7 the sum with the target DRUMS,
+                                          * 8 the drums alone, mf_drums) */
+{
+    float *const yl = sy_work.vw[0].xo, *const yr = sy_work.vw[0].xo2;   /* (free once the synth is done: dr_gx) */
+    float c[4], d[4], l, r;
+    uint32_t k, on = 0, gl;
+    for (k = 0; k < 4u; k++) {           /* (the amounts glide: c[k] at the block's start, d[k] a frame) */
+#ifdef HYB_MCOMP_TGT
+        float t = mf.t[k];
+        const float o = mf.c[k];
+        if (!(msk >> k & 1u)) { c[k] = d[k] = 0.f; continue; }   /* (1.30.6: not this call's) */
+        if (k == 3u && mf.tg != mf.tgw) {   /* (1.30.6: COMP's target changed: out on the old one, then in on the
+                                          * new one, from a fresh detector) */
+            if (o == 0.f) mf.tg = mf.tgw;
+            t = 0.f;
+        }
+        const float s = t - o, n = s > MF_SLEW ? o + MF_SLEW : s < -MF_SLEW ? o - MF_SLEW : t;
+#else
+        const float t = mf.t[k], o = mf.c[k], s = t - o, n = s > MF_SLEW ? o + MF_SLEW : s < -MF_SLEW ? o - MF_SLEW : t;
+#endif
+        mf.c[k] = n;
+        c[k] = o;
+        d[k] = (n - o) * (1.f / (float)SY_BLOCK);
+        on |= (o != 0.f || n != 0.f) << k;
+    }
+    if (!on) {                           /* (all at 0: nothing more; the states from zero at the next start) */
+#ifdef HYB_MCOMP_TGT
+        if (!(msk & 7u)) return;         /* (1.30.6: the drums' call, COMP off: nothing) */
+        mf.on = (uint8_t)(mf.tg != MC_ALL && (mf.t[3] != 0.f || mf.c[3] != 0.f));   /* (1.30.6: COMP on the drums
+                                          * alone runs on: mf_drums) */
+#else
+        mf.on = 0;
+#endif
+        mf.lp[0] = mf.lp[1] = mf.wz = mf.dc[0] = mf.dc[1] = 0.f;
+        return;
+    }
+    if (!(g > 0.f)) return;
+    /* (1.27.33) gl: an amount glides in this block. Else every d[k] is +-0, and for f > 0 the frame's c[k] + d[k] f is
+     * c[k] + d[k] (d[k] f a zero of d[k]'s sign): the loops below without the glide take those sums, computed once,
+     * the same bits as the gliding loops' (the WIDTH's mid gain likewise: wm + dw, dw +-0, then + dw again is the same
+     * value). The glide runs for a block or a few after a knob is turned */
+    gl = d[0] != 0.f || d[1] != 0.f || d[2] != 0.f || d[3] != 0.f;
+    {
+        const float ig = 1.f / g, s = mf.c[0], dv = sy_exp2(3.f * s), mk = sy_exp2(-2.25f * s), ea = mf.ea;
+        const float mq = mk * MF_Q * s * s;   /* (1.27.26: the square term's weight with the makeup) */
+        const float a0 = c[0] + d[0], a1 = 0.25f * (c[1] + d[1]);   /* (the amounts without the glide, see gl) */
+        float l0 = mf.lp[0], l1 = mf.lp[1], m0 = mf.dc[0], m1 = mf.dc[1], h0 = 0.f, h1 = 0.f, c0, c1;
+        if (!(on & 2u)) l0 = l1 = 0.f;
+        if (!(on & 1u)) m0 = m1 = 0.f;
+        c0 = mq * m0;                    /* (the square's mean as tracked up to this block, out) */
+        c1 = mq * m1;
+#define MF_LOOP1(GL) \
+        for (k = 0; k < SY_BLOCK; k++) { \
+            const float f = (float)(k + 1u); \
+            l = (float)lr[2u * k] * ig; \
+            r = (float)lr[2u * k + 1u] * ig; \
+            if (on & 1u) {               /* SAT */ \
+                const float a = GL ? c[0] + d[0] * f : a0, zl = mf_f(dv * l), zr = mf_f(dv * r), ql = zl * zl, qr = zr * zr; \
+                h0 += ql;                /* (1.27.26: the square, its mean out; the sums track the mean a block) */ \
+                h1 += qr; \
+                l += a * (mk * zl + mq * ql - c0 - l); \
+                r += a * (mk * zr + mq * qr - c1 - r); \
+            } \
+            if (on & 2u) {               /* EXCITE */ \
+                const float a = GL ? 0.25f * (c[1] + d[1] * f) : a1; \
+                l0 += ea * (l - l0); \
+                l1 += ea * (r - l1); \
+                l += a * mf_f(4.f * (l - l0)); \
+                r += a * mf_f(4.f * (r - l1)); \
+            } \
+            yl[k] = l; \
+            yr[k] = r; \
+            (void)f; \
+        }
+        if (gl) MF_LOOP1(1)
+        else MF_LOOP1(0)
+#undef MF_LOOP1
+#ifdef HYB_MCOMP_TGT
+        if (!(msk & 7u)) goto mf_keep;   /* (1.30.6: the drums' call: the sum's states untouched) */
+#endif
+        mf.lp[0] = l0;
+        mf.lp[1] = l1;
+        if (on & 1u) {
+            m0 += mf.dk * (h0 * (1.f / (float)SY_BLOCK) - m0);
+            m1 += mf.dk * (h1 * (1.f / (float)SY_BLOCK) - m1);
+        }
+        mf.dc[0] = m0;
+        mf.dc[1] = m1;
+    }
+#ifdef HYB_MCOMP_TGT
+mf_keep:
+#endif
+    {
+        float g0 = 1.f, dg = 0.f, wz = (on & 4u) ? mf.wz : 0.f, wm = 1.f, dw = 0.f, w1, wc;
+        const float fw = mf.fw;
+        if (on & 4u) {                   /* (1.27.31: the mid's gain at the block's start and its step a frame) */
+            wm = mf_wm(c[2]);
+            dw = (mf_wm(mf.c[2]) - wm) * (1.f / (float)SY_BLOCK);
+        }
+        w1 = 1.f + c[2] + d[2];          /* (without the glide, see gl: the side's factor, the mid's gain) */
+        wc = wm + dw;
+#ifdef HYB_MASTERCOMP
+        float mk = 0.f;
+        const float q3 = c[3] + d[3];
+        if (on & 8u) {                   /* COMP: the block's peak of both sides, one gain */
+            const dc_pre_t *const cp = &mf.cp;
+            const uint32_t nn = SY_BLOCK;
+            float pk = 0.f, g1, env;
+            if (c[3] == 0.f) { mf.env = 0.f; mf.cg = 1.f; }   /* (switched on: from a fresh detector) */
+            for (k = 0; k < SY_BLOCK; k++) {
+                const float a = mf_abs(yl[k]), b = mf_abs(yr[k]);
+                if (a > pk) pk = a;
+                if (b > pk) pk = b;
+            }
+            env = mf.env;
+            DC_GC(cp, env, pk, nn, g1);   /* (the drums' detector and gain computer, DRUM COMP's text) */
+            mf.env = env;
+            g0 = mf.cg;
+            mf.cg = g1;
+            dg = (g1 - g0) * (1.f / (float)SY_BLOCK);
+            mk = mf.mk;
+            MF_METER(pk, g1, 1.f + mf.c[3] * (mk * g1 - 1.f))
+        }
+#define MF_COMP(GL) \
+            if (on & 8u) { \
+                const float q = 1.f + (GL ? c[3] + d[3] * f : q3) * (mk * (g0 + dg * f) - 1.f); \
+                l *= q; \
+                r *= q; \
+            }
+#else
+#define MF_COMP(GL)
+#endif
+#define MF_LOOP2(GL) \
+        for (k = 0; k < SY_BLOCK; k++) { \
+            const float f = (float)(k + 1u); \
+            int32_t x, y; \
+            l = yl[k]; \
+            r = yr[k]; \
+            MF_COMP(GL) \
+            if (on & 4u) {               /* WIDTH */ \
+                const float sd = 0.5f * (l - r); \
+                float s2, m; \
+                if (GL) wm += dw; \
+                m = (GL ? wm : wc) * 0.5f * (l + r); \
+                wz += fw * (sd - wz); \
+                s2 = wz + (GL ? 1.f + c[2] + d[2] * f : w1) * (sd - wz); \
+                l = m + s2; \
+                r = m - s2; \
+            } \
+            l *= g; \
+            r *= g; \
+            x = l >= 8388607.f ? 8388607 : l <= -8388607.f ? -8388607 : (int32_t)l; \
+            y = r >= 8388607.f ? 8388607 : r <= -8388607.f ? -8388607 : (int32_t)r; \
+            lr[2u * k] = x; \
+            lr[2u * k + 1u] = y; \
+            (void)f; \
+        }
+        if (gl || dw != 0.f) MF_LOOP2(1)
+        else MF_LOOP2(0)
+#undef MF_LOOP2
+#undef MF_COMP
+#ifdef HYB_MCOMP_TGT
+        if (msk & 7u)                    /* (1.30.6: not the drums' call) */
+#endif
+        mf.wz = wz;
+    }
+}
+_Static_assert(MF_N == MF_ST, "MASTER FX's bytes in the settings object (ln_check)");
+static UI_LATE void mf_boot(void)        /* app_init, after settings_load: the stored values (the settings object's
+                                          * ln[0], ln[1], which the launcher's table never keeps there: 0 as shipped,
+                                          * else the value + 1; ln_check keeps them), then that place in set cleared
+                                          * for the launcher */
+{
+    uint8_t *const b = set.ln[0];
+    uint32_t k;
+    for (k = 0; k < MF_N; k++) {
+        const uint32_t s = b[k];
+        mf_v[k] = (uint8_t)(s && s - 1u <= MF_MAX[k] ? s - 1u : MF_DEF[k]);
+        b[k] = 0;
+    }
+#ifdef HYB_MCOMP_VIEW
+    mf.mg = 1.f;                         /* (1.30.6: the level view's gain: none yet) */
+#endif
+#ifdef HYB_MCOMP_TGT
+    mf_tg = (uint8_t)(b[MF_ST] == 1u + MC_DRUMS ? MC_DRUMS : MC_ALL);   /* (1.30.6: MCOMP) */
+    mf.tg = mf.tgw = mf_tg;
+    b[MF_ST] = 0;
+#endif
+    mf_apply();
+}
+#ifdef HYB_MCOMP_TGT
+static UI_LATE void mf_tput(settings_t *s) /* (1.30.6) GLO > AUDIO > MCOMP into an object to be written (every GLO save,
+                                          * SAVE's): 0 ALL, as an older object holds, else 1 + the target */
+{
+    ((uint8_t *)s->ln)[MF_ST] = (uint8_t)(mf_tg ? 1u + mf_tg : 0u);
+}
+#endif
+static UI_LATE void mf_put(settings_t *s) /* the values into an object to be written (SAVE's, GLO's with all) */
+{
+    uint8_t *const b = s->ln[0];
+    uint32_t k;
+    for (k = 0; k < MF_N; k++) b[k] = (uint8_t)(mf_v[k] == MF_DEF[k] ? 0u : mf_v[k] + 1u);
+#ifdef HYB_MCOMP_TGT
+    mf_tput(s);
+#endif
+}
+#else
+#define MF_NR 0u
+#endif
+#ifdef HYB_MULTI
+/* (1.32.0) the stored values of the master effects this build leaves out (HYB_MASTERFX 0: all nine bytes; HYB_MCOMP_TGT 0:
+ * the last, MCOMP): taken out of set.ln at power-on (the launcher's table) and put back as they were into an object
+ * written from set (SAVE's, mx_save_set); every other write starts from the stored object, whose bytes ln_check keeps.
+ * So a later build that has them finds them */
+#if !defined(HYB_MASTERFX)
+#define MF_K0 0u
+#elif !defined(HYB_MCOMP_TGT)
+#define MF_K0 MF_ST
+#endif
+#ifdef MF_K0
+static uint8_t mf_kp[MF_ST + 1u - MF_K0] PLAT_POOL;
+static UI_LATE void mf_keep_rw(uint8_t *b, uint32_t w)   /* b: an object's ln; w 0: into mf_kp and cleared, 1: back */
+{
+    uint32_t k;
+    b += MF_K0;
+    for (k = 0; k < sizeof mf_kp; k++)
+        if (w) b[k] = mf_kp[k];
+        else { mf_kp[k] = b[k]; b[k] = 0; }
+}
+#endif
+#endif
+#ifdef HYB_MCOMP_TGT
+#define DR_GX_ARG , uint32_t mcd
+#define MC_DRON (mf.on && mf.tg != MC_ALL && (mf.t[3] != 0.f || mf.c[3] != 0.f))   /* (1.30.6: MASTER COMP on the drums
+                                          * alone, on or gliding) */
+#else
+#define DR_GX_ARG
+#endif
+/* (1.30.6, the owner's wish) MASTER COMP with the target DRUMS (mcd): the same compressor (its type, THRESH, REL,
+ * MAKEUP, the detector and gain computer DC_GC, the on / off glide: mf_block's own code, called with COMP alone, msk 8)
+ * on the drums' block rendered apart here, before it is added to the synth's; SAT, EXCITE and WIDTH stay on the whole
+ * sum (mf_block's second call, msk 7). The drums as dr_render adds them (the kick's DRIVE in it, before the compressor;
+ * the drums' sends to part A's space taken in dr_render, before the compressor, as the kit's own COMP took them: the
+ * space echoes the drums unpumped, and hears them the next block anyway). With the level steady (dr.gv = dr.gain) the
+ * factor is 1 exactly: with no synth sounding and SAT / EXCITE / WIDTH at 0 the output is the one the target ALL
+ * gives, to the bit (the same code on the same 24-bit block), and the synth's part is the one without COMP (only a sum
+ * past full scale clips where it did not: the drums are clipped alone first). A level glide meanwhile: the drums
+ * compressed at the larger level, then led (the target ALL compresses after the lead) */
+static UI_LATE __attribute__((noinline)) void dr_gx(int32_t *lr, float g DR_GX_ARG)   /* audio interrupt (1.27.8, the owner's
+                                          * device finding): the drums' level changed (the launcher's MUTE, LEVEL, the
+                                          * favorites' audition): the block's drums rendered apart at the larger of the
+                                          * two levels and led linearly from the old to the new over the block (2.9 ms,
+                                          * click-free), then added to the synth's block. Muted (0): every voice ended
+                                          * after it (with dr_imx no step struck: nothing rendered while muted; an
+                                          * unmute starts from the next step's hits, never a half-played one). The
+                                          * synth's block kept in part A's voice buffers, free once the synth is done */
+{
+#ifdef HYB_MCOMP_TGT
+    float *const yl = sy_work.vw[0].xn, *const yr = sy_work.vw[0].yl;   /* (1.30.6: not mf_block's xo, xo2) */
+#else
+    float *const yl = sy_work.vw[0].xo, *const yr = sy_work.vw[0].xo2;
+#endif
+    const float a = dr.gv, b = dr.gain, m = a > b ? a : b, s = m > 0.f ? 1.f / m : 0.f, d = (b - a) * s * (1.f / (float)SY_BLOCK);
+#ifdef HYB_MCOMP_TGT
+    const float f0 = a == b ? 1.f : a * s;   /* (1.30.6: the level steady, mcd: the drums as they are) */
+#else
+    const float f0 = a * s;
+#endif
+    uint32_t k;
+    for (k = 0; k < SY_BLOCK; k++) {
+        yl[k] = (float)lr[2u * k];
+        yr[k] = (float)lr[2u * k + 1u];
+        lr[2u * k] = lr[2u * k + 1u] = 0;
+    }
+    dr.gv = m;
+    dr_render(lr, SY_BLOCK, g);
+#ifdef HYB_MCOMP_TGT
+    if (mcd) mf_block(lr, g, 8u);        /* (1.30.6: MASTER COMP on the drums alone) */
+#endif
+    for (k = 0; k < SY_BLOCK; k++) {
+        const float f = f0 + d * (float)(k + 1u);
+        const int32_t l = (int32_t)(yl[k] + (float)lr[2u * k] * f), r = (int32_t)(yr[k] + (float)lr[2u * k + 1u] * f);
+        lr[2u * k] = l > 8388607 ? 8388607 : l < -8388607 ? -8388607 : l;
+        lr[2u * k + 1u] = r > 8388607 ? 8388607 : r < -8388607 ? -8388607 : r;
+    }
+    dr.gv = b;
+    if (b == 0.f) dr.act = S.dr_on = 0;
 }
 static UI_LATE void eng_ramp(int32_t *lr)   /* audio interrupt: a block of the fade (eng.fade's: from fade / ENG_FADE
                                           * to a step less, frame by frame) */
@@ -5170,18 +7259,18 @@ static UI_LATE void tp_set(uint32_t v)   /* audio interrupt (and before it start
     tp_run = (uint8_t)(v + 1u);
 }
 #ifdef HYB_MULTI
+static float pv_pg[2] = {1.f, 1.f};         /* (pv_glide's; 1.27.5: set at once by a MUTE, ln_keys) */
 static UI_LATE void pv_glide(void)       /* audio interrupt, a block: the parts' volumes to the engine, glided as
                                           * SYNTH VOL (at 100 exactly 1: the output to the bit) */
 {
-    static float pg[2] = {1.f, 1.f};
     uint32_t k;
     for (k = 0; k < 2u; k++) {
-        const float pt = (fv_aud ? 2u : ln_mute) >> k & 1u ? 0.f : (float)pv_vol[k] * (1.f / (float)PV_UNITY), d = pt * pt - pg[k];   /* (the
+        const float pt = (fv_aud ? 2u : ln_mute) >> k & 1u ? 0.f : (float)pv_vol[k] * (1.f / (float)PV_UNITY), d = pt * pt - pv_pg[k];   /* (the
                                           * launcher's MUTE, glided) */
-        pg[k] = d < 1e-5f && d > -1e-5f ? pt * pt : pg[k] + d * 0.25f;
+        pv_pg[k] = d < 1e-5f && d > -1e-5f ? pt * pt : pv_pg[k] + d * 0.25f;
     }
-    S.rt_g = pg[0];
-    SB.rt_g = pg[1];
+    S.rt_g = pv_pg[0];
+    SB.rt_g = pv_pg[1];
 }
 #endif
 /* after a block (app_render): AUTO's choice and the guard (rvq_apply's notes). p: the block's render time, pct: the load
@@ -5268,7 +7357,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     const float g = (float)master_q12 * (8388607.f / 4096.f);   /* full scale 1.0 -> 24 bit, at MASTER */
     static float vg = 1.f;               /* the synth's volume (set.vol) as a gain, glided a block at a time */
 #ifdef HYB_MULTI
-    sy_xclk_ul = set.ck_fl & CK_FL_UNLOCK;   /* (1.19.14: CLK LOCK locks the patch arpeggiator too, synth.c arp_cph) */
+#if HYB_CLKLOCK_OPT
+    sy_xclk_ul = set.ck_fl & CK_FL_UNLOCK;   /* (1.19.14: CLK LOCK locks the patch arpeggiator too, synth.c arp_cph;
+                                          * 1.30.7: HYB_CLKLOCK_OPT 0 leaves it 0, locked) */
+#endif
 #endif
 #ifdef CX_TEST_LOG
     tl_blk++;
@@ -5347,6 +7439,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
         ev_r++;
     }
+#if HYB_KEYHOLD
+    if (kh.any | kh.rq) kh_blk();        /* (1.32.1: MIDI notes HOLD keeps: let go as it is off, a key was struck) */
+#endif
     sq_pv_on_a();                        /* (its note now, after a hold of the arpeggiator) */
     while (plat_midi_in(&pkt, &port)) {  /* USB, the TRS jack, Bluetooth (GLO > MIDI: the ports, the channel, thru,
                                           * the clock) */
@@ -5392,6 +7487,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         if ((st & 0xF0u) == 0xB0u && cm_in(st, pkt >> 16 & 0x7Fu, pkt >> 24 & 0x7Fu)) continue;   /* (1.19.6: the MIDI CC
                                           * map's moved lines, learn) */
         if ((st & 0xF0u) == 0xB0u && pv_cc(pkt >> 16 & 0x7Fu, pkt >> 24 & 0x7Fu)) continue;   /* (VOL A / B CC) */
+#if HYB_KEYHOLD && HYB_KEYHOLD_PED
+        if ((st & 0xF0u) == 0xB0u && (pkt >> 16 & 0x7Fu) == 64u) kh_ped(st, pkt >> 24 & 0x7Fu);   /* (1.32.1) */
+#endif
 #endif
         if ((st & 0xF0u) == 0xB0u && (pkt >> 16 & 0x7Fu) == 7u && set.vol_cc) {
             set.vol = (uint8_t)(pkt >> 24 & 0x7Fu);   /* (CC 7: the synth's volume, not saved by itself; GLO shows it) */
@@ -5426,9 +7524,13 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             if (in_parts(st) & 1u) eng_to(EM_A, st, pkt >> 16 & 0x7Fu, pkt >> 24 & 0x7Fu);
             eng_to(EM_B, st, pkt >> 16 & 0x7Fu, pkt >> 24 & 0x7Fu);
         } else
+#if defined(HYB_TEST_MBARP) && HYB_MIDIPART
+        eng_to(EM_B, st, pkt >> 16 & 0x7Fu, pkt >> 24 & 0x7Fu);   /* (1.27.12's load test: the MIDI part's arp) */
+#else
         eng_to(M.mode == SY_M_CHANNELS ? EM_IN : EM_KEYS, st, pkt >> 16 & 0x7Fu, pkt >> 24 & 0x7Fu);   /* (1.18C31:
                                           * as the keys but in CHANNELS, where B CHANNEL plays B alone; SPLIT by the
                                           * note number) */
+#endif
 #else
         eng_midi(st, pkt >> 16 & 0x7Fu, pkt >> 24 & 0x7Fu);
 #endif
@@ -5447,8 +7549,15 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             z = (uint32_t)sy_render_i24(&S, lr + 2u * i, g * vg);   /* (the clip and the scaling in one pass) */
 #endif
             if (eng.fade && eng.to == EN_DRUMS) eng_ramp(lr + 2u * i);   /* (ENGINE: the synth alone fading) */
-            if (prof_shown)              /* the parts' times, smoothed (the engine's SY_PROF; while HOME is held) */
+            if (__builtin_expect(prof_shown != 0u, 0)) {   /* the parts' times, smoothed (the engine's SY_PROF; while
+                                          * HOME is held) */
+#if HYB_MIDIPART
+                if (prof_shown & 2u) mb_tick();   /* (1.27.12: SINGLE+MIDI, the MIDI part's arpeggiator: in this
+                                          * test, none more a block in the other modes) */
+                if (prof_shown & 1u)
+#endif
                 for (k = 0; k < 10u; k++) prof_avg[k] += ((float)(k < 7u ? sy_prof[k] : sy_prof_v[k - 7u]) - prof_avg[k]) * (1.f / 32.f);
+            }
         }
 #if RVA_FIX
         rva_rest = z || eng.now != EN_ALL ? rva_rest + 1u : 0u;   /* (the reverb silent: AUTO may take FULL again) */
@@ -5481,12 +7590,30 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 const float p = S.xclk_pw > 0.f ? S.xclk_pw : S.xclk_per;   /* (1.19.10: synth.c tempo_bpm) */
                 S.bpm_now = S.xclk_on && p > 0.f ? 60.f * S.fs / (24.f * p) : (float)S.patch[128 + 16] + 63.f;
             }
+#if SY_ARPHOOK
+            ao_tick();                   /* (1.27.7: ARP OUT, the arpeggiators run on without the voices) */
+#endif
         }
         nz += z ^ 1u;
         if (eng.now != EN_MIDI) {
-            dr_render(lr + 2u * i, SY_BLOCK, g);   /* (the drums after it: dry, centred) */
+#ifdef HYB_MCOMP_TGT
+            const uint32_t mcd = MC_DRON;
+            if (dr.gv != dr.gain || mcd) dr_gx(lr + 2u * i, g, mcd);   /* (1.27.8: the level changed: led over the
+                                          * block; 1.30.6: MASTER COMP on the drums alone, dr_gx) */
+#else
+            if (dr.gv != dr.gain) dr_gx(lr + 2u * i, g);   /* (1.27.8: the level changed: led over the block) */
+#endif
+            else dr_render(lr + 2u * i, SY_BLOCK, g);   /* (the drums after it: dry, centred) */
             if (eng.fade && eng.to == EN_MIDI) eng_ramp(lr + 2u * i);   /* (ENGINE: all fading) */
         } else dr.act = S.dr_on = 0;     /* (MIDI ONLY: the drums' hits not heard, now or later) */
+#ifdef HYB_MASTERFX
+#ifdef HYB_MCOMP_TGT
+        if (mf.on) mf_block(lr + 2u * i, g, mf.tg != MC_ALL ? 7u : 15u);   /* (1.27.25: MASTER FX on the final sum;
+                                          * all at 0: this test alone. 1.30.6: COMP on the drums: not here) */
+#else
+        if (mf.on) mf_block(lr + 2u * i, g);   /* (1.27.25: MASTER FX on the final sum; all at 0: this test alone) */
+#endif
+#endif
     }
     if (nz || dr.act) {                  /* (1.19.65) the level meter's probe: every 8th frame of the block read back (no
                                           * pass of its own over the block: 16 frames of 128), against the level the
@@ -5971,7 +8098,9 @@ static UI_SMALL int settings_load(settings_t *s)
         s->osc_cl = 0;
     }
     if (n < SET_LEN_V14 || s->flt_sm > 1u) s->flt_sm = 0;   /* (FILT KNOBS: an older object's, ORIGINAL) */
-    s->ck_fl = n < SET_LEN_V14 ? 0u : s->ck_fl & (CK_FL_UNLOCK | CK_FL_USBFIX | CK_FL_PCOFF | CK_FL_UHOST);   /* (1.19.5:
+    s->ck_fl = n < SET_LEN_V14 ? 0u : s->ck_fl & (CK_FL_UNLOCK | CK_FL_USBFIX | CK_FL_PCOFF | CK_FL_UHOST | CK_FL_AOUT
+                                                    | CK_FL_NOMET | CK_FL_NOSTEP
+                                                    | (s->mx_mode == SY_M_SINGLE ? CK_FL_MIDIB : 0u));   /* (1.19.5:
                                           * CLK LOCK; an older object's ON. 1.19.17: USB LEVEL; an older object's KNOB.
                                           * 1.19.28: PROG CHG; an older object's RX. 1.19.57: USB HOST; an older
                                           * object's OFF) */
@@ -5994,6 +8123,8 @@ static int lat_fifo(void) { return (int)set.lat; }   /* the platform's blocks ah
 _Static_assert(LAT_HIGH <= PLAT_AUDIO_FIFO_MAX, "the platform's FIFO: HIGH's blocks");
 
 static UI_LATE void kit_load(void);
+static UI_LATE void kit_save(void);
+static UI_LATE uint32_t kit_bus_val(uint32_t c);
 static UI_LATE void kit_bus_text(uint32_t c, char *v);
 static UI_LATE void ub_fill(void);
 static UI_LATE void mst_reset(void);
@@ -6036,12 +8167,20 @@ void app_init(void)
 #endif
 #ifdef HYB_MULTI
     sy_multi_init(&M, &S, &SB, &SH, CH_A, CH_B, SAT_B, 44100.f);   /* (both parts; SINGLE until mx_apply) */
+#ifdef PARTC
+    sy_pc_defaults();                    /* (1.26.6: Part C's sound; its channel OFF, nothing stored) */
+#endif
 #else
     sy_init_hz(&S, 44100u);
 #endif
     { extern const unsigned sy_synth_size; if (sy_synth_size != (unsigned)sizeof S) app_say("BUILD", "VOICES MISMATCH"); }
     S.channel = -1;                      /* any MIDI channel */
     sy_prof_clock = plat_ticks24;
+#if defined(PARTC) && defined(PC_TEST_CH)   /* (1.26.6, a test build's: Part C on channel PC_TEST_CH from power-on, for
+                                          * the emulator's load measurement) */
+    sy_pc_par.ch = PC_TEST_CH;
+    sy_pc_enable(&M, 1);
+#endif
     if (!HYB_ONE_CORE && plat_cpu2_set(1) == 0)   /* the second core: half the voices (only here, at power-on) */
         sy_set_cpu2(plat_cpu2_run, plat_cpu2_wait);
 #ifdef HYB_MULTI
@@ -6051,6 +8190,22 @@ void app_init(void)
         glo_touch_f(0u);
 #else
     settings_load(&set);
+#endif
+#ifdef MF_K0
+    mf_keep_rw(set.ln[0], 0u);           /* (1.32.0: the master effects' stored values not used here, kept) */
+#endif
+#ifdef HYB_MASTERFX
+    mf_boot();                           /* (1.27.25: MASTER FX as stored, out of set.ln) */
+#ifdef HYB_TEST_MFX
+    mf_v[MF_SAT] = mf_v[MF_EXC] = mf_v[MF_WID] = 64u;   /* (a test build: the effects on from the start, COMP PUNCH
+                                          * too: the emulator's load) */
+    mf_v[MF_CMP] = DC_PUNCH;
+    mf_apply();
+#endif
+#if defined(HYB_TEST_MCT) && defined(HYB_MCOMP_TGT)
+    mf_tg = MC_DRUMS;                    /* (1.30.6, a test build: MCOMP DRUMS from the start, the emulator's load) */
+    mf_apply();
+#endif
 #endif
     ub_fill();                           /* (1.19.29: the USER blocks' knobs) */
 #ifdef HYB_MULTI
@@ -6068,6 +8223,9 @@ void app_init(void)
 #endif
 #ifdef HYB_TEST_LAT_HIGH
     set.lat = LAT_HIGH;                  /* (a test build: GLO > AUDIO > LATENCY HIGH, its voices: the emulator's load) */
+#endif
+#if defined(HYB_TEST_SYNCOUT) && HYB_SYNCOUT
+    set.syo = 1;                         /* (1.31.7, a test build: GLO > AUDIO > SYNC OUT ON: the emulator's load) */
 #endif
 #ifdef HYB_TEST_DLEV
     set.dr_lev = HYB_TEST_DLEV;          /* (1.18C42, a test build: the drums' LEVEL, above 100 the drive: the emulator) */
@@ -6091,6 +8249,12 @@ void app_init(void)
 #ifdef HYB_MULTI
     osc_apply();                         /* (AUDIO's OSC) */
     plat_usb_audio_full((set.ck_fl & CK_FL_USBFIX) != 0u);   /* (1.19.17: AUDIO's USB LEVEL, before the first block) */
+#if HYB_ARPOUT
+#ifdef HYB_TEST_AOUT
+    set.ck_fl |= CK_FL_AOUT;             /* (1.27.6, a load test build: ARP OUT ON as if saved) */
+#endif
+    if (AO_SET) sy_arp_out = ao_note;    /* (1.27.6: ARP OUT ON as saved) */
+#endif
 #endif
 #ifdef HYB_VELO
     ve_apply();                          /* (GLO > VELOCITY: the keys' sensing) */
@@ -6133,6 +8297,14 @@ void app_init(void)
         sy_load_patch(&SB, shadow_o);
 #ifdef HYB_SHIMMER
         shx_put(patch_ext(patch_o), shadow_o);
+#endif
+#if defined(HYB_TEST_MBARP) && HYB_MIDIPART
+        set.mx_mode = SY_M_SINGLE;       /* (1.27.12, a load test build: SINGLE+MIDI, the MIDI part, its ARP UP; MIDI in's
+                                          * notes to it, app_render) */
+        set.ck_fl |= CK_FL_MIDIB;
+        mb_on = 1u;
+        shadow_o[129] = 1u;
+        sy_set_param(&SB, 129, 1);
 #endif
         mx_apply();
     }
@@ -6213,8 +8385,9 @@ static struct {
     uint32_t ls_t;                       /* (1.18C35) a list's last detent (ls_acc) */
 } ui;
 #define PLIST_MS 3000u                   /* the patch list's time after PRESET's last turn */
-#define SHIFT_HOLD_MS 500u               /* OCT- held this long: SHIFT (released sooner, nothing else pressed: the
-                                          * octave down) */
+#define SHIFT_HOLD_MS 300u               /* OCT- held this long: SHIFT (released sooner, nothing else pressed: the
+                                          * octave down). 1.31.4 (the owner's decision): 300, was 500; OC_PAIR_MS
+                                          * ends where SHIFT begins (OCT+ < 300 ms: the pair, never SHIFT) */
 #define OC_PAIR_MS 300u                  /* OCT- and OCT+: the second within this of the first is the pair (quick_panic) */
 #define OC_HOLD_MS 300u                  /* the pair held this long (both down): PANIC */
 enum { V_QUICK, V_LIST, V_MENU, V_GLIST, V_GROUP, V_GLO, V_PLAY, V_PLAYED, V_SAVE, V_NAME, V_SEQ, V_DRUM, V_KIT, V_LNCH };   /* (V_QUICK
@@ -6247,8 +8420,14 @@ static void put_num(char *p, uint32_t v, int w)   /* right-aligned decimal, w pl
 #if !defined(HYB_NO_RAND) && (!FM1B_BLE || defined(HYB_MULTI))
 #define HYB_RAND                         /* (after 0.98) PRESET's RANDOMIZE (app.c rz_*): the USB build and (1.13) the
                                           * Bluetooth two-part build (~0.9 KB of flash; the Bluetooth single build,
-                                          * kept at 1.12, has not that much left); HYB_NO_RAND: none */
+                                          * kept at 1.12, has not that much left); HYB_NO_RAND: none. (cost, from
+                                          * docs/open-savings.md, 1.19.53: flash 892 B, RAM code (.rt_spare) 264 B) */
 #define RZ1 1u                           /* (the patch list's places: RANDOMIZE first) */
+#ifndef HYB_RNDBASE                      /* (1.32.2, a player's report) RANDOMIZE's original: the patch up when the list
+                                          * opened or the last one the turning rested on (rz_rest), not the one next to
+                                          * INIT it passed on the way. 0: as before (1.19.28 .. 1.32.1) */
+#define HYB_RNDBASE 1
+#endif
 #else
 #define RZ1 0u
 #endif
@@ -6280,6 +8459,10 @@ static UI_LATE uint32_t tp_kv(uint32_t v)   /* a tempo knob's byte as its arc sh
     b = tp_show();
     return b < 63u ? 0u : b > 190u ? 127u : b - 63u;
 }
+static uint8_t dr_sd[DR_NI] PLAT_POOL;   /* (1.27.3) STEP DEFAULTS (ENV on the drums' page): each instrument's step byte a
+                                          * step switched on by a tap takes (ACCENT, LENGTH; ALIGN 0), and the LENGTH
+                                          * RECORD gives; kept XOR the step as shipped (0: as before 1.27.3, the tap
+                                          * keeps the step's own byte). Not stored: RAM, as shipped at power-on */
 #include "ui.c"
 
 /* (1.19.48, the owner's) two controls moved at the same time are shown together: the strip's parameter display (lcd
@@ -6357,7 +8540,7 @@ static UI_LATE uint32_t tw_val(const tw_t *e)   /* a slot's value as a number (a
         v = e->v;
     } else {
         mx = p_max(e->p);
-        v = shadow[p_byte(e->p)];
+        v = MF_SH(e->p);
     }
     return v > mx ? mx : v;
 }
@@ -6431,9 +8614,8 @@ static UI_LATE void hx_say(uint32_t ms)  /* the strip: the sampled hat's data is
 #endif
 #ifdef HYB_MULTI
 static int text_eq(const char *a, const char *b);
-#define MH_MS 1500u                      /* the muted-part hint stays this long after the last key or start */
-static uint8_t mh_ext PLAT_POOL;         /* main loop: a MIDI START (CLOCK EXTERNAL) is being run: no hint for it */
-static UI_LATE void mute_hint(uint32_t to)   /* a local key or a local start reaches the parts "to" (bits: SYNTH 1, SYNTH 2,
+#define MH_MS 1500u                      /* the muted-part hint stays this long after the last key (1.27.14: no longer at a start) */
+static UI_LATE void mute_hint(uint32_t to)   /* a local key reaches the parts "to" (bits: SYNTH 1, SYNTH 2,
                                           * the drums): those of them the launcher muted are named in the strip ("A MUTED",
                                           * "A+DR MUTED"), in the first one's colour, MH_MS after the last such action. The
                                           * strip is drawn on a change only: the same hint on screen just has its time
@@ -6460,15 +8642,6 @@ static UI_LATE void mute_hint(uint32_t to)   /* a local key or a local start rea
     for (q = 0; !(m >> q & 1u); q++)
         ;
     ln_vq = (uint8_t)(q + 1u);           /* (its part's colour: A red, B green, the drums amber) */
-}
-static UI_LATE void mute_hint_run(void)  /* app_frame, after input and the launcher: a sequencer that began to run (PLAY, a
-                                          * page, the launcher; not a MIDI START) with its part muted: the hint */
-{
-    static uint8_t last PLAT_POOL;
-    const uint32_t run = (sqr[0].run ? 1u : 0u) | (sqr[1].run ? 2u : 0u) | (dr.run ? 4u : 0u), up = run & ~(uint32_t)last;
-    last = (uint8_t)run;
-    if (mh_ext) { mh_ext = 0; return; }
-    if (up) mute_hint(up);
 }
 #else
 #define mute_hint(to) ((void)0)
@@ -6514,6 +8687,15 @@ static void patch_label(char *s, uint32_t p, const uint8_t *b)   /* (its name fr
 #ifdef HYB_MULTI
 static void patch_line(char *s)          /* the patch up (two parts: "B:" and the part edited's) */
 {
+#if HYB_MIDIPART
+    if (mb_on) {                         /* (1.27.11) the MIDI part: "MIDI B OUT 2" (B CHANNEL > OUT; OFF) */
+        const uint32_t c = set.mo & MO_B;
+        s[0] = 0;
+        text_cat(s, "MIDI B OUT ");
+        if (c > 1u) put_sint(s + 11, (int32_t)c - 1, 0); else text_cat(s, "OFF");
+        return;
+    }
+#endif
     if (set.mx_mode == SY_M_SINGLE) { patch_label(s, set.patch, shadow); return; }
     s[0] = ed_part ? 'B' : 'A';
     s[1] = ':';
@@ -6637,8 +8819,9 @@ static UI_LATE uint32_t sq_parts_key(uint32_t note)   /* the parts a key's note 
 {
     if (set.mx_mode == SY_M_LAYER) return 3u;
     if (set.mx_mode == SY_M_CHANNELS) return ed_part ? 2u : 1u;
-    if (SQ_BMO) return sqr[1].run ? 3u : 1u;   /* (1.19.3: SEQ B running in SINGLE takes the keys as its input, as in
-                                          * LAYER; part A plays them; SEQ A, if it runs, takes them too) */
+    if (SQ_BMO) return mb_on ? 2u : sqr[1].run ? 3u : 1u;   /* (1.19.3: SEQ B running in SINGLE takes the keys as its
+                                          * input, as in LAYER; part A plays them; SEQ A, if it runs, takes them too.
+                                          * 1.27.11: the MIDI part selected, its own: SEQ B's input, key_out) */
     return set.mx_mode == SY_M_SPLIT && (key_zb[note >> 5 & 3u] >> (note & 31u) & 1u) ? 2u : 1u;
 }
 static UI_LATE void key_send(uint32_t st, uint32_t note, uint32_t v);
@@ -6651,11 +8834,18 @@ static UI_LATE uint32_t sq_povm(void)    /* (1.19.39) the arp sequencers running
 {
     return (sqr[0].run && (sqpa[0].pad & SQ_POV) ? 1u : 0u) | (sqr[1].run && (sqpa[1].pad & SQ_POV) ? 2u : 0u);
 }
+#if HYB_KEYHOLD
+static void hold_release_m(uint32_t m);
+#endif
 static UI_LATE void key_ev(uint32_t m, uint32_t note, uint32_t v)   /* a key's note to the parts m alone (v 0: off) */
 {
     if (m & 1u) ev_put(EV_KEY_A, note, v);
     if (m & 2u) ev_put(EV_KEY_B, note, v);
 }
+#if SY_ARPHOOK
+static uint32_t ao_on[2][4] PLAT_POOL;   /* (1.27.6 ARP OUT's, see ao_note; 1.27.12: here for key_out, the MIDI part) */
+static uint32_t ao_ks[4] PLAT_POOL;
+#endif
 static UI_LATE void key_out(uint32_t st, uint32_t note, uint32_t v)   /* a key's note on (0x90) or off (0x80): to its
                                           * parts, those whose sequencer runs leave it out (its input there, sq_keys_put);
                                           * none runs: as before (the setup routes it), out over MIDI too. 1.19.39: a
@@ -6670,6 +8860,24 @@ static UI_LATE void key_out(uint32_t st, uint32_t note, uint32_t v)   /* a key's
         key_send(st, note, v);
         return;
     }
+#if HYB_MIDIPART
+    if (mb_on) {                         /* (1.27.11) the MIDI part (SINGLE+MIDI): B's OUT alone, never the engine (its
+                                          * part B has no voices in SINGLE); SEQ B running takes it as its input
+                                          * (sq_keys_put), PLAY OVER ON not. An off always goes (harmless unsent) */
+        if (st == 0x80u || !sqr[1].run || (sq_povm() & 2u)) {   /* (1.27.12) its arpeggiator on (mb_tick): the
+                                          * keys its input, not sent (its notes go out); an off to it always and out
+                                          * only when its on went (ao_ks): nothing hangs as the ARP turns over */
+            if (st == 0x80u) {
+                key_ev(2u, note, 0u);
+                if (!(ao_ks[w] & b)) return;
+                ao_ks[w] &= ~b;
+            } else if (SB.patch[129]) { key_ev(2u, note, v); return; }
+            else ao_ks[w] |= b;
+            midi_send_p(1u, st, note, v);
+        }
+        return;
+    }
+#endif
     s = st == 0x80u ? SQ_SO(0, note) | SQ_SO(1, note) << 1 : to & sq_povm() & (SQ_BMO ? 1u : 3u);   /* (SINGLE: SEQ
                                           * B's part has no voices, part A plays the keys as before) */
     if (s) {                             /* (1.19.39: over a sequence; the rest as it would go) */
@@ -6686,11 +8894,60 @@ static UI_LATE void key_out(uint32_t st, uint32_t note, uint32_t v)   /* a key's
     else ev_put(d & 1u ? EV_KEY_A : EV_KEY_B, note, st == 0x80u ? 0u : v);   /* (the part not sequenced alone) */
     key_send(st, note, v);
 }
+/* (1.27.6) ARP OUT (GLO > MIDI, set.ck_fl CK_FL_AOUT): the notes the patches' arpeggiators play go out over MIDI as
+ * the sequencers' do: from the audio interrupt, in the engine's part block that starts or ends them (synth.c
+ * sy_arp_out, the voices' own note-ons and note-offs: a block's accuracy, 2.73 ms; swing, gate and legato as
+ * sounding), straight to the platform's out rings (plat_midi_send, the sequencers' path: no queue of its own), on
+ * the part's OUT (midi_send_p: part A's on A CHANNEL > OUT, part B's on B's). ao_on: the notes sent on, per part: an
+ * off goes out only for a note sent on, a note struck again while on is ended first; the engine's all off (a patch
+ * load, PANIC, CC 123, a new MULTI mode, the engine off) ends every one sent. The hook is set only while the switch
+ * is ON (or until the first arpeggiator note after it was turned OFF: that call ends both parts' notes sent and
+ * clears it, here in the audio interrupt alone). OFF: sy_arp_out 0, the engine's arpeggiator as 1.27.5 but a test
+ * per note. ao_ks: the keys whose note-on went out (main loop, key_send): with ARP OUT ON a part's keys are not sent
+ * while its arpeggiator is on (they are its input; the receiver would play the chord too); a key's note-off goes
+ * out when its note-on did */
+#if SY_ARPHOOK
+static UI_LATE void ao_end(uint32_t p)   /* audio interrupt: part p's arpeggiator notes sent out all end */
+{
+    uint32_t w, b;
+    for (w = 0; w < 4u; w++)
+        for (b = 0; ao_on[p][w]; b++)
+            if (ao_on[p][w] >> b & 1u) { ao_on[p][w] &= ~(1u << b); midi_send_p(p, 0x80u, w << 5 | b, 0u); }
+}
+static UI_LATE void ao_note(int p, int n, int v)   /* audio interrupt (synth.c sy_arp_out): part p's arpeggiator
+                                          * starts note n (v 1 .. 127) or ends it (v 0); n -1: all its notes end */
+{
+    uint32_t b, w;
+    p &= 1;
+    if (n < 0 || (!AO_SET && !(p && MB_MODE))) {   /* (1.27.12: SINGLE+MIDI, part B's always,
+                                          * mb_tick; part A's by ARP OUT) */
+        ao_end((uint32_t)p);
+        if (!AO_SET && !MB_MODE) { ao_end((uint32_t)p ^ 1u); sy_arp_out = 0; }   /* (turned OFF) */
+        return;
+    }
+    b = 1u << (n & 31); w = (uint32_t)n >> 5 & 3u;
+    if (ao_on[p][w] & b) midi_send_p((uint32_t)p, 0x80u, (uint32_t)n, 0u);   /* (an off, or struck again) */
+    if (v) { ao_on[p][w] |= b; midi_send_p((uint32_t)p, 0x90u, (uint32_t)n, (uint32_t)v); }
+    else ao_on[p][w] &= ~b;
+}
+#endif
 static UI_LATE void key_send(uint32_t st, uint32_t note, uint32_t v)   /* a key's note out over MIDI on its part's
                                           * OUT (1.19.4): part B's alone (SPLIT's B zone, CHANNELS with part B edited)
                                           * on B's, the rest (LAYER's both too: sent once) on A's */
 {
-    midi_send_p(sq_parts_key(note) == 2u, st, note, v);
+    const uint32_t p = sq_parts_key(note) == 2u;
+#if SY_ARPHOOK
+    const uint32_t b = 1u << (note & 31u), w = note >> 5 & 3u;
+    if (st == 0x90u) {
+        if (AO_SET && (p ? SB.patch[129] : S.patch[129])) return;   /* (1.27.6: ARP OUT, the
+                                          * part's arpeggiator on: its notes go out, not the keys) */
+        ao_ks[w] |= b;
+    } else {
+        if (AO_SET && !(ao_ks[w] & b)) return;   /* (its note-on did not go out) */
+        ao_ks[w] &= ~b;
+    }
+#endif
+    midi_send_p(p, st, note, v);
 }
 static UI_LATE void note_off_out(uint32_t note) { key_out(0x80u, note, 0); }   /* (its parts' sequencers run: it did not sound
                                           * there, nothing to end) */
@@ -6735,7 +8992,7 @@ static UI_LATE void key_rs_run(void)     /* after input: the restarts waiting, o
         }
     key_rs = 0;
 }
-#ifdef HYB_VELO
+#ifdef VE_CAL
 static UI_LATE void ve_cal_key(uint32_t k);
 #endif
 static UI_LATE void key_on(uint32_t k)   /* key k struck (input; 0.83: also a sequencer's page with PATTERN NONE,
@@ -6747,7 +9004,7 @@ static UI_LATE void key_on(uint32_t k)   /* key k struck (input; 0.83: also a se
     if (ui.view == V_LNCH) { ui.held[k] = KEY_NONE; return; }   /* (the launcher: the part keys and all others, no note; keys held on entry still get their off) */
 #endif
     if (v < 1u) v = 1u;
-#ifdef HYB_VELO
+#ifdef VE_CAL
     ve_cal_key(k);                       /* (GLO > VELOCITY > CALIBRATE open: shown, learned from) */
 #endif
     if (note < 128u && hold_note(note) && !fv_aud) {   /* (held by HOLD: struck again, it restarts: its new note a
@@ -6760,6 +9017,14 @@ static UI_LATE void key_on(uint32_t k)   /* key k struck (input; 0.83: also a se
 #ifdef HYB_MULTI
     if (note < 128u) {
         key_zone(k, note);
+#if HYB_KEYHOLD
+        if (HM_LATCH() && !fv_aud) {     /* (1.32.1) LATCH: the notes let go before give way, the keys' and (at the
+                                          * block) the MIDI notes in, on the parts it plays; HOLD off: none there */
+            const uint32_t m = sq_parts_key(note);
+            hold_release_m(m);
+            kh.rq |= (uint8_t)m;
+        }
+#endif
         if (!fv_aud) mute_hint(sq_parts_key(note));   /* (its part muted: the strip says so) */
     }
 #endif
@@ -6795,6 +9060,9 @@ static void all_notes_off(void)          /* the keys held and the notes HOLD kee
                                           * sequencer runs they are its input and stay) */
 {
     uint32_t k;
+#if HYB_KEYHOLD
+    kh.rq |= (uint8_t)(set.mx_mode == SY_M_CHANNELS ? 1u << ed_part : 3u);   /* (1.32.1: the MIDI notes HOLD keeps) */
+#endif
     if (SQ_RUNS) return;
     key_rs = 0;                          /* (HOLD's restarts waiting: none sent; their note-offs went already) */
     for (k = 0; k < NKEYS; k++)
@@ -6815,7 +9083,14 @@ static UI_LATE void hold_park_end(void)  /* (1.15) the notes the other part's HO
     ed_part ^= 1u;
     hold_bo[0] = hold_bo[1] = hold_bo[2] = hold_bo[3] = 0;
 }
-static UI_LATE void all_off_both(void) { hold_park_end(); all_notes_off(); }   /* (both parts' keys' and HOLD's) */
+static UI_LATE void all_off_both(void)
+{
+#if HYB_KEYHOLD
+    kh.rq = 3u;                          /* (1.32.1: the MIDI notes HOLD keeps) */
+#endif
+    hold_park_end();
+    all_notes_off();
+}   /* (both parts' keys' and HOLD's) */
 static UI_LATE void key_up_off(uint32_t note)   /* (1.16) a key let go, the part edited's HOLD off (input()): SPLIT,
                                           * a key of the other part's zone (key_zb) whose HOLD is on: held there; else
                                           * its note off. (A call as note_off_out's: input() keeps its size) */
@@ -6823,11 +9098,72 @@ static UI_LATE void key_up_off(uint32_t note)   /* (1.16) a key let go, the part
     if (set.mx_mode == SY_M_SPLIT && hold_o && sq_parts_key(note) == (ed_part ? 1u : 2u)) hold_set(note);
     else note_off_out(note);
 }
+#if HYB_KEYHOLD
+#ifdef HYB_STEPREC
+#define KH_REC (sqv.arec || ST_ON)       /* (the arp sequencer records: HOLD is off) */
+#else
+#define KH_REC sqv.arec
+#endif
+static UI_LATE uint32_t kh_dom(void)     /* (1.32.1) the parts whose patch's ARP HOLD acts (the arpeggiator on, not run by
+                                          * its sequencer): it decides what is held there, HOLD adds nothing */
+{
+    uint32_t p, m = 0;
+    for (p = 0; p < 2u; p++) {
+        const uint8_t *const h = p == ed_part ? shadow : shadow_o;
+        if (h[129] && h[132] && !sqr[p].run) m |= 1u << p;
+    }
+    return m;
+}
+static UI_LATE void hold_up(uint32_t n)  /* a key let go under HOLD: its note kept, but on the parts where ARP HOLD acts
+                                          * let go (the arpeggiator latches it itself) */
+{
+    const uint32_t to = sq_parts_key(n), d = kh_dom() & to & ~(SQ_SO(0, n) | SQ_SO(1, n) << 1);
+    if (d == to) { note_off_out(n); return; }
+    hold_set(n);
+    if (d) key_ev(d, n, 0u);
+}
+#if HYB_KEYHOLD_PED
+static UI_LATE void hold_pedal(uint32_t m);
+#endif
+static UI_LATE void kh_run(void)         /* (1.32.1) main loop, after input: HOLD's state to the audio interrupt, what came
+                                          * in there (kh) taken */
+{
+    const uint32_t dom = kh_dom(), ch = set.mx_mode == SY_M_CHANNELS;
+    uint32_t k, x = 0, m;
+#if HYB_KEYHOLD_PED
+    if (kh.sp != kh.pn) { kh.sp = kh.pn; hold_pedal(kh.pm); }
+#endif
+    if (kh.sx != kh.xn) {                /* (all notes off in the engine: the keys' notes kept ended too) */
+        kh.sx = kh.xn;
+        if (!SQ_RUNS) { hold_park_end(); hold_release(); }
+    }
+    if (dom & ~(uint32_t)kh.dm) {        /* (ARP HOLD begins to act: the notes kept handed to it) */
+        for (k = 0; k < 128u; k++)
+            if (hold_note(k)) { hold_clr(k); hold_up(k); }
+        if (ch && (dom >> (ed_part ^ 1u) & 1u)) hold_park_end();
+    }
+    kh.dm = (uint8_t)dom;
+    m = !hold_on ? 0u : set.mx_mode == SY_M_LAYER ? 3u : 1u << ed_part;
+    if (set.mx_mode >= SY_M_SPLIT && hold_o) m |= 2u >> ed_part;
+    kh.on = (uint8_t)((m & ~dom) | (HM_LATCH() ? 4u : 0u));
+    for (k = 0; k < 2u; k++)
+        if (kh.sn[k] != kh.n[k]) { kh.sn[k] = kh.n[k]; x |= 1u << k; }
+    if (x && HM_LATCH()) {               /* (LATCH: a MIDI note struck: the keys' notes kept give way) */
+        hold_release_m(x);
+        if (ch && (x >> (ed_part ^ 1u) & 1u)) hold_park_end();
+    }
+}
+#else
+#define hold_up(n) hold_set(n)
+#endif
 static UI_LATE void hold_zone_fix(void)  /* (1.16) SPLIT, the part edited's HOLD on, the other's off: input() latched
                                           * every key let go (hold_on); the notes of the other part's zone end here,
                                           * before the sequencers' input is taken (key_rs_run, sq_keys_put) */
 {
     uint32_t k, a, x = 0;
+#if HYB_KEYHOLD
+    kh_run();
+#endif
     if (set.mx_mode != SY_M_SPLIT || hold_on == hold_o) return;
     a = ed_part ? hold_o : hold_on;      /* (part A's HOLD; B's the other) */
     for (k = 0; k < 4u; k++) x |= hold_bits[k] & (a ? key_zb[k] : ~key_zb[k]);
@@ -7137,6 +9473,15 @@ static UI_LATE const u_param_t *cm_par(uint32_t c, uint32_t t)   /* audio interr
     if (e >> 8 != t + 1u) cm_pc[c] = (uint16_t)(e = (t + 1u) << 8 | (t < CM_NT && (t < 120u || t >= 128u) ? param_ix(t) : 0u));
     return e & 0xFFu ? PARAM_AT(e & 0xFFu) : 0;
 }
+static UI_LATE int pot_in(uint32_t t, uint32_t v)   /* audio interrupt (1.26.1): a number on line t - 1 that has no
+                                          * parameter: POT n's line (the value kept for the main loop, which acts as the
+                                          * page's knob Kn: pot_run, woken by cm_lrn 1), else nothing (a line moved away,
+                                          * an older object's); 1 = taken (never to the engine) */
+{
+    t -= 1u + CM_POT;
+    if (t < CM_POTN) { pot_v[t] = (uint8_t)(v | 0x80u); cm_lrn = 1u; }
+    return 1;
+}
 static UI_LATE int cm_in(uint32_t st, uint32_t c, uint32_t v)   /* audio interrupt: controller c, value v on status
                                           * st; 1 = taken (learn, a moved line, a number whose line moved away) */
 {
@@ -7145,8 +9490,9 @@ static UI_LATE int cm_in(uint32_t st, uint32_t c, uint32_t v)   /* audio interru
     if (pm_cc_bad(c)) return 0;
     if (cm_arm) { cm_lrn = (uint8_t)(c | 0x80u); return 1; }   /* (learning: the number, nothing set) */
     if (!(t = set.cm[c])) return 0;      /* (its own line: the engine's fixed map) */
-    if (t == 0xFFu || (p = cm_par(c, t - 1u)) == 0) return 1;   /* (1.19.54: resolved here, as its knob: the byte the
-                                          * knob changes, a wave / PW line by the shape's side; v x max / 127) */
+    if (t == 0xFFu || (p = cm_par(c, t - 1u)) == 0) return pot_in(t, v);   /* (1.19.54: resolved here, as its knob: the
+                                          * byte the knob changes, a wave / PW line by the shape's side; v x max / 127.
+                                          * No parameter: a POT line's, 1.26.1, else nothing) */
     pm = M.mode == SY_M_CHANNELS ? in_parts(st) : 1u << ed_part;   /* (the part edited; 1.19.55, the owner's decision:
                                           * CHANNELS the parts of the message's channel, as the fixed map's) */
     if (p_ofa(p)) pm &= 1u;              /* (part A's effects: part B has none, its knob nothing; p_parta) */
@@ -7255,10 +9601,48 @@ static struct { int16_t lfo; int16_t x, y; uint8_t on, st; } led[2];   /* a row 
  * sx_edit (so every page, PRESET and SAVE act on it), the other part's are kept in shadow_o, patch_o, sx_o; a switch
  * swaps them (the engine's parts keep their patches). The undo steps go (they are the other part's) */
 static void view_reset(void);
+#if HYB_MIDIPART
+static UI_LATE void mb_swap(void)        /* (1.27.12) the MIDI part's ARP page: part B's patch bytes the panel's (ed_part
+                                          * 1: shadow, set.patch, sx_edit B's, its edits to B, EV_PARAM_B) while it is
+                                          * open, and back (ui_theme_follow, part_edit); mb_on stays, HOLD and the keys
+                                          * are the MIDI part's as before. The undo steps go (the other part's) */
+{
+    uint32_t k;
+    for (k = 0; k < SH_LEN; k++) { const uint8_t t = shadow[k]; shadow[k] = shadow_o[k]; shadow_o[k] = t; }
+    { const uint16_t t = set.patch; set.patch = patch_o; patch_o = t; }
+    { const uint8_t t = sx_edit; sx_edit = sx_o; sx_o = t; }
+    ed_part ^= 1u;
+    undo_n = 0;
+}
+#endif
 static UI_LATE void part_edit(uint32_t p)
 {
     uint32_t k;
+#if HYB_MIDIPART
+    if (MB_ARP) mb_swap();               /* (1.27.12: the MIDI part's ARP page left first) */
+    if (set.mx_mode == SY_M_SINGLE && !ed_part) {   /* (1.27.11) SINGLE: part B the MIDI part (SINGLE+MIDI) or none.
+                                          * The keys' notes (held, HOLD's) end on the part left first, then go on
+                                          * the new one when struck again; nothing swapped (mb_on) */
+        if (p && !MB_MODE) { app_say("Part B", "MULTI OFF"); return; }
+        if (p != mb_on) {
+            key_rs = 0;
+            for (k = 0; k < NKEYS; k++)
+                if ((ui.keys >> k & 1u) && ui.held[k] != KEY_NONE) {
+                    hold_clr(ui.held[k]);
+                    note_off_out(ui.held[k]);
+                    ui.held[k] = KEY_NONE;
+                }
+            hold_release();
+            mb_on = (uint8_t)p;
+            home_sig[0] = home_sig[1] = 0;
+            view_reset();                /* (the colours: ui_theme_follow) */
+        }
+        app_say("Edit", p ? "MIDI B" : "PART A");
+        return;
+    }
+#else
     if (p && set.mx_mode == SY_M_SINGLE) { app_say("Part B", "MULTI OFF"); return; }
+#endif
     if (p != ed_part) {
         if (set.mx_mode == SY_M_CHANNELS) {   /* (CHANNELS: the keys play the part edited. 1.15: the old part's
                                           * HOLD on, its held notes go on sounding there (hold_bo) and the keys still
@@ -7335,6 +9719,12 @@ static UI_LATE int mx_save_set(void)     /* SAVE's settings: part A's patch in p
     o.tempo = tp_run;                    /* (1.18: the global tempo, GLO's settings saved with the rest) */
     for (k = 0; k < sizeof o.ln; k++) ((uint8_t *)o.ln)[k] = 0;   /* (1.18C27: the launcher's table not kept here) */
     o.ln_ok = 0;
+#ifdef HYB_MASTERFX
+    mf_put(&o);                          /* (1.27.25: MASTER FX, a setting changed outside GLO: SAVE's) */
+#endif
+#ifdef MF_K0
+    mf_keep_rw(o.ln[0], 1u);             /* (1.32.0: as stored) */
+#endif
     return store_save(OBJ_SETTINGS, &o, sizeof o);
 }
 static UI_LATE void mx_apply(void)       /* GLO > MULTI to the engine (taken at its next block; a new mode or VOICES
@@ -7477,18 +9867,28 @@ enum { G_NONE, G_TR, G_MIDI, G_BT, G_AUDIO, G_BACK, G_CH, G_THRU, G_CLK, G_PANIC
        G_MVCA, G_MVCB,                   /* (MULTI's VOL A CC, VOL B CC) */
        G_OSC,                            /* (1.18C22: AUDIO's OSC, ORIGINAL / CLEAN) */
        G_FLT,                            /* (after 1.18C34: AUDIO's FILT KNOBS, ORIGINAL / SMOOTH) */
-       G_VELO, G_VON, G_VFIX, G_VCRV, G_VSENS, G_VDRUM, G_VCAL,   /* (1.18C26: GLO > VELOCITY, ve_*) */
+       G_VELO, G_VON, G_VFIX, G_VCRV, G_VSENS, G_VDRUM,   /* (1.18C26: GLO > VELOCITY, ve_*) */
+#ifdef VE_CAL
+       G_VCAL,
        G_VK0, G_VK1, G_VK2, G_VK3, G_VK4, G_VK5, G_VK6, G_VNORM, G_VRST, G_VSKIP,   /* (its CALIBRATE page: the top
-                                          * row's keys; G_VNORM: CHECK) */
+                                          * row's keys; G_VNORM: CHECK; 1.30.7: HYB_VCAL alone) */
+#endif
         G_DRCH,                           /* (1.18C31: MIDI's DRUM CHANNEL, set.dr_ch) */
        G_BOUT, G_ACH, G_BCH, G_CLKO,     /* (1.19.4: B CHANNEL > OUT; MIDI's A CHANNEL, B CHANNEL (their pages: IN, G_CH /
                                           * G_MCHB, and OUT, G_OCH / G_BOUT), CLK OFFSET) */
-       G_CLKL,                           /* (1.19.5: MIDI's CLK LOCK, ON / OFF) */
+#if HYB_CLKLOCK_OPT
+       G_CLKL,                           /* (1.19.5: MIDI's CLK LOCK, ON / OFF; 1.30.7: HYB_CLKLOCK_OPT alone) */
+#endif
        G_USBL,                           /* (1.19.17: AUDIO's USB LEVEL, KNOB / FIXED: set.ck_fl CK_FL_USBFIX) */
        G_PCHG,                           /* (1.19.28: MIDI's PROG CHG, OFF / RX: set.ck_fl CK_FL_PCOFF) */
        G_CCSH,                           /* (1.19.48: MIDI's CC SHOW, ON / OFF: set.cs_off) */
        G_SCC,                            /* (1.19.55: MULTI's SPLIT CC, BOTH / PART A / PART B: set.scc) */
        G_MWP,                            /* (1.19.69: MULTI's MOD WHEEL, A+B / A: set.mig MW_AONLY) */
+#if HYB_ARPOUT
+       G_AOUT,                           /* (1.27.6: MIDI's ARP OUT, OFF / ON: set.ck_fl CK_FL_AOUT, ao_note) */
+#endif
+       G_LOOK, G_CHS, G_CCP, G_VOICES,   /* (1.27.32, the GLO menu tidied: the lines that open LOOK & FEEL, MIDI's
+                                          * CHANNELS and MIDI CC, AUDIO's VOICES) */
 #elif FM1B_BLE
        G_UNI, G_UNIM, G_UAUTO, G_STEAL,  /* (AUDIO's unison settings, in md_pad) */
 #endif
@@ -7496,6 +9896,33 @@ enum { G_NONE, G_TR, G_MIDI, G_BT, G_AUDIO, G_BACK, G_CH, G_THRU, G_CLK, G_PANIC
        G_TEMPO,                          /* (1.19.31: TEMPO, the global tempo ALGO turns as shipped: tp_run, TP_BYTE) */
        G_BVIEW,                          /* (1.19.32: BLOCK VIEW, STACK / TABS: set.bv, bv_tabs) */
        G_UHOST,                          /* (1.19.57: MIDI's USB HOST, OFF / ON: set.ck_fl CK_FL_UHOST, uh_*) */
+       G_TRAN,                           /* (1.26.2: CLOCK's TRANSPORT, ON / OFF: set.mig TR_OFF; the two-part builds) */
+#if HYB_MTUNE
+       G_MTUNE,                          /* (1.31.6: MASTER TUNE, 415.0 .. 466.0 HZ: set.mtune; the two-part builds) */
+#endif
+#if HYB_SYNCOUT
+       G_SYO,                            /* (1.31.7: AUDIO's SYNC OUT, OFF / ON: set.syo) */
+#endif
+#ifdef HYB_BOOTANIM
+       G_BOOTA,                          /* (1.27.23: BOOT ANIM, ON / OFF: set.mig BA_OFF; the two-part builds) */
+#endif
+#ifdef HYB_KEYNOTES
+       G_KNOTE,                          /* (1.27.25: KEY NOTES, ON / OFF: set.mig KN_OFF; the two-part builds) */
+#endif
+#if HYB_KEYHOLD
+       G_HOLDM,                          /* (1.32.1: HOLD MODE, LATCH / SUSTAIN: set.mig HM_SUST; the two-part builds) */
+#endif
+#ifdef HYB_MCOMP_TGT
+       G_MCTG,                           /* (1.30.6: AUDIO's MCOMP, ALL / DRUMS: MASTER COMP's target, mf_tg) */
+#endif
+#ifdef PARTC
+       G_PARTC, G_PCCH, G_PCWAV, G_PCPW, G_PCCUT, G_PCRES, G_PCENV, G_PCDEC, G_PCACC, G_PCVOL, G_PCSND,   /* (1.26.6:
+                                          * MULTI > PART C, its page: CHANNEL and the nine sound values, sy_pc_par;
+                                          * not stored) */
+#endif
+#ifdef HYB_DUMP
+       G_DUMP, G_DPAT, G_DBNK, G_DALL, G_DRX,   /* (HYB_DUMP: MIDI > DUMP, its page: PATCH, BANK, ALL, RECEIVE BANK) */
+#endif
        G_N };
 enum { GP_TOP, GP_MIDI, GP_BT, GP_AUDIO, GP_ABOUT, GP_IN, GP_OUT, GP_CLK,
 #ifdef HYB_MULTI
@@ -7503,7 +9930,19 @@ enum { GP_TOP, GP_MIDI, GP_BT, GP_AUDIO, GP_ABOUT, GP_IN, GP_OUT, GP_CLK,
 #endif
        GP_SEQ,
 #ifdef HYB_VELO
-       GP_VELO, GP_VCAL,                 /* (1.18C26: VELOCITY, its CALIBRATE) */
+       GP_VELO,                          /* (1.18C26: VELOCITY) */
+#ifdef VE_CAL
+       GP_VCAL,                          /* (its CALIBRATE; 1.30.7: HYB_VCAL alone) */
+#endif
+#endif
+#ifdef PARTC
+       GP_PARTC,                         /* (1.26.6: MULTI > PART C) */
+#endif
+#ifdef HYB_DUMP
+       GP_DUMP,                          /* (HYB_DUMP: MIDI > DUMP) */
+#endif
+#ifdef HYB_MULTI
+       GP_LOOK, GP_CHS, GP_CCP, GP_VOICES,   /* (1.27.32: LOOK & FEEL; MIDI > CHANNELS, MIDI > MIDI CC; AUDIO > VOICES) */
 #endif
        GP_N };
 _Static_assert(SQ_PARP == 1u << (G_SPARP - G_SPARP) && SQ_NLAT == 1u << (G_SKLAT - G_SPARP)
@@ -7517,11 +9956,138 @@ _Static_assert(SQ_PARP == 1u << (G_SPARP - G_SPARP) && SQ_NLAT == 1u << (G_SKLAT
 #define G_UH_ROW
 #define G_UH_N 0
 #endif
+#ifdef HYB_DUMP                          /* (MIDI's DUMP line, its page: dmp_*; the two-part builds' tables alone) */
+#ifndef HYB_MULTI
+#error "HYB_DUMP: the two-part builds only"
+#endif
+#define G_DU_ROW G_DUMP,
+#define G_DU_N 1
+#define G_DU_PAGE , {G_DPAT, G_DBNK, G_DALL, G_DRX, G_BACK}
+#define G_DU_PN , 5
+#define G_DU_OPEN , G_DUMP
+#define G_DU_UP , GP_MIDI
+#define G_DU_TITLE , "DUMP"
+#else
+#define G_DU_ROW
+#define G_DU_N 0
+#define G_DU_PAGE
+#define G_DU_PN
+#define G_DU_OPEN
+#define G_DU_UP
+#define G_DU_TITLE
+#endif
+#ifdef HYB_DUMP
+/* HYB_DUMP (on by default since 1.27.27; --cflag=-DHYB_DUMP=0 leaves it out, docs/dump-switch.md): the patches sent as the
+ * format's standard singles from the device (dmp_*, after patchx.c): GLO > MIDI > DUMP's PATCH (the edit buffer, at
+ * once), BANK (the bank of the patch up, the part edited's), ALL (the six user banks), a paced sender in the main loop
+ * (one filled slot every DMP_MS at most, empty slots skipped, the strip's progress line, any button cancels);
+ * SHIFT + SAVE the patch up at once; the format's bank request (type 32) answered by the paced sender; RECEIVE BANK:
+ * the bank chosen, REC asked again, then the bank upload armed for it (bu_*: singles into its slots by their program
+ * number, the end on BU_IDLE_MS without one, DMP_RX_WAIT for the first, or any button). Out on USB (plat_sysex_send).
+ * (cost, measured 1.27.14: fw_build.sh, the Bluetooth two-part build, against it with HYB_DUMP off) HYB_DUMP: flash
+ * +1,764 B (the image 579,076 -> 580,840: 724 B free in the slot, under the 2,500 B reserve), pool +48 B (dmp);
+ * .data+.bss, RAM code and .hiram the same; the main loop +6 instructions a pass while idle.
+ * The HYB_TEST_* switches are test builds only (load, emulator, comparison builds), never a release's: no costs here */
+#define DMP_MS 40u                       /* a single at most this often (267 B: ~6.7 kB/s, slow receivers keep up) */
+#define DMP_RX_WAIT 60000u               /* RECEIVE BANK armed: the first single awaited this long */
+#define DMP_ASK_MS 5000u                 /* RECEIVE BANK's question: REC again within this */
+#define DMP_PATCH 0x7Fu                  /* (dmp_go: the edit buffer) */
+static struct { uint8_t on, rx, ask, rxb, b; uint16_t u, e, n, sent; uint32_t t, t0, btn; } dmp PLAT_POOL;   /* (on: a
+                                          * dump running, slots u .. e - 1, n filled of them, sent so far; rx: RECEIVE
+                                          * BANK armed (bu.on); rxb its bank; b the dump's bank, UB_BANKS all) */
+static UI_LATE void dmp_go(uint32_t b, uint32_t req);
+static UI_LATE void dmp_rx_ask(void);
+static UI_LATE void dmp_rx_arm(void);
+static UI_LATE uint32_t dmp_vb(void);
+#endif
+#ifdef HYB_KEYNOTES                      /* (1.27.25: the first page's KEY NOTES line, under KEY LIGHTS) */
+#define G_KN_ROW G_KNOTE,
+#define G_KN_N 1
+#else
+#define G_KN_ROW
+#define G_KN_N 0
+#endif
+#if HYB_KEYHOLD                          /* (1.32.1: LOOK & FEEL's last line, HOLD MODE) */
+#define G_HM_ROW G_HOLDM,
+#define G_HM_N 1
+#else
+#define G_HM_ROW
+#define G_HM_N 0
+#endif
+#ifdef HYB_MCOMP_TGT
+#define G_MC_ROW G_MCTG,                 /* (1.30.6: AUDIO's MCOMP, after USB LEVEL) */
+#define G_MC_N 1
+#else
+#define G_MC_ROW
+#define G_MC_N 0
+#endif
+#if HYB_SYNCOUT                          /* (1.31.7: AUDIO's last line, SYNC OUT) */
+#define G_SO_ROW G_SYO,
+#define G_SO_N 1
+#else
+#define G_SO_ROW
+#define G_SO_N 0
+#endif
+#ifdef VE_CAL                            /* (1.30.7: VELOCITY's CALIBRATE line and page, HYB_VCAL alone) */
+#define G_VC_ROW G_VCAL,
+#define G_VC_N 1
+#define G_VC_PAGE , {G_VK0, G_VK1, G_VK2, G_VK3, G_VK4, G_VK5, G_VK6, G_VSKIP, G_VNORM, G_VRST, G_BACK}
+#define G_VC_PN , 11
+#define G_VC_OPEN , G_VCAL
+#define G_VC_UP , GP_VELO
+#define G_VC_TITLE , "CALIBRATE"
+#else
+#define G_VC_ROW
+#define G_VC_N 0
+#define G_VC_PAGE
+#define G_VC_PN
+#define G_VC_OPEN
+#define G_VC_UP
+#define G_VC_TITLE
+#endif
+#if HYB_BVSTACK                          /* (1.30.7: LOOK & FEEL's BLOCK VIEW line, HYB_BVSTACK alone) */
+#define G_BV_ROW G_BVIEW,
+#define G_BV_N 1
+#else
+#define G_BV_ROW
+#define G_BV_N 0
+#endif
+#if HYB_CLKLOCK_OPT                      /* (1.30.7: CLOCK's LOCK line, HYB_CLKLOCK_OPT alone; 0: the lock always on) */
+#define G_CL_ROW G_CLKL,
+#define G_CL_N 1
+#else
+#define G_CL_ROW
+#define G_CL_N 0
+#define G_CLKL G_N                       /* (no such line: G_IS_CLKL folds to 0) */
+#endif
+#define G_IS_CLKL(g) (HYB_CLKLOCK_OPT && (g) == G_CLKL)
+#if HYB_ARPOUT                           /* (1.32.0: MIDI's ARP OUT line, after CLOCK) */
+#define G_AO_ROW G_AOUT,
+#define G_AO_N 1
+#else
+#define G_AO_ROW
+#define G_AO_N 0
+#endif
+#if HYB_MTUNE                            /* (1.31.6: the first page's MASTER TUNE line, after TRANSPOSE) */
+#define G_MT_ROW G_MTUNE,
+#define G_MT_N 1
+#else
+#define G_MT_ROW
+#define G_MT_N 0
+#endif
 #ifdef HYB_VELO
-#define GLO_PMAX 16u                     /* a page's lines at most (1.18C48: AUDIO's 13; 1.19.17: 14, USB LEVEL; 1.19.32:
-                                          * the first page 15, BLOCK VIEW; 1.19.57: MIDI's 16, USB HOST) */
+#define GLO_PMAX (13u + (G_PC_N | G_MT_N)) /* a page's lines at most (1.18C48: AUDIO's 13; 1.19.17: 14, USB LEVEL; 1.19.32:
+                                          * the first page 15, BLOCK VIEW; 1.19.57: MIDI's 16, USB HOST; 1.27.32, the
+                                          * menu tidied: MULTI's 13, 14 with PART C; 1.31.6: the first page 14, MASTER TUNE) */
 #else
 #define GLO_PMAX 13u                     /* (1.19.31: the Bluetooth build's first page 12, TEMPO; 1.19.32: 13, BLOCK VIEW) */
+#endif
+#ifdef HYB_BOOTANIM                      /* (1.27.23: the first page's BOOT ANIM line) */
+#define G_BA_ROW G_BOOTA,
+#define G_BA_N 1
+#else
+#define G_BA_ROW
+#define G_BA_N 0
 #endif
 #if SY_OSC_CLEAN
 #define G_OSC_ROW G_OSC,                 /* (AUDIO's OSC; 1.19.28: none in a build without CLEAN, SY_OSC_CLEAN 0) */
@@ -7531,78 +10097,108 @@ _Static_assert(SQ_PARP == 1u << (G_SPARP - G_SPARP) && SQ_NLAT == 1u << (G_SKLAT
 #define G_OSC_N 0
 #endif
 #define G_IS_OSC(g) (SY_OSC_CLEAN && (g) == G_OSC)
+#ifdef PARTC                             /* (1.26.6: MULTI's PART C line, its page) */
+#define G_PC_ROW G_PARTC,
+#define G_PC_N 1
+#define G_PC_PAGE , {G_PCCH, G_PCWAV, G_PCPW, G_PCCUT, G_PCRES, G_PCENV, G_PCDEC, G_PCACC, G_PCVOL, G_PCSND, G_BACK}
+#define G_PC_PN , 11
+#else
+#define G_PC_ROW
+#define G_PC_N 0
+#define G_PC_PAGE
+#define G_PC_PN
+#endif
+#ifdef HYB_MULTI                         /* (1.27.32, the owner: the GLO menu tidied, the two-part builds' tables) LOOK &
+                                          * FEEL on the first page (the look and the feel: KEY LIGHTS, KEY NOTES, BLOCK
+                                          * VIEW, BOOT ANIM, ALGO KNOB, FILT KNOBS from AUDIO); MIDI > CHANNELS (A, B,
+                                          * DRUM CHANNEL); MIDI > MIDI CC (CC LIST: the list of before, CC SHOW, CC 7);
+                                          * AUDIO > VOICES (the six voice lines); CLOCK takes OFFSET and LOCK, ARP OUT
+                                          * after CLOCK. Only the tables moved: every line edits what it did */
+#define G_TIDY_PAGES , {G_KEYL, G_KN_ROW G_BV_ROW G_BA_ROW G_ALGO, G_FLT, G_HM_ROW G_BACK}, {G_ACH, G_BCH, G_DRCH, G_BACK}, \
+                     {G_CC, G_CCSH, G_VCC, G_BACK}, {G_MAXV, G_UNI, G_UNIL, G_UNIM, G_UAUTO, G_STEAL, G_BACK}
+#define G_TIDY_PN , 4 + G_BV_N + G_KN_N + G_BA_N + G_HM_N, 4, 4, 7
+#endif
 #if FM1B_BLE && defined(HYB_MULTI)       /* the Bluetooth build with two parts: the Bluetooth build's
                                           * pages, VELOCITY and MULTI after TRANSPOSE and AUDIO's voice settings as the
                                           * USB build's. 1.19.1 (a player's report): VELOCITY under TRANSPOSE, KEY
                                           * LIGHTS and AUTO SAVE above ABOUT; part B's channel (B CHANNEL) under MIDI
                                           * after CHANNEL, no longer on MULTI (1.19.1, 1.19.2: dimmed and fixed in
                                           * SINGLE; 1.19.3: SEQ B's channel there too, never dimmed). Nothing stored follows a line's place (ui.gpos is not saved) */
-static const uint8_t GLO_PAGE[GP_N][GLO_PMAX] = {{G_TEMPO, G_TR, G_VELO, G_MULTI, G_MIDI, G_UH_ROW G_BT, G_AUDIO, G_SEQ,
-                                                  G_KIT, G_KEYL, G_BVIEW, G_ALGO, G_ASAVE, G_ABOUT, G_BACK},
-                                                 {G_ACH, G_BCH, G_DRCH, G_INP, G_OUT, G_CLKP, G_CLKO, G_CLKL, G_THRU,
-                                                  G_VCC, G_CC, G_CCSH, G_PCHG, G_PANIC, G_BACK},
+static const uint8_t GLO_PAGE[GP_N][GLO_PMAX] = {{G_TEMPO, G_TR, G_MT_ROW G_VELO, G_MULTI, G_MIDI, G_UH_ROW G_BT, G_AUDIO, G_SEQ,
+                                                  G_LOOK, G_ASAVE, G_ABOUT, G_BACK},
+                                                 {G_CHS, G_INP, G_OUT, G_CLKP, G_AO_ROW G_THRU, G_CCP, G_PCHG,
+                                                  G_DU_ROW G_PANIC, G_BACK},
                                                  {G_BLE, G_SEARCH, G_FORGET, G_AUTO, G_BACK},
-                                                 {G_LAT, G_MAXV, G_UNI, G_UNIL, G_UNIM, G_UAUTO, G_STEAL, G_VOL, G_ENG,
-                                                  G_RVQ, G_OSC_ROW G_FLT, G_USBL, G_BACK},
+                                                 {G_LAT, G_VOICES, G_VOL, G_ENG, G_RVQ, G_OSC_ROW G_USBL, G_MC_ROW G_SO_ROW G_BACK},
                                                  {G_VER, G_BY, G_KOFI, G_DIAG, G_TRSD, G_BACK}, {G_IUSB, G_ITRS, G_IBT, G_BACK},
-                                                 {G_OTO, G_BACK}, {G_CLK, G_CSRC, G_BACK},
+                                                 {G_OTO, G_BACK}, {G_CLK, G_CSRC, G_TRAN, G_CLKO, G_CL_ROW G_BACK},
                                                  {G_MMODE, G_MEDIT, G_MSPLIT, G_MDYN, G_MVOI, G_MSEND, G_MVOA, G_MVOB,
-                                                  G_MVCA, G_MVCB, G_SCC, G_MWP, G_BACK},
+                                                  G_MVCA, G_MVCB, G_SCC, G_MWP, G_PC_ROW G_BACK},
                                                  {G_CH, G_OCH, G_BACK}, {G_MCHB, G_BOUT, G_BACK},
                                                  {G_SPARP, G_SKLAT, G_SRQ, G_SPCNT, G_SBASE, G_SBASEB, G_SDOUT, G_BACK},
-                                                 {G_VON, G_VFIX, G_VCRV, G_VSENS, G_VDRUM, G_VCAL, G_BACK},
-                                                 {G_VK0, G_VK1, G_VK2, G_VK3, G_VK4, G_VK5, G_VK6, G_VSKIP, G_VNORM,
-                                                  G_VRST, G_BACK}};
-static const uint8_t GLO_PN[GP_N] = {15 + G_UH_N, 15, 5, 13 + G_OSC_N, 6, 4, 2, 3, 13, 3, 3, 8, 7, 11};   /* (1.19.57: MIDI
+                                                 {G_VON, G_VFIX, G_VCRV, G_VSENS, G_VDRUM, G_VC_ROW G_BACK}
+                                                 G_VC_PAGE G_PC_PAGE G_DU_PAGE G_TIDY_PAGES};
+static const uint8_t GLO_PN[GP_N] = {12 + G_UH_N + G_MT_N, 9 + G_AO_N + G_DU_N, 5, 7 + G_OSC_N + G_MC_N + G_SO_N, 6, 4, 2, 5 + G_CL_N, 13 + G_PC_N, 3, 3,
+                                     8, 6 + G_VC_N G_VC_PN G_PC_PN G_DU_PN G_TIDY_PN};   /* (1.19.57: MIDI
                                           * 16, USB HOST; 1.19.69, the owner: TEMPO the first line, USB HOST on the
-                                          * first page above BLUETOOTH, no longer in MIDI: 16 and 15) */
+                                          * first page above BLUETOOTH, no longer in MIDI: 16 and 15; 1.26.2: CLOCK 4,
+                                          * TRANSPORT; 1.27.32, the owner: the menu tidied, G_TIDY_PAGES) */
 #elif FM1B_BLE
 static const uint8_t GLO_PAGE[GP_N][GLO_PMAX] = {{G_TEMPO, G_TR, G_MIDI, G_BT, G_AUDIO, G_KEYL, G_BVIEW, G_ALGO, G_ASAVE,
-                                                  G_SEQ, G_KIT, G_ABOUT, G_BACK},
+                                                  G_SEQ, G_ABOUT, G_BACK},
                                                  {G_CH, G_INP, G_OUT, G_CLKP, G_THRU, G_VCC, G_CC, G_PANIC, G_BACK},
                                                  {G_BLE, G_SEARCH, G_FORGET, G_AUTO, G_BACK},
                                                  {G_LAT, G_UNI, G_UNIM, G_UAUTO, G_STEAL, G_VOL, G_ENG, G_RVQ, G_BACK},
                                                  {G_VER, G_BY, G_KOFI, G_DIAG, G_TRSD, G_BACK}, {G_IUSB, G_ITRS, G_IBT, G_BACK},
                                                  {G_OCH, G_OTO, G_BACK}, {G_CLK, G_CSRC, G_BACK},
                                                  {G_SPARP, G_SKLAT, G_SRQ, G_SPCNT, G_SBASE, G_BACK}};
-static const uint8_t GLO_PN[GP_N] = {13, 9, 5, 9, 6, 4, 3, 3, 6};   /* (AUDIO: USB audio on / off left out, the platform has
+static const uint8_t GLO_PN[GP_N] = {12, 9, 5, 9, 6, 4, 3, 3, 6};   /* (AUDIO: USB audio on / off left out, the platform has
                                           * no way to refuse the USB audio stream while it runs) */
 #elif defined(HYB_MULTI)   /* the USB build with two parts: VELOCITY and MULTI after TRANSPOSE, its
                                           * page (1.19.1: the order and B CHANNEL as the Bluetooth build's) */
-static const uint8_t GLO_PAGE[GP_N][GLO_PMAX] = {{G_TEMPO, G_TR, G_VELO, G_MULTI, G_MIDI, G_AUDIO, G_SEQ, G_KIT, G_KEYL,
-                                                  G_BVIEW, G_ALGO, G_ASAVE, G_ABOUT, G_BACK},
-                                                 {G_ACH, G_BCH, G_DRCH, G_INP, G_OUT, G_CLKP, G_CLKO, G_CLKL, G_THRU,
-                                                  G_VCC, G_CC, G_CCSH, G_PCHG, G_PANIC, G_BACK},
+static const uint8_t GLO_PAGE[GP_N][GLO_PMAX] = {{G_TEMPO, G_TR, G_MT_ROW G_VELO, G_MULTI, G_MIDI, G_AUDIO, G_SEQ, G_LOOK,
+                                                  G_ASAVE, G_ABOUT, G_BACK},
+                                                 {G_CHS, G_INP, G_OUT, G_CLKP, G_AO_ROW G_THRU, G_CCP, G_PCHG,
+                                                  G_DU_ROW G_PANIC, G_BACK},
                                                  {G_BACK},
-                                                 {G_LAT, G_MAXV, G_UNI, G_UNIL, G_UNIM, G_UAUTO, G_STEAL, G_VOL, G_ENG,
-                                                  G_RVQ, G_OSC_ROW G_FLT, G_USBL, G_BACK},
+                                                 {G_LAT, G_VOICES, G_VOL, G_ENG, G_RVQ, G_OSC_ROW G_USBL, G_MC_ROW G_SO_ROW G_BACK},
                                                  {G_VER, G_BY, G_KOFI, G_DIAG, G_TRSD, G_BACK}, {G_IUSB, G_ITRS, G_BACK},
-                                                 {G_OTO, G_BACK}, {G_CLK, G_CSRC, G_BACK},
+                                                 {G_OTO, G_BACK}, {G_CLK, G_CSRC, G_TRAN, G_CLKO, G_CL_ROW G_BACK},
                                                  {G_MMODE, G_MEDIT, G_MSPLIT, G_MDYN, G_MVOI, G_MSEND, G_MVOA, G_MVOB,
-                                                  G_MVCA, G_MVCB, G_SCC, G_MWP, G_BACK},
+                                                  G_MVCA, G_MVCB, G_SCC, G_MWP, G_PC_ROW G_BACK},
                                                  {G_CH, G_OCH, G_BACK}, {G_MCHB, G_BOUT, G_BACK},
                                                  {G_SPARP, G_SKLAT, G_SRQ, G_SPCNT, G_SBASE, G_SBASEB, G_SDOUT, G_BACK},
-                                                 {G_VON, G_VFIX, G_VCRV, G_VSENS, G_VDRUM, G_VCAL, G_BACK},
-                                                 {G_VK0, G_VK1, G_VK2, G_VK3, G_VK4, G_VK5, G_VK6, G_VSKIP, G_VNORM,
-                                                  G_VRST, G_BACK}};
-static const uint8_t GLO_PN[GP_N] = {14, 15, 1, 13 + G_OSC_N, 6, 3, 2, 3, 12, 3, 3, 8, 7, 11};
+                                                 {G_VON, G_VFIX, G_VCRV, G_VSENS, G_VDRUM, G_VC_ROW G_BACK}
+                                                 G_VC_PAGE G_PC_PAGE G_DU_PAGE G_TIDY_PAGES};
+static const uint8_t GLO_PN[GP_N] = {11 + G_MT_N, 9 + G_AO_N + G_DU_N, 1, 7 + G_OSC_N + G_MC_N + G_SO_N, 6, 3, 2, 5 + G_CL_N, 12 + G_PC_N, 3, 3, 8,
+                                     6 + G_VC_N G_VC_PN G_PC_PN G_DU_PN G_TIDY_PN};   /* (1.26.2: CLOCK 4, TRANSPORT; 1.27.32: the menu tidied) */
 #else   /* the USB build (no Bluetooth): no BLUETOOTH page (GP_BT stays, out of reach), no BT port in */
 static const uint8_t GLO_PAGE[GP_N][GLO_PMAX] = {{G_TEMPO, G_TR, G_MIDI, G_AUDIO, G_KEYL, G_BVIEW, G_ALGO, G_ASAVE, G_SEQ,
-                                                  G_KIT, G_ABOUT, G_BACK},
+                                                  G_ABOUT, G_BACK},
                                                  {G_CH, G_INP, G_OUT, G_CLKP, G_THRU, G_VCC, G_CC, G_PANIC, G_BACK},
                                                  {G_BACK}, {G_LAT, G_VOL, G_ENG, G_RVQ, G_BACK},
                                                  {G_VER, G_BY, G_KOFI, G_DIAG, G_TRSD, G_BACK}, {G_IUSB, G_ITRS, G_BACK},
                                                  {G_OCH, G_OTO, G_BACK}, {G_CLK, G_CSRC, G_BACK},
                                                  {G_SPARP, G_SKLAT, G_SRQ, G_SPCNT, G_SBASE, G_BACK}};
-static const uint8_t GLO_PN[GP_N] = {12, 9, 1, 5, 6, 3, 3, 3, 6};
+static const uint8_t GLO_PN[GP_N] = {11, 9, 1, 5, 6, 3, 3, 3, 6};
 #endif
 #ifdef HYB_MULTI
+#ifdef PARTC
+#define G_PC_OPEN , G_PARTC
+#define G_PC_UP , GP_MULTI
+#define G_PC_TITLE , "PART C"
+#else
+#define G_PC_OPEN
+#define G_PC_UP
+#define G_PC_TITLE
+#endif
 static const uint8_t GLO_OPEN[GP_N] = {G_NONE, G_MIDI, G_BT, G_AUDIO, G_ABOUT, G_INP, G_OUT, G_CLKP, G_MULTI, G_ACH,
-                                       G_BCH, G_SEQ, G_VELO, G_VCAL};
-static const uint8_t GLO_UP[GP_N] = {GP_TOP, GP_TOP, GP_TOP, GP_TOP, GP_TOP, GP_MIDI, GP_MIDI, GP_MIDI, GP_TOP, GP_MIDI,
-                                     GP_MIDI, GP_TOP, GP_TOP, GP_VELO};
+                                       G_BCH, G_SEQ, G_VELO G_VC_OPEN G_PC_OPEN G_DU_OPEN, G_LOOK, G_CHS, G_CCP, G_VOICES};
+static const uint8_t GLO_UP[GP_N] = {GP_TOP, GP_TOP, GP_TOP, GP_TOP, GP_TOP, GP_MIDI, GP_MIDI, GP_MIDI, GP_TOP, GP_CHS,
+                                     GP_CHS, GP_TOP, GP_TOP G_VC_UP G_PC_UP G_DU_UP, GP_TOP, GP_MIDI, GP_MIDI, GP_AUDIO};
 static const char *const GLO_TITLE[GP_N] = {"GLOBAL", "MIDI", "BLUETOOTH", "AUDIO", "ABOUT", "MIDI IN", "MIDI OUT",
-                                            "CLOCK", "MULTI", "A CHANNEL", "B CHANNEL", "SEQ", "VELOCITY", "CALIBRATE"};
+                                            "CLOCK", "MULTI", "A CHANNEL", "B CHANNEL", "SEQ", "VELOCITY"
+                                            G_VC_TITLE G_PC_TITLE G_DU_TITLE, "LOOK & FEEL", "CHANNELS", "MIDI CC", "VOICES"};
 #else
 static const uint8_t GLO_OPEN[GP_N] = {G_NONE, G_MIDI, G_BT, G_AUDIO, G_ABOUT, G_INP, G_OUT, G_CLKP, G_SEQ};   /* the
                                           * line that opens a page */
@@ -7613,14 +10209,16 @@ static const char *const GLO_TITLE[GP_N] = {"GLOBAL", "MIDI", "BLUETOOTH", "AUDI
 #endif
 #ifdef HYB_MULTI
 #define G_CH_NAME "IN"                   /* (1.19.4: A CHANNEL's page: IN (the channel listened to), OUT (OUT CHANNEL's)) */
+#define G_CC_NAME "CC LIST"              /* (1.27.32: MIDI > MIDI CC's line that opens the list) */
 #define G_OCH_NAME "OUT"
 #else
 #define G_CH_NAME "CHANNEL"
+#define G_CC_NAME "MIDI CC"
 #define G_OCH_NAME "CHANNEL"
 #endif
 static const char *const G_NAME[G_N] = {"", "TRANSPOSE", "MIDI", "BLUETOOTH", "AUDIO", "BACK", G_CH_NAME, "THRU",
                                         "MODE", "PANIC", "BLUETOOTH", "SEARCH", "FORGET", "AUTO CONNECT", "LATENCY",
-                                        "MIDI CC", "KEY LIGHTS", "ABOUT", APP_NAME " " HYB_VERSION HYB_RVTAG HYB_EDITION,
+                                        G_CC_NAME, "KEY LIGHTS", "ABOUT", APP_NAME " " HYB_VERSION HYB_RVTAG HYB_EDITION,
                                         "BY J0KERPACK", "KO-FI.COM/J0KERPACK", "DIAGNOSIS", "TRS IN", "SYNTH VOL", "CC 7", "IN PORTS", "OUT",
                                         "CLOCK", "USB", "TRS", "BLUETOOTH", G_OCH_NAME, "PORTS", "SOURCE", "DRUM KIT",
                                         "ENGINE", "AUTO SAVE", "REVERB",
@@ -7635,14 +10233,49 @@ static const char *const G_NAME[G_N] = {"", "TRANSPOSE", "MIDI", "BLUETOOTH", "A
                                         "ALLOC", "MAX VOICES", "UNI MAX SINGLE", "UNI MAX MULTI", "MONO UNI MAX",
                                         "UNISON AUTO", "STEAL",
                                         "VOL A", "VOL B", "VOL A CC", "VOL B CC", "OSC", "FILT KNOBS",
-                                        "VELOCITY", "VELOCITY", "FIXED", "CURVE", "SENSITIVITY", "DRUM ACC", "CALIBRATE",
+                                        "VELOCITY", "VELOCITY", "FIXED", "CURVE", "SENSITIVITY", "DRUM ACC",
+#ifdef VE_CAL
+                                        "CALIBRATE",
                                         "C#5", "D5", "D#5", "E5", "F5", "F#5", "G5", "CHECK", "RESET", "SKIP KEY",
-                                        "DRUM CHANNEL", "OUT", "A CHANNEL", "B CHANNEL", "CLK OFFSET",
-                                        "CLK LOCK", "USB LEVEL", "PROG CHG", "CC SHOW", "SPLIT CC", "MOD WHEEL",
+#endif
+                                        "DRUM CHANNEL", "OUT", "A CHANNEL", "B CHANNEL", "OFFSET",
+#if HYB_CLKLOCK_OPT
+                                        "LOCK",
+#endif
+                                        "USB LEVEL", "PROG CHG", "CC SHOW", "SPLIT CC", "MOD WHEEL",
+#if HYB_ARPOUT
+                                        "ARP OUT",
+#endif
+                                        "LOOK & FEEL", "CHANNELS", "MIDI CC", "VOICES",
 #elif FM1B_BLE
                                         "UNISON MAX", "MONO UNI MAX", "UNISON AUTO", "STEAL",
 #endif
-                                        "ALGO KNOB", "TEMPO", "BLOCK VIEW", "USB HOST",
+                                        "ALGO KNOB", "TEMPO", "BLOCK VIEW", "USB HOST", "TRANSPORT",
+#if HYB_MTUNE
+                                        "MASTER TUNE",
+#endif
+#if HYB_SYNCOUT
+                                        "SYNC OUT",
+#endif
+#ifdef HYB_BOOTANIM
+                                        "BOOT ANIM",
+#endif
+#ifdef HYB_KEYNOTES
+                                        "KEY NOTES",
+#endif
+#if HYB_KEYHOLD
+                                        "HOLD MODE",
+#endif
+#ifdef HYB_MCOMP_TGT
+                                        "MCOMP",
+#endif
+#ifdef PARTC
+                                        "PART C", "CHANNEL", "WAVE", "PULSE WIDTH", "CUTOFF", "RESONANCE", "ENV MOD",
+                                        "DECAY", "ACCENT", "LEVEL", "SEND",
+#endif
+#ifdef HYB_DUMP
+                                        "DUMP", "PATCH", "BANK", "ALL", "RECEIVE BANK",
+#endif
                                         };
 static UI_LATE uint32_t glo_page_of(uint32_t g)   /* the page line g opens (GP_TOP: none) */
 {
@@ -7683,7 +10316,7 @@ static void set_touch(void) { ui.glo_t = plat_ms() | 1u; }   /* a global setting
                                           * ON: GLO_SAVE_MS later, app_frame), as before 1.19.46 */
 static UI_SMALL void glo_touch_v(uint32_t f) { if (ui.view == V_GLO) glo_touch_f(f); else set_touch(); }   /* (the tempo,
                                           * Bluetooth: GLO's own when changed there) */
-#ifdef HYB_VELO
+#ifdef VE_CAL
 /* GLO > VELOCITY > CALIBRATE (1.18C26; a guide after 1.18C30): the top row's keys (C#5 .. G5, no converter: the LED-line
  * probe's peak, latched for each press by fm1-base's lib/touch.c, the same peak its note plays) given ends of their
  * own, one key at a time, the strip saying what to do:
@@ -7994,9 +10627,16 @@ static int glo_save(int all)
     if (m & GA_BASE) s.sqb_base = set.sqb_base;
     s.mx_vcc[0] = set.mx_vcc[0];         /* (VOL A / B CC) */
     s.mx_vcc[1] = set.mx_vcc[1];
-    s.mig = (uint8_t)((s.mig & ~MW_AONLY) | (set.mig & MW_AONLY));   /* (1.19.69: MULTI > MOD WHEEL; the migrations'
+    s.mig = (uint8_t)((s.mig & ~(MW_AONLY | TR_OFF | BA_MASK | KN_MASK | HM_MASK)) | (set.mig & (MW_AONLY | TR_OFF | BA_MASK | KN_MASK | HM_MASK)));   /* (1.19.69: MULTI > MOD
+                                          * WHEEL; 1.26.2: CLOCK > TRANSPORT; the migrations'
                                           * bits as loaded) */
     if (m & GA_TP) s.tempo = tp_run;     /* (1.18: the global tempo, the one running) */
+#if HYB_MTUNE
+    s.mtune = set.mtune;                 /* (1.31.6: MASTER TUNE, in the launcher's padding) */
+#endif
+#if HYB_SYNCOUT
+    s.syo = set.syo;                     /* (1.31.7: SYNC OUT, there too) */
+#endif
     s.osc_ok = OSC_V1;                   /* (1.18C22: OSC) */
     s.osc_cl = set.osc_cl;
     s.flt_sm = set.flt_sm;               /* (FILT KNOBS, in OSC's padding) */
@@ -8015,6 +10655,7 @@ static int glo_save(int all)
     for (k = 0; k < 128u; k++) s.cm[k] = set.cm[k];
     s.cs_off = set.cs_off;               /* (1.19.48: CC SHOW, in the map's padding) */
     s.scc = set.scc;                     /* (1.19.55: SPLIT CC, the same) */
+    s.sw = set.sw;                       /* (1.27.5: SWING SRC, SWING, the same) */
     if (m & GA_VOL) {
         pv_keep();                       /* (1.19.7: VOL A / B) */
         s.pv_st[0] = set.pv_st[0];
@@ -8026,6 +10667,12 @@ static int glo_save(int all)
     s.ak = set.ak;                       /* (1.19.30: ALGO KNOB, PLAY mode's MASTER) */
     s.mk = set.mk;
     s.bv = set.bv;                       /* (1.19.32: BLOCK VIEW) */
+#ifdef HYB_MASTERFX
+    if (all) mf_put(&s);                 /* (1.27.25: MASTER FX, changed outside GLO: with SAVE's all, else as stored) */
+#ifdef HYB_MCOMP_TGT
+    else mf_tput(&s);                    /* (1.30.6: MCOMP, a GLO value: with every GLO save) */
+#endif
+#endif
     return store_save(OBJ_SETTINGS, &s, sizeof s);
 }
 
@@ -8238,7 +10885,12 @@ static const char *const EN_NAME[EN_N] = {"SYNTH+DRUMS", "DRUMS ONLY", "MIDI ONL
                                           * and the strip, short: EN_SHORT, as HOME's tile) */
 static const char *const EN_SHORT[EN_N] = {"ALL", "DRUMS", "MIDI"};
 #ifdef HYB_MULTI
-static const char *const MX_NAME[SY_M_N] = {"SINGLE", "LAYER", "SPLIT", "CHANNELS"};   /* MODE (SY_M_*) */
+#define MX_NM (SY_M_N + (HYB_MIDIPART ? 1u : 0u))   /* (1.32.0) MODE's choices: SINGLE+MIDI only with HYB_MIDIPART */
+static const char *const MX_NAME[MX_NM] = {"SINGLE", "LAYER", "SPLIT", "CHANNELS",
+#if HYB_MIDIPART
+                                          "SINGLE+MIDI"
+#endif
+                                          };   /* MODE (SY_M_*; 1.27.11: SY_M_N SINGLE+MIDI, MB_MODE) */
 #endif
 #ifdef HYB_MULTI
 #define GV_BASE(g) (*((g) == G_SBASEB ? &set.sqb_base : &set.sq_base))   /* (GLO > SEQ's BASE A / B) */
@@ -8252,23 +10904,42 @@ static UI_LATE uint32_t ub_lidx(uint32_t c);
 static UI_LATE void ub_fix_name(uint32_t i, char *t, const char *none);
 static UI_LATE uint32_t gv_n(uint32_t g)
 {
+#ifdef HYB_DUMP
+    if (g == G_DRX) return UB_BANKS;     /* (RECEIVE BANK: A .. F) */
+#endif
     if (g == G_ALGO) return ub_ln();     /* (1.19.30: ALGO KNOB, the USER knobs' list with TEMPO for its NONE) */
     if (g == G_TEMPO) return 128u;       /* (1.19.31: the tempo's byte 0 .. 127, 63 .. 190 BPM, ARP > GROOVE's knob) */
     if (g == G_RVQ || g == G_SPCNT) return 3u;   /* (REVERB: FULL, HALF, AUTO; PRECOUNT: OFF, 1 BAR, 2 BARS) */
     if (g == G_SBASE || g == G_SBASEB) return SQ_BASE_HI - SQ_BASE_LO + 2u;   /* (GLO > SEQ's BASE NOTE: OFF, C1 .. C7) */
 #ifdef HYB_MULTI
-    if (g == G_MMODE) return SY_M_N;
+#ifdef PARTC
+    if (g >= G_PCCH && g <= G_PCSND) return g == G_PCCH ? 17u : g == G_PCWAV ? 2u : 128u;   /* (OFF, 1 .. 16; SAW, PULSE) */
+#endif
+    if (g == G_MMODE) return MX_NM;
     if (g == G_MEDIT) return 2u;
     if (g == G_MSPLIT) return 128u;
     if (g == G_CH || g == G_MCHB) return 18u;   /* (1.19.4: the INs, OFF, OMNI, 1 .. 16) */
     if (g == G_DRCH || g == G_OCH || g == G_BOUT) return 17u;   /* (OFF, 1 .. 16) */
+#if HYB_MTUNE
+    if (g == G_MTUNE) return MT_LO + MT_HI + 1u;   /* (415.0 .. 466.0 in half hertz) */
+#endif
     if (g == G_CLKO) return 2u * CK_OFS_MAX + 1u;   /* (-50 .. +50 ms) */
     if (g == G_MVOI) return SY_MAX_VOICES - 1u;   /* (part A's 1 .. 15) */
     if (g == G_MSEND) return MX_SEND_PATCH + 1u;   /* (PATCH, 0 .. 127) */
     if (g == G_MDYN || g == G_UAUTO || g == G_STEAL) return 2u;
     if (g == G_MVCA || g == G_MVCB) return 121u;   /* (OFF, 0 .. 119) */
     if (g == G_MVOA || g == G_MVOB) return 128u;   /* (VOL A / B 0 .. 127) */
-    if (G_IS_OSC(g) || g == G_FLT || g == G_USBL || g == G_PCHG || g == G_MWP) return 2u;   /* (ORIGINAL, CLEAN /
+#ifdef HYB_MCOMP_TGT
+    if (g == G_MCTG) return 2u;          /* (1.30.6: ALL, DRUMS) */
+#endif
+    if (G_IS_OSC(g) || g == G_FLT || g == G_USBL || g == G_PCHG || g == G_MWP
+#if HYB_ARPOUT
+        || g == G_AOUT
+#endif
+#if HYB_SYNCOUT
+        || g == G_SYO
+#endif
+        ) return 2u;   /* (ORIGINAL, CLEAN /
                                           * SMOOTH; KNOB, FIXED; OFF, RX; A+B, A) */
     if (g == G_VFIX) return 127u;        /* (VELOCITY's FIXED 1 .. 127, CURVE, SENSITIVITY -5 .. +5) */
     if (g == G_VCRV) return VC_N;
@@ -8290,29 +10961,48 @@ static UI_LATE uint32_t gv_n(uint32_t g)
 }
 static UI_LATE uint32_t gv_get(uint32_t g)
 {
+#ifdef HYB_DUMP
+    if (g == G_DRX) return dmp.rxb;
+#endif
     if (g == G_ALGO) return set.ak == AK_TEMPO ? 0u : ub_lidx(set.ak);
     if (g == G_TEMPO) return tp_run ? tp_run - 1u : shadow[TP_BYTE];   /* (the tempo running, as HOME's BPM tile:
                                           * the internal one, also while an external clock leads) */
     if (g == G_RVQ) return RVQ_Q(set.rv_q) - RVQ_FULL;
     if (g == G_SPCNT) return SQ_PCB;
     if (g == G_SBASE || g == G_SBASEB) return GV_BASE(g) ? GV_BASE(g) - SQ_BASE_LO + 1u : 0u;
+#ifdef PARTC
+    if (g == G_PCCH) return sy_pc_par.ch;
+    if (g > G_PCCH && g <= G_PCSND) return ((const uint8_t *)&sy_pc_par)[g - G_PCWAV];   /* (sy_pc_par_t's order) */
+#endif
 #ifdef HYB_MULTI
-    if (g == G_MMODE) return set.mx_mode;
+    if (g == G_MMODE) return MB_MODE ? SY_M_N : set.mx_mode;
     if (G_IS_OSC(g)) return set.osc_cl;
     if (g == G_FLT) return set.flt_sm;
     if (g == G_USBL) return (set.ck_fl & CK_FL_USBFIX) != 0u;
+#ifdef HYB_MCOMP_TGT
+    if (g == G_MCTG) return mf_tg;
+#endif
+#if HYB_SYNCOUT
+    if (g == G_SYO) return set.syo;
+#endif
     if (g == G_PCHG) return PC_RX();
+#if HYB_ARPOUT
+    if (g == G_AOUT) return AO_SET != 0u;
+#endif
     if (g == G_SCC) return set.scc;      /* (1.19.55: BOTH, PART A, PART B; gv_n's 3) */
     if (g == G_MWP) return MW_A1();      /* (1.19.69: A+B, A) */
     if (g == G_VFIX) return set.ve_fix - 1u;
     if (g == G_VCRV) return set.ve_crv;
     if (g == G_VSENS) return (uint32_t)(set.ve_sens + VE_SENS_MAX);
-    if (g == G_MEDIT) return ed_part;
+    if (g == G_MEDIT) return ed_part | mb_on;
     if (g == G_MSPLIT) return set.mx_split;
     if (g == G_CH) return set.mo & MO_AINOFF ? 0u : set.midi_ch + 1u;   /* (1.19.4: OFF, OMNI, 1 .. 16) */
     if (g == G_MCHB) return set.mo & MO_BOMNI ? 1u : set.mx_chb ? set.mx_chb + 1u : 0u;
     if (g == G_OCH) return set.mo & MO_AOFF ? 0u : set.out_ch + 1u;   /* (OFF, 1 .. 16) */
     if (g == G_BOUT) return (set.mo & MO_B) - 1u;
+#if HYB_MTUNE
+    if (g == G_MTUNE) return (uint32_t)(set.mtune + MT_LO);
+#endif
     if (g == G_CLKO) return (uint32_t)(set.ck_ofs + CK_OFS_MAX);
     if (g == G_DRCH) return set.dr_ch;
     if (g == G_MVOI) return set.mx_nva - 1u;
@@ -8352,8 +11042,26 @@ static UI_LATE void sq_show(uint32_t i);
 #endif
 static UI_LATE void edit_set(uint32_t by, uint32_t v, uint32_t now);
 static int32_t knob_steps(uint32_t k, int32_t e);
+#ifdef PARTC
+static UI_LATE void pc_gset(uint32_t g, uint32_t i)   /* (1.26.6) main loop: a PART C line set (the audio interrupt takes
+                                          * it at its next block); CHANNEL: Part C on / off (sy_pc_enable) */
+{
+    if (g == G_PCCH) {
+        if (i != sy_pc_par.ch) {
+            sy_pc_par.ch = (uint8_t)(i > 16u ? 16u : i);
+            sy_pc_enable(&M, i != 0u);   /* (OFF: its note let go, the engine's hook given back once silent) */
+        }
+        if (i && set.mx_mode != SY_M_SINGLE) app_say("PART C", "MIDI IN ONLY");   /* (SEQ B plays part B here) */
+    } else ((uint8_t *)&sy_pc_par)[g - G_PCWAV] = (uint8_t)(i & 127u);
+    glo_touch();                         /* (a change in GLO as any: nothing of Part C is stored, so the settings'
+                                          * object stays as it was and is not written, store_same) */
+}
+#endif
 static UI_SMALL UI_LATE void gv_set(uint32_t g, uint32_t i)
 {
+#ifdef HYB_DUMP
+    if (g == G_DRX) { dmp.rxb = (uint8_t)(i < UB_BANKS ? i : 0u); dmp.ask = 0; return; }   /* (not stored) */
+#endif
     if (g == G_ALGO) {                   /* (1.19.30) ALGO KNOB: the next turn of ALGO takes it (ak_p) */
         set.ak = (uint8_t)(i ? ub_lcode(i) : AK_TEMPO);
         ub_fill();
@@ -8390,6 +11098,14 @@ static UI_SMALL UI_LATE void gv_set(uint32_t g, uint32_t i)
         glo_touch();
         return;
     }
+#if HYB_MTUNE
+    if (g == G_MTUNE) {                  /* (1.31.6) MASTER TUNE: both parts' next block, the notes sounding too */
+        set.mtune = (int8_t)((int32_t)i - MT_LO);
+        osc_apply();
+        glo_touch();
+        return;
+    }
+#endif
     if (g == G_SCC) {                    /* (1.19.55) SPLIT CC: the audio interrupt reads it at the next controller */
         set.scc = (uint8_t)(i <= SCC_B ? i : 0u);
         glo_touch();
@@ -8400,11 +11116,37 @@ static UI_SMALL UI_LATE void gv_set(uint32_t g, uint32_t i)
         glo_touch();
         return;
     }
+#if HYB_ARPOUT
+    if (g == G_AOUT) {                   /* (1.27.6) ARP OUT: OFF, ON. ON: the hook set (the engine calls it from its
+                                          * next arpeggiator note); OFF: the bit alone, the hook's next call ends the
+                                          * notes sent and clears it (ao_note) */
+        set.ck_fl = (uint8_t)(i ? set.ck_fl | CK_FL_AOUT : set.ck_fl & ~CK_FL_AOUT);
+        if (i) sy_arp_out = ao_note;
+        glo_touch();
+        return;
+    }
+#endif
     if (g == G_PCHG) {                   /* (1.19.28) PROG CHG: OFF, RX */
         set.ck_fl = (uint8_t)(i ? set.ck_fl & ~CK_FL_PCOFF : set.ck_fl | CK_FL_PCOFF);
         glo_touch();
         return;
     }
+#ifdef HYB_MCOMP_TGT
+    if (g == G_MCTG) {                   /* (1.30.6) MCOMP: MASTER COMP's target (the audio interrupt glides over) */
+        mf_tg = (uint8_t)(i ? MC_DRUMS : MC_ALL);
+        mf_apply();
+        glo_touch();
+        return;
+    }
+#endif
+#if HYB_SYNCOUT
+    if (g == G_SYO) {                    /* (1.31.7) SYNC OUT: the next block takes it (no pulse left from before) */
+        so_h = so_left = 0;
+        set.syo = (uint8_t)(i != 0u);
+        glo_touch();
+        return;
+    }
+#endif
     if (g == G_USBL) {                   /* (1.19.17) USB LEVEL: the platform's next block takes it */
         set.ck_fl = (uint8_t)(i ? set.ck_fl | CK_FL_USBFIX : set.ck_fl & ~CK_FL_USBFIX);
         plat_usb_audio_full(i != 0u);
@@ -8439,6 +11181,9 @@ static UI_SMALL UI_LATE void gv_set(uint32_t g, uint32_t i)
         glo_touch();
         return;
     }
+#endif
+#ifdef PARTC
+    if (g >= G_PCCH && g <= G_PCSND) { pc_gset(g, i); return; }   /* (1.26.6: not stored, no glo_touch) */
 #endif
 #ifdef HYB_MULTI
     if (g == G_MVOA || g == G_MVOB) {    /* (1.19.7: VOL A / B, as SHIFT + ALGO sets them) */
@@ -8502,18 +11247,30 @@ static UI_SMALL UI_LATE void gv_set(uint32_t g, uint32_t i)
         return;
     }
     if (g >= G_MMODE && g <= G_MSEND) {  /* MULTI (the engine takes it at its next block) */
-        if (g == G_MEDIT) { part_edit(i); return; }   /* (not saved: the part edited) */
-        if (g == G_MMODE && i != set.mx_mode) {
+        if (g == G_MEDIT) { part_edit(i); return; }   /* (not saved: the part edited; 1.27.11: SINGLE+MIDI the MIDI
+                                          * part) */
+        if (g == G_MMODE && i != gv_get(G_MMODE)) {
+            if (mb_on) part_edit(0);     /* (1.27.11: the MIDI part left first, its notes off on B's OUT) */
             all_off_both();             /* (the keys' and HOLD's: the voices change hands) */
             set.mx_mode = (uint8_t)(i < SY_M_N ? i : SY_M_SINGLE);
+            set.ck_fl = (uint8_t)(i == SY_M_N ? set.ck_fl | CK_FL_MIDIB : set.ck_fl & ~CK_FL_MIDIB);   /* (1.27.11:
+                                          * SINGLE+MIDI, SINGLE with the bit; HYB_MIDIPART 0: a mode chosen drops
+                                          * the stored bit) */
             if (set.mx_mode == SY_M_LAYER) hold_o = hold_on;   /* (1.16: LAYER's one HOLD: the part edited's) */
             if (set.mx_mode == SY_M_SINGLE) part_edit(0);   /* (SINGLE: part A alone, edited. 1.19.3: SEQ B
                                           * runs on, MIDI only; the voices are new, multi_setup) */
+            if (SQ_BHID) {               /* (1.27.11: plain SINGLE: SEQ B stops, its page no longer shown) */
+                sq_on_i(1, 0);
+                if (sq_mi) sq_show(0);
+            }
             home_sig[0] = home_sig[1] = 0;
             ui.d_lcd = 1;
         } else if (g == G_MSPLIT) set.mx_split = (uint8_t)(i & 127u);
         else if (g == G_MCHB) {
             if (!ed_part) hold_park_end();   /* (1.15: B's held notes out on the channel left: off) */
+#if HYB_KEYHOLD
+            kh.rq |= 2u;
+#endif
             ev_put(0xB0u | (set.mx_chb ? set.mx_chb - 1u : 0u), 123u, 0u);   /* (B's notes on the channel left: off) */
             set.mx_chb = (uint8_t)(i > 1u ? i - 1u : 0u);   /* (1.19.4: OFF, OMNI (MO_BOMNI, mx_chb 0), 1 .. 16) */
             set.mo = (uint8_t)((set.mo & ~MO_BOMNI) | (i == 1u ? MO_BOMNI : 0u));
@@ -8573,6 +11330,9 @@ static UI_SMALL UI_LATE void gv_set(uint32_t g, uint32_t i)
 static UI_SMALL UI_LATE void gv_text(uint32_t g, uint32_t i, char *t)
 {
     static const char *const LAT[3] = {"LOW 14", "MED 16", "HIGH 16"};   /* (codes LAT_LOW..LAT_HIGH) */
+#ifdef HYB_DUMP
+    if (g == G_DRX) { const char s[2] = {(char)(UB_L0 + i), 0}; text_cat(t, s); return; }
+#endif
     if (g == G_RVQ) { text_cat(t, i == 2u ? "AUTO" : i ? RVQ_HNAME : RVQ_FNAME); return; }
     if (g == G_SBASE || g == G_SBASEB) { if (i) note_text(i + SQ_BASE_LO - 1u, t); else text_cat(t, "OFF"); return; }
     if (g == G_SPCNT) { text_cat(t, i == 2u ? "2 BARS" : i ? "1 BAR" : "OFF"); return; }
@@ -8586,7 +11346,12 @@ static UI_SMALL UI_LATE void gv_text(uint32_t g, uint32_t i, char *t)
         put_sint(t + text_len(t), (int32_t)(set.mx_maxv && set.mx_maxv < c ? set.mx_maxv : c), 0);
         return;
     }
-    if (g == G_MMODE) { text_cat(t, MX_NAME[i < SY_M_N ? i : 0u]); return; }
+#ifdef PARTC
+    if (g == G_PCCH) { if (i) put_sint(t, (int32_t)i, 0); else text_cat(t, "OFF"); return; }
+    if (g == G_PCWAV) { text_cat(t, i ? "PULSE" : "SAW"); return; }
+    if (g > G_PCWAV && g <= G_PCSND) { put_sint(t, (int32_t)i, 0); return; }
+#endif
+    if (g == G_MMODE) { text_cat(t, MX_NAME[i < MX_NM ? i : 0u]); return; }
     if (g == G_MEDIT) { text_cat(t, i ? "PART B" : "PART A"); return; }
     if (g == G_MSPLIT) { text_cat(t, "B < "); note_text(i, t); return; }
     if (g == G_CH || g == G_MCHB) {      /* (1.19.4: the INs, OFF, OMNI, 1 .. 16) */
@@ -8594,6 +11359,14 @@ static UI_SMALL UI_LATE void gv_text(uint32_t g, uint32_t i, char *t)
         return;
     }
     if (g == G_DRCH || g == G_OCH || g == G_BOUT) { if (i) put_sint(t, (int32_t)i, 0); else text_cat(t, "OFF"); return; }
+#if HYB_MTUNE
+    if (g == G_MTUNE) {                  /* ("432.5 HZ") */
+        i += 880u - MT_LO;
+        put_sint(t, (int32_t)(i >> 1), 0);
+        text_cat(t, i & 1u ? ".5 HZ" : ".0 HZ");
+        return;
+    }
+#endif
     if (g == G_CLKO) { put_sint(t, (int32_t)i - CK_OFS_MAX, i != CK_OFS_MAX); text_cat(t, " MS"); return; }
     if (g == G_MVOI) {                   /* ("A 8 B 8") */
         text_cat(t, "A "); put_sint(t + text_len(t), (int32_t)i + 1, 0);
@@ -8607,7 +11380,16 @@ static UI_SMALL UI_LATE void gv_text(uint32_t g, uint32_t i, char *t)
     if (g == G_MVOA || g == G_MVOB) { put_sint(t, (int32_t)i, 0); return; }
     if (G_IS_OSC(g) || g == G_FLT) { text_cat(t, !i ? "ORIGINAL" : G_IS_OSC(g) ? "CLEAN" : "SMOOTH"); return; }
     if (g == G_USBL) { text_cat(t, i ? "FIXED" : "KNOB"); return; }
+#ifdef HYB_MCOMP_TGT
+    if (g == G_MCTG) { text_cat(t, i ? "DRUMS" : "ALL"); return; }
+#endif
     if (g == G_PCHG) { text_cat(t, i ? "RX" : "OFF"); return; }
+#if HYB_ARPOUT
+    if (g == G_AOUT) { text_cat(t, i ? "ON" : "OFF"); return; }
+#endif
+#if HYB_SYNCOUT
+    if (g == G_SYO) { text_cat(t, i ? "ON" : "OFF"); return; }
+#endif
     if (g == G_SCC) { text_cat(t, i == SCC_B ? "PART B" : i ? "PART A" : "BOTH"); return; }
     if (g == G_MWP) { text_cat(t, i ? "A" : "A+B"); return; }
     if (g == G_VFIX) { put_sint(t, (int32_t)i + 1, 0); return; }
@@ -8641,10 +11423,29 @@ static UI_SMALL UI_LATE void gv_text(uint32_t g, uint32_t i, char *t)
 }
 static UI_LATE int glo_value(uint32_t g)         /* a value with its list */
 {
+#ifdef HYB_DUMP
+    if (g == G_DRX) return !dmp.rx;      /* (armed: no list, REC on it nothing; any button ends it) */
+#endif
 #ifdef HYB_MULTI
     if ((g >= G_MMODE && g <= G_MVCB) || G_IS_OSC(g) || g == G_FLT || g == G_VFIX || g == G_VCRV || g == G_VSENS || g == G_DRCH
-        || g == G_BOUT || g == G_CLKO || g == G_USBL || g == G_PCHG || g == G_SCC || g == G_MWP)
+        || g == G_BOUT || g == G_CLKO || g == G_USBL || g == G_PCHG || g == G_SCC || g == G_MWP
+#if HYB_ARPOUT
+        || g == G_AOUT
+#endif
+#ifdef HYB_MCOMP_TGT
+        || g == G_MCTG
+#endif
+#if HYB_MTUNE
+        || g == G_MTUNE
+#endif
+#if HYB_SYNCOUT
+        || g == G_SYO
+#endif
+        )
         return 1;
+#ifdef PARTC
+    if (g >= G_PCCH && g <= G_PCSND) return 1;
+#endif
 #elif FM1B_BLE
     if (g >= G_UNI && g <= G_STEAL) return 1;
 #endif
@@ -8655,6 +11456,11 @@ static UI_LATE int glo_value(uint32_t g)         /* a value with its list */
 
 static UI_LATE UI_SMALL void glo_val(uint32_t g, char *v)   /* a line's value ("" none) */
 {
+#ifdef HYB_DUMP
+    if (g == G_DUMP) { text_cat(v, dmp.on ? "SENDING" : dmp.rx ? "RECEIVING" : ""); return; }
+    if (g == G_DBNK) { gv_text(G_DRX, dmp_vb(), v); return; }
+    if (g == G_DRX && dmp.rx) { gv_text(G_DRX, dmp.rxb, v); text_cat(v, " ARMED"); return; }
+#endif
 #ifdef HYB_SHIMMER
     if (g == G_RVQ && shx_forced()) { text_cat(v, RVQ_HNAME " SHIMMER"); return; }   /* (part A's patch: HALF
                                           * whatever REVERB says) */
@@ -8671,7 +11477,13 @@ static UI_LATE UI_SMALL void glo_val(uint32_t g, char *v)   /* a line's value ("
         return;
     }
 #ifdef HYB_MULTI
-    if (g == G_MULTI) { text_cat(v, MX_NAME[set.mx_mode < SY_M_N ? set.mx_mode : 0u]); return; }   /* (its page's summary) */
+    if (g == G_MULTI) { text_cat(v, MX_NAME[gv_get(G_MMODE)]); return; }   /* (its page's summary) */
+#ifdef PARTC
+    if (g == G_PARTC) {                  /* (1.26.6: "OFF", "CH 3") */
+        if (sy_pc_par.ch) { text_cat(v, "CH "); put_sint(v + 3, sy_pc_par.ch, 0); } else text_cat(v, "OFF");
+        return;
+    }
+#endif
     if (g == G_ACH || g == G_BCH) {      /* (1.19.4: "OMNI>1": IN > OUT) */
         gv_text(g == G_ACH ? G_CH : G_MCHB, gv_get(g == G_ACH ? G_CH : G_MCHB), v);
         text_cat(v, ">");
@@ -8688,6 +11500,7 @@ static UI_LATE UI_SMALL void glo_val(uint32_t g, char *v)   /* a line's value ("
     }
     if (g == G_VON) { text_cat(v, set.ve_fl & VE_OFF ? "OFF" : "ON"); return; }
     if (g == G_VDRUM) { text_cat(v, set.ve_fl & VE_DRUM ? "VELOCITY" : "RAW"); return; }
+#ifdef VE_CAL
     if (g == G_VCAL) {                   /* (the keys with ends of their own: "NONE", "3 KEYS") */
         uint32_t k, n = 0;
         for (k = 0; k < VE_NTOP; k++) n += set.ve_hi[k] != 0;
@@ -8697,6 +11510,7 @@ static UI_LATE UI_SMALL void glo_val(uint32_t g, char *v)   /* a line's value ("
     }
     if ((g >= G_VK0 && g <= G_VK6) || g == G_VNORM || g == G_VSKIP) { vg_line(g, v); return; }   /* (CALIBRATE) */
 #endif
+#endif
     if (g == G_TEMPO && TP_EXT()) {      /* (1.19.59) under an external clock its tempo, marked */
         put_sint(v, (int32_t)tp_show(), 0);
         text_cat(v, " BPM EXT");
@@ -8705,8 +11519,18 @@ static UI_LATE UI_SMALL void glo_val(uint32_t g, char *v)   /* a line's value ("
     if (glo_value(g)) gv_text(g, gv_get(g), v);
     else if (g == G_KEYL)
         text_cat(v, set.key_dark == KL_NIGHT ? "NIGHT" : set.key_dark ? "OFF" : "ON");
+#ifdef HYB_KEYNOTES
+    else if (g == G_KNOTE)
+        text_cat(v, KN_ON() ? "ON" : "OFF");
+#endif
+#if HYB_KEYHOLD
+    else if (g == G_HOLDM)
+        text_cat(v, HM_LATCH() ? "LATCH" : "SUSTAIN");
+#endif
+#if HYB_BVSTACK
     else if (g == G_BVIEW)
         text_cat(v, bv_tabs() ? "TABS" : "STACK");
+#endif
     else if (g == G_ASAVE)
         text_cat(v, set.md_pad & MD_AUTO ? "ON" : "OFF");
     else if ((g >= G_SPARP && g <= G_SRQ) || g == G_SDOUT) /* (GLO > SEQ's defaults, 1.14; DRUM OUT, 1.19.3) */
@@ -8718,7 +11542,14 @@ static UI_LATE UI_SMALL void glo_val(uint32_t g, char *v)   /* a line's value ("
         text_cat(v, "RESTART");          /* (on at the next power-on: the reverb has its memory now) */
 #endif
 #ifdef HYB_MULTI
-    else if (g == G_CLKL || g == G_CCSH) text_cat(v, (g == G_CLKL ? set.ck_fl & CK_FL_UNLOCK : set.cs_off) ? "OFF" : "ON");
+#ifdef HYB_BOOTANIM
+    else if (G_IS_CLKL(g) || g == G_CCSH || g == G_TRAN || g == G_BOOTA)
+        text_cat(v, (G_IS_CLKL(g) ? CK_UNLOCKED() : g == G_CCSH ? set.cs_off
+                     : set.mig & (g == G_TRAN ? TR_OFF : BA_OFF)) ? "OFF" : "ON");
+#else
+    else if (G_IS_CLKL(g) || g == G_CCSH || g == G_TRAN)
+        text_cat(v, (G_IS_CLKL(g) ? CK_UNLOCKED() : g == G_CCSH ? set.cs_off : set.mig & TR_OFF) ? "OFF" : "ON");
+#endif
 #endif
     else if (g == G_THRU || g == G_AUTO || g == G_BLE)
         text_cat(v, (g == G_THRU ? set.thru : g == G_AUTO ? set.ble_auto : !set.ble_off) ? "ON" : "OFF");
@@ -8822,6 +11653,8 @@ static UI_LATE int cc_name(uint32_t c, char *t)   /* controller c's target after
     else if (c == 123u) text_cat(t, "All notes off");
     else if (c == 7u) text_cat(t, set.vol_cc ? "Synth volume" : "Part volume");
 #ifdef HYB_MULTI
+    else if (CM_ISPOT(c)) { text_cat(t, "POT "); put_sint(t + text_len(t), (int32_t)(c - CM_POT + 1u), 0); }   /* (1.26.1:
+                                          * the screen's K1 .. K4, pot_run) */
     else if (c == pv_cc_of(0)) text_cat(t, "Part A volume");   /* (VOL A / B CC: not to the engine) */
     else if (c == pv_cc_of(1)) text_cat(t, "Part B volume");
 #endif
@@ -8834,8 +11667,15 @@ static UI_LATE uint32_t cc_nth(uint32_t i)       /* the controller on line i (CM
 {
     uint32_t c;
     char t[32];
+#ifdef HYB_MULTI
+    if (i < CM_POTN) return CM_POT + i;  /* (1.26.1, the owner's wish: POT 1 .. POT 4 first, before every other line) */
+    i -= CM_POTN;
+#endif
     for (c = 0; c < CM_NT; c++) {
         t[0] = 0;
+#ifdef HYB_MULTI
+        if (CM_ISPOT(c)) continue;
+#endif
         if (cc_name(c, t) && !i--) return c;
     }
     return CM_NT;
@@ -8872,7 +11712,12 @@ static void cc_item(uint32_t i, char *t, char *pre, uint32_t *fl)   /* "74  Cuto
     else text_cat(t, "--");
     text_cat(t, "  ");
     cc_name(c, t);
+#ifdef HYB_MULTI
+    if (CM_ISPOT(c) ? n < 128u : n != c && (n < 128u || c < 128u)) *fl |= LS_DOT;   /* (moved, or a number given; a
+                                          * POT line: a number given) */
+#else
     if (n != c && (n < 128u || c < 128u)) *fl |= LS_DOT;   /* (moved, or a number given) */
+#endif
 }
 #ifdef HYB_MULTI
 static UI_LATE void glo_up(void);
@@ -8904,7 +11749,7 @@ static UI_LATE void cm_rec(void)                 /* REC in the list: a line's nu
             app_say("MIDI CC", "ALL DEFAULT");
             cm_ed = 0;
         } else cm_ed = 2u;
-    } else if (!cm_line(c = cc_nth(ui.gpos))) {
+    } else if (!cm_line(c = cc_nth(ui.gpos)) && !CM_ISPOT(c)) {
         app_say("THIS LINE", "IS FIXED");
     } else {
         cm_ed = 1u;
@@ -8933,12 +11778,15 @@ static UI_SMALL void glo_item(uint32_t i, char *t, char *pre, uint32_t *fl)
     const uint32_t g = GLO_PAGE[ui.gpage][i];
     (void)pre;
     text_cat(t, G_NAME[g]);
-    if (g != G_BACK && !(g >= G_MIDI && g <= G_AUDIO) && g != G_PANIC && g != G_CC && !(g >= G_ABOUT && g <= G_TRSD)
-        && g != G_KIT) {                 /* (the
+    if (g != G_BACK && !(g >= G_MIDI && g <= G_AUDIO) && g != G_PANIC && g != G_CC && !(g >= G_ABOUT && g <= G_TRSD)) {                 /* (the
                                           * MIDI pages' lines: their summary) */
         char v[24];
         v[0] = 0;
         glo_val(g, v);
+#if HYB_MTUNE
+        if (g == G_MTUNE) v[5] = 0;      /* ("440.0": the line has no room for " HZ" beside its name; the strip and the
+                                          * value's list have it) */
+#endif
         if (v[0]) { text_cat(t, "\t"); text_cat(t, v); }
     }
 }
@@ -8971,7 +11819,8 @@ static UI_LATE void glo_up(void)                 /* HOME (BACK: REC): a value's 
 #endif
     else if (ui.gch == G_CC) {
         ui.gch = G_NONE;
-        ui.gpos = (uint8_t)glo_line(GP_MIDI, G_CC);
+        ui.gpos = (uint8_t)glo_line(ui.gpage, G_CC);   /* (the page it is on: MIDI, or MIDI CC in the two-part
+                                          * builds, 1.27.32) */
     } else if (ui.gch) {
         if (gv_get(ui.gch) != (uint32_t)(uint8_t)ui.gold) gv_set(ui.gch, (uint8_t)ui.gold);
         ui.gch = G_NONE;
@@ -8985,7 +11834,6 @@ static UI_LATE void glo_up(void)                 /* HOME (BACK: REC): a value's 
     }
     view_reset();
 }
-static UI_LATE void kit_open(void);
 static UI_LATE void sq_def_sync(void);
 static UI_LATE UI_SMALL void glo_rec(void)                /* REC on the cursor's line */
 {
@@ -8999,30 +11847,40 @@ static UI_LATE UI_SMALL void glo_rec(void)                /* REC on the cursor's
 #endif
         return;
     }
+#ifdef HYB_DUMP
+    if (ui.gch == G_DRX) { ui.gch = G_NONE; dmp_rx_ask(); return; }   /* (RECEIVE BANK's bank kept: asked) */
+#endif
     if (ui.gch) { ui.gch = G_NONE; return; }   /* (the value kept) */
     g = GLO_PAGE[ui.gpage][ui.gpos];
     if (glo_page_of(g) != GP_TOP) {      /* (a page) */
         ui.gpage = (uint8_t)glo_page_of(g);
         ui.gpos = 0;
-#ifdef HYB_VELO
+#ifdef VE_CAL
         if (ui.gpage == GP_VCAL) ve_cal_clear();   /* (CALIBRATE: nothing struck yet) */
 #endif
 #ifdef HYB_VELO
     } else if (g == G_VON || g == G_VDRUM) {   /* (VELOCITY ON / OFF, DRUM ACC RAW / VELOCITY) */
         set.ve_fl ^= (uint8_t)(g == G_VON ? VE_OFF : VE_DRUM);
         glo_touch();
+#ifdef VE_CAL
     } else if ((g >= G_VK0 && g <= G_VK6) || g == G_VSKIP || g == G_VNORM || g == G_VRST) {   /* (CALIBRATE's) */
         vg_rec(g);
         return;
+#endif
 #endif
     } else if (g >= G_VER && g <= G_TRSD) {   /* (ABOUT's lines: text only) */
         return;
     } else if (g == G_BACK) {
         glo_up();
         return;
-    } else if (g == G_KIT) {             /* (the drum kit's page) */
-        kit_open();
         return;
+#ifdef HYB_DUMP
+    } else if (g >= G_DPAT && g <= G_DALL) {   /* (DUMP's PATCH, BANK, ALL; one running: cancelled) */
+        dmp_go(g == G_DPAT ? DMP_PATCH : g == G_DBNK ? dmp_vb() : UB_BANKS, 0);
+    } else if (g == G_DRX && (dmp.rx || (dmp.ask && plat_ms() - dmp.t0 < DMP_ASK_MS))) {   /* (asked: armed; armed:
+                                          * nothing, the press ends it, dmp_tick) */
+        if (!dmp.rx) dmp_rx_arm();
+#endif
     } else if (g == G_TEMPO && TP_EXT()) {   /* (1.19.59) under an external clock no list: the tempo is the clock's */
         app_say("TEMPO", "EXT CLOCK");
         return;
@@ -9033,21 +11891,44 @@ static UI_LATE UI_SMALL void glo_rec(void)                /* REC on the cursor's
         set.thru = (uint8_t)!set.thru;
         glo_touch();
 #ifdef HYB_MULTI
+#if HYB_CLKLOCK_OPT
     } else if (g == G_CLKL) {            /* (1.19.5) CLK LOCK: ck_lock takes it at its next block */
         set.ck_fl ^= CK_FL_UNLOCK;
         glo_touch();
+#endif
     } else if (g == G_CCSH) {            /* (1.19.48) CC SHOW: the audio interrupt reads it at the next controller */
         set.cs_off ^= 1u;
+        glo_touch();
+    } else if (g == G_TRAN) {            /* (1.26.2) TRANSPORT: input() reads it at the next START / STOP */
+        set.mig ^= TR_OFF;
+        ev_put(SY_XCLK_HOLD, 0u, 0u);    /* (1.26.3: ON again: a held reading ends, sy_xclk_keep; OFF: nothing) */
+        glo_touch();
+#ifdef HYB_BOOTANIM
+    } else if (g == G_BOOTA) {           /* (1.27.23) BOOT ANIM: read at the next power-on (app_ui_init) */
+        set.mig ^= BA_OFF;
+        glo_touch();
+#endif
+#endif
+#ifdef HYB_KEYNOTES
+    } else if (g == G_KNOTE) {           /* (1.27.25) KEY NOTES: the key lights show the notes sounding (kn_mask) */
+        set.mig ^= KN_OFF;
+        glo_touch();
+#endif
+#if HYB_KEYHOLD
+    } else if (g == G_HOLDM) {           /* (1.32.1) HOLD MODE: from the next key on (kh_run); the notes held stay */
+        set.mig ^= HM_SUST;
         glo_touch();
 #endif
     } else if (g == G_KEYL) {
         set.key_dark = (uint8_t)(set.key_dark == KL_ON ? KL_NIGHT : set.key_dark == KL_NIGHT ? KL_OFF : KL_ON);   /* (ON,
                                           * NIGHT, OFF: 1.18C43) */
         glo_touch();
+#if HYB_BVSTACK
     } else if (g == G_BVIEW) {           /* (1.19.32) BLOCK VIEW: STACK / TABS, as chosen (no longer the build's default);
                                           * the lists show it as GLO is left */
         set.bv = (uint8_t)(bv_tabs() ? BV_STACK : BV_TABS);
         glo_touch();
+#endif
     } else if ((g >= G_SPARP && g <= G_SRQ) || g == G_SDOUT) {   /* (GLO > SEQ's defaults, 1.14: no pattern saved
                                           * changes; 1.19.3: DRUM OUT, no pattern's) */
         set.sq_def ^= (uint8_t)(1u << (g - G_SPARP));
@@ -9122,9 +12003,18 @@ static UI_LATE uint32_t glo_k4_kind(uint32_t g)   /* 1 a list's value, 2 a value
 {
     if (glo_value(g)) return 1;
     if (g == G_KEYL) return 3;
-    if (g == G_THRU || g == G_BVIEW || g == G_VCC || (g >= G_SPARP && g <= G_SRQ) || g == G_SDOUT || (g >= G_IUSB && g <= G_IBT)
+    if (g == G_THRU || (HYB_BVSTACK && g == G_BVIEW) || g == G_VCC || (g >= G_SPARP && g <= G_SRQ) || g == G_SDOUT || (g >= G_IUSB && g <= G_IBT)
 #ifdef HYB_MULTI
-        || g == G_CLKL || g == G_CCSH
+        || G_IS_CLKL(g) || g == G_CCSH || g == G_TRAN
+#ifdef HYB_BOOTANIM
+        || g == G_BOOTA
+#endif
+#ifdef HYB_KEYNOTES
+        || g == G_KNOTE
+#endif
+#if HYB_KEYHOLD
+        || g == G_HOLDM
+#endif
 #endif
 #ifdef HYB_VELO
         || g == G_VON || g == G_VDRUM
@@ -9336,7 +12226,7 @@ static void glo_lcd(char *a, char *v)    /* the LCD strip in GLO: the page and t
 #ifdef HYB_MULTI
         if (cm_ed == 2u) { text_cat(a, "RESET ALL?"); text_cat(v, "REC: YES"); } else
 #endif
-        text_cat(a, cm_ed == 1u ? "LEARN: SEND CC" : "MIDI CC");
+        text_cat(a, cm_ed == 1u ? "LEARN: SEND CC" : G_CC_NAME);   /* (1.27.32: CC LIST in the two-part builds, its page MIDI CC) */
         if (n < 128u) { text_cat(v, "CC "); put_sint(v + 3, (int32_t)n, 0); }
         else if (n == 128u) text_cat(v, "--");
         else if (!cm_ed) text_cat(v, ui.gpos > cc_n() ? "BACK" : "RESET ALL");
@@ -9356,7 +12246,7 @@ static void glo_lcd(char *a, char *v)    /* the LCD strip in GLO: the page and t
                                           * shimmer and REVERB FULL (Bluetooth off at power-on) or the radio's */
 #endif
         if (g == G_VER) flash_about(v);  /* (1.12: the flash chip, after the version in the USB build) */
-#ifdef HYB_VELO
+#ifdef VE_CAL
         if (ui.gpage == GP_VCAL) { a[0] = v[0] = 0; ve_cal_lcd(a, v); }   /* (CALIBRATE: the key struck last) */
 #endif
         if (ui.gpage == GP_ABOUT && !v[0] && g != G_KOFI) about_diag(g, v);   /* (1.19.63: KO-FI's line has no value
@@ -9488,7 +12378,6 @@ static UI_SMALL int qa_rec(void)                  /* REC in the lists and on EDI
     return 1;
 }
 
-static UI_LATE void kit_up(void);
 static UI_SMALL void qa_home(void)                /* HOME: back a step in the menus; anywhere else, the HOME screen */
 {
     if (ui.view == V_LIST && ubv.ue) {   /* (1.19.29) a knob's parameters closed (its own kept), the knobs to the slots */
@@ -9503,10 +12392,8 @@ static UI_SMALL void qa_home(void)                /* HOME: back a step in the me
         menu_up();
     else if (ui.view == V_GLO)
         glo_up();
-    else if (ui.view == V_KIT)
-        kit_up();
     else
-        qa_go(0);
+        qa_go(0);                        /* (1.27.2: the kit's pages too) */
 }
 
 static UI_SMALL void qa_select(int32_t e)         /* SELECT */
@@ -9835,6 +12722,7 @@ static UI_LATE void edit_set(uint32_t by, uint32_t v, uint32_t now)
 }
 static UI_LATE void mw_turn(int32_t e);
 static UI_LATE void sw_turn(const u_param_t *p, int32_t e, int32_t col);
+static UI_LATE void param_to(const u_param_t *p, uint32_t by, int32_t v, int32_t col, uint32_t now);
 static UI_SMALL void param_turn(const u_param_t *p, uint32_t k, int32_t e, int32_t col)
 {
     uint32_t by = p_byte(p), mx = p_max(p), now = plat_ms();
@@ -9850,6 +12738,21 @@ static UI_SMALL void param_turn(const u_param_t *p, uint32_t k, int32_t e, int32
         sw_turn(p, e, col);
         return;
     }
+#ifdef HYB_MASTERFX
+    if (P_GL(p)) {                       /* (1.27.25) MASTER FX's: the global value, no patch byte, no edit, no undo;
+                                          * a setting changed outside GLO (set_touch: SAVE's) */
+        uint8_t *const m = &mf_v[p->byte - MF_B0];
+        const int32_t w = clamp((int32_t)*m + knob_steps(k, e), 0, (int32_t)mx);
+        st_busy_t = now;
+        if (w != (int32_t)*m) { *m = (uint8_t)w; mf_apply(); set_touch(); }
+        ui.lastp = p;
+        ui.last = (int8_t)col;
+        ui.edit_t = now | 1u;
+        tw_put(p, TW_KNOB, col, 0, 0, 0, now);
+        ui.d_lcd = ui.d_col = 1;
+        return;
+    }
+#endif
 #ifdef HYB_MULTI
     if (p_parta(p)) { app_say("CHANGE IN", "PART A"); return; }   /* (after 0.98: part A's delay / reverb, ui.c) */
 #ifdef HYB_SHIM_LEND
@@ -9873,6 +12776,12 @@ static UI_SMALL void param_turn(const u_param_t *p, uint32_t k, int32_t e, int32
 #endif
     else
         v = clamp((int32_t)(shadow[by] > mx ? mx : shadow[by]) + knob_steps(k, e), 0, (int32_t)mx);
+    param_to(p, by, v, col, now);
+}
+static UI_LATE void param_to(const u_param_t *p, uint32_t by, int32_t v, int32_t col, uint32_t now)   /* (param_turn's
+                                          * end; 1.26.1 param_abs's) the knob's parameter p (byte by) to v: the edit
+                                          * and what shows it, as the knob's turn */
+{
     if (by == TP_BYTE && TP_EXT())       /* (1.19.59, the owner's request; turning changes nothing then, an open
                                           * decision: v1.19.59.md) under an external clock the tempo is the clock's:
                                           * nothing set (no edit, no GLO setting), the value shows the clock's
@@ -9904,6 +12813,26 @@ static UI_SMALL void param_turn(const u_param_t *p, uint32_t k, int32_t e, int32
     else ui.d_rows = 1;
     if (ui.view == V_QUICK && !ui.qpos) home_sig[0] = 0;   /* (HOME: its BPM) */
 }
+#ifdef HYB_MULTI
+static UI_LATE void param_abs(const u_param_t *p, uint32_t a, int32_t col)   /* (1.26.1) a POT line's value a (0 .. 127)
+                                          * on the knob's parameter p (column col): scaled onto its range as a learned
+                                          * line's controller (cm_in: v x max / 127; a destination's places past its
+                                          * list, rt_byte), then the knob's path (param_to: the edit, its undo step and
+                                          * mark, the part edited, the strip, the cell or the list) */
+{
+    const uint32_t by = p_byte(p), now = plat_ms();
+    uint32_t v = (a * p_max(p) + 63u) / 127u;
+    if (p_parta(p)) { app_say("CHANGE IN", "PART A"); return; }   /* (as param_turn) */
+#ifdef HYB_SHIM_LEND
+    if (P_BTOFF(p)) { app_say("SHIMMER:", "BT OFF"); return; }
+#endif
+#ifdef HYB_SHIMMER
+    if (P_RT(p)) v = rt_byte(p, v);
+#endif
+    st_busy_t = now;                     /* (a knob: busy, store_wait) */
+    param_to(p, by, (int32_t)v, col, now);
+}
+#endif
 
 /* PLAY mode (1.18C43 the development notes): PLAY held PM_HOLD_MS turns it on (pm_on, its page
  * V_PLAY) and off again; while it is on it is the HOME screen: every way back to HOME comes to its page (pm_home), the
@@ -10469,6 +13398,7 @@ static UI_LATE int play_on(void) { return ui.view == V_PLAY || ui.view == V_PLAY
 #define PM_HOLD_MS 500u                  /* PLAY held this long: PLAY mode on / off (as SHIFT's OCT- hold) */
 static uint8_t pm_on PLAT_POOL;          /* PLAY mode on (1.18C43: the HOME screen while on) */
 static uint32_t pm_t PLAT_POOL;          /* PLAY down since (odd), 2 its hold taken, 0 up */
+static uint32_t sq_ht PLAT_POOL;         /* (1.27.14) SEQ down since (odd; its press taken as before), 0 up / done */
 static uint8_t pm_rel PLAT_POOL;         /* (1.19.7) PLAY's press: what its release does (1.19.12: a short press
                                           * acts on its release alone): 1 the transport started or stopped
                                           * (seq_play), 2 the launcher's PLAY (ln_play), 3 a sequencer's page's PLAY
@@ -10824,13 +13754,22 @@ static UI_LATE uint32_t cm_mig(uint32_t code, uint32_t k)   /* (1.19.6) a 1.19.2
     if (!p) p = pm_code(k == 5u ? 67u : PM_DEFAULT[k]);   /* (PRESET's default before 1.19.11: LFO 1's rate) */
     return p && cm_line(p_byte(p)) ? p_byte(p) : 255u;
 }
+static UI_LATE void pot_run(void);
+static UI_LATE void cm_q(uint32_t q)     /* (cm_run) cm_lrn's word q: learn's number (| 0x80), or 1.26.1's POT lines
+                                          * (pot_run reads their values after the word is cleared: one that comes
+                                          * meanwhile is read now, its wake-up lost harmlessly) */
+{
+    cm_lrn = 0;
+    if (q & 0x80u) { if (cm_ed == 1u) cm_set(q & 0x7Fu); }
+    else pot_run();
+}
 static UI_LATE void cm_run(void)         /* (1.19.6) main loop: learn's number taken (1.19.54: the moved lines' CCs
                                           * no longer queued here: cm_in, cx_drain) */
 {
     const uint32_t q = cm_lrn;
-    cm_lrn = 0;
     if (cm_ed && !(ui.view == V_GLO && ui.gch == G_CC)) cm_ed = 0;   /* (the list left: off) */
-    if (cm_ed == 1u && (q & 0x80u)) cm_set(q & 0x7Fu);
+    if (q) cm_q(q);                      /* (1.26.1: taken and cleared there, learn's or a POT line's; nothing came: one
+                                          * test, as before) */
     cm_arm = cm_ed == 1u;
 }
 #endif
@@ -11071,7 +14010,14 @@ static UI_LATE void sv_draw(void)                /* the name editor (ui.c nm_bod
  * in the strip for SQ_TT_MS. SHIFT + SEQ (one part): off, anywhere. Once on it runs in every view (the input notes from the keys
  * off the page and MIDI). Its edits wait in the journal (un_note) until SAVE (AUTO SAVE ON: SQ_SAVE_MS after the
  * last change, all idle); the settings keep the pattern's number (glo_touch). The runtime and the timing: sq_block (the audio interrupt) */
-#define SQ_TAP_MS 400u                   /* a step key let go sooner, nothing changed: on / off */
+#ifdef HYB_SQHOLD
+#define DR_HOLD_MS 300u                  /* (1.31.2, the owner: "at least 0.2 s, maybe a little longer") both sequencer
+                                          * pages: a step key held this long shows its edit look (HYB_SQHOLD) */
+#else
+#define DR_HOLD_MS 200u                  /* (1.30.8, HYB_DRHOLD) the drums' page: a step key held this long shows its edit look */
+#endif
+#define SQ_TAP_MS 400u                   /* a step key let go sooner, nothing changed: on / off (1.31.2: also after its
+                                          * look showed at DR_HOLD_MS, as the drums' since 1.30.8) */
 #define SQ_SAVE_MS 3000u                 /* the pattern saved this long after its last change */
 #define SQ_CLR_MS 3000u                  /* CLEAR's question this long */
 #define SQ_TT_MS 1500u                   /* the parameter turned: up in the strip this long after the last turn; a
@@ -11601,6 +14547,7 @@ static UI_SMALL UI_LATE void un_clear(uint32_t q) /* (1.18C33) pattern q CLEARed
     uint8_t *c = un_cur(q), *s = un_copy(q);
     const uint32_t sz = un_size(q), k = jr_key(q), a = jr_a(k);
     uint32_t i, lv = 1;
+    ov_mark(!q, SQ_NMAX + 1u);           /* (the overview whole, 1.26.7) */
     un.next = 0;
     un.t = plat_ms();
     un.nou = 0;
@@ -11622,7 +14569,8 @@ static UI_SMALL UI_LATE void un_clear(uint32_t q) /* (1.18C33) pattern q CLEARed
     if (!(!q && dr_sp))
         for (i = 0; i < sz; i++) s[i] = c[i];
 }
-#define sq_dirty(st) un_note(1u + UN_SQI)   /* (step st changed: the arp pattern's change found, un_note) */
+#define sq_dirty(st) (ov_mark(0u, (st)), un_note(1u + UN_SQI))   /* (step st changed: the arp pattern's change found,
+                                          * un_note; the overview's column, ui.c ov_mark, 1.26.7) */
 static UI_LATE int store_wait(void)              /* the patterns', the kit's and the settings' saves wait until all
                                           * is idle (0.65): the transport stopped, nothing sounding, nothing touched for
                                           * STORE_IDLE_MS (st_busy_t; 0.63-0.64: the transport alone, so the erase a few
@@ -11669,7 +14617,8 @@ static uint8_t sq_sh PLAT_POOL;          /* the arp sequencer shown (sq_mi; sq_h
  * its sequencer muted meanwhile as by a turn's preview (f bit 3) and heard again SQ_PV_TAIL after the key is let go;
  * the other part and the drums play on. Its release toggles nothing (sqv.aud SQ_AUD_ON); a turn while it sounds
  * plays the step changed, again sustained (LENGTH: its timed preview, as before) */
-#define SQ_AUD_MS 250u                   /* (1.18C44) a step key held this long: its step heard */
+#define SQ_AUD_MS 250u                   /* (1.18C44) a step key held this long: its step heard (1.31.2, HYB_SQHOLD: it
+                                          * needs the held step, sqv.key, so heard from DR_HOLD_MS, 300 ms, with the look) */
 #define SQ_PV_AUD 16u                    /* (1.18C44) sq_pv_play's rel, sq_pv.f bit 4: the audition, sustained */
 #define SQ_AUD_KEEP 30000u               /* (1.18C44) its end pushed this far ahead each frame while held (int16) */
 #define SQ_AUD_TRY 1u                    /* (1.18C44) sqv.aud: tried this press, nothing heard (off, VEL 0, no note) */
@@ -11712,6 +14661,9 @@ static UI_LATE int sq_hold_want(uint32_t run)   /* the sequencer shown running (
                                           * its notes' offs, a block after them, 0.94: in one block the engine takes the
                                           * arpeggiator's byte before the offs, which went to it then and hung) */
                                     || (sqv.arec && sqv.arec_mi == UN_SQI)
+#ifdef HYB_STEPREC
+                                    || (srs.on && srs.mi == UN_SQI)   /* (1.27.31: STEP RECORD, as RECORD) */
+#endif
                                     || (sq_pv.f & 5u) == (4u | UN_SQI)   /* (a step heard as it plays: sq_pv_play) */
                                     || (ui.view == V_SEQ && SQ_SHOWN && SQ_PATSH < 0));   /* (PATTERN NONE on its
                                           * page: the keys practised as the steps would play them) */
@@ -11828,7 +14780,7 @@ static UI_LATE void sq_aud_idle(uint32_t now)   /* (1.18C44) sq_idle: the auditi
 {
     if (sq_pv.n && (sq_pv.f & SQ_PV_AUD)) sq_pv.t = (uint16_t)(now + SQ_AUD_KEEP);   /* (its end: the key let go,
                                           * the page's state changed, sq_pv_idle) */
-    if (ui.view != V_SEQ || !sqv.key || sqv.aud || sqv.edited || sqv.lin || sqv.ce || sqv.arec
+    if (ui.view != V_SEQ || !sqv.key || sqv.aud || sqv.edited || sqv.lin || sqv.ce || sqv.arec || ST_ON
         || now - sqv.down_t < SQ_AUD_MS) return;
     sqv.aud = SQ_AUD_TRY;                /* (once a press) */
     if (!(sqp.st[sqv.sel].ev & SQ_ON)) return;   /* (an off step: nothing, nothing muted; a tap still turns it on) */
@@ -11839,9 +14791,19 @@ static UI_LATE void sq_qidle(void);
 static UI_LATE void sq_ce_end(void);
 static UI_LATE int jr_store(uint64_t w);
 static UI_LATE uint64_t jr_pats(void);
+#ifdef HYB_STEPREC
+static UI_LATE void st_idle(void);
+#endif
 static UI_LATE void sq_idle(uint32_t now)        /* app_frame: AUTO SAVE ON, the patterns edited saved once they rest
                                           * and all is idle (store_wait); CLEAR's question over */
 {
+    if (sq_ht && (int32_t)(now - sq_ht) >= (int32_t)PM_HOLD_MS) {   /* (1.27.14) SEQ's press did what it does
+                                          * (sq_button); still down PM_HOLD_MS later (a new press: a new time; not with
+                                          * OCT-) the drum sequencer's page follows (there already: nothing). Signed:
+                                          * sq_ht is a ms | 1, as pm_t */
+        if ((ui.btn >> B_SEQ & 1u) && !(ui.btn >> B_OCTDN & 1u) && ui.view != V_DRUM) dr_page();
+        sq_ht = 0;
+    }
     sq_qidle();                          /* (0.96: a pattern waiting for its line, sq_q*) */
     pv_tick(now);                        /* (a turn's preview waiting: now, 0.86) */
     sq_aud_idle(now);                    /* (a step key held: its step heard, 1.18C44) */
@@ -11859,6 +14821,9 @@ static UI_LATE void sq_idle(uint32_t now)        /* app_frame: AUTO SAVE ON, the
     if (sqv.ce && (!sqv.key || ui.view != V_SEQ)) sq_ce_end();   /* (1.03: CHORD ENTRY's page, step or sequencer
                                           * left, its EDIT list opened: over, nothing stored) */
     sq_metro = (uint8_t)(sqv.arec ? 1u + UN_SQI : 0u);
+#ifdef HYB_STEPREC
+    st_idle();                           /* (1.27.31: STEP RECORD) */
+#endif
     if (sqv.arec && sq.run && (uint32_t)(sq.step >> 4) != sqv.blk[0]) {   /* (1.19.7: RECORD running, OCT- / OCT+
                                           * the octave: the block shown follows the step playing) */
         sqv.blk[0] = (uint8_t)(sq.step >> 4);
@@ -11932,7 +14897,22 @@ static UI_LATE void rz_go(void);
 #endif
 #ifdef HYB_RAND
 static uint16_t rz_from HYB_SPARE;       /* (after 0.98) the patch INIT was reached from in this browse (+ 1; 0 none):
-                                          * RANDOMIZE below INIT varies it (rz_go) */
+                                          * RANDOMIZE below INIT varies it (rz_go). HYB_RNDBASE: the browse's patch: the
+                                          * one up as the list opened (with RZ_OWN: its edits in UNDO's step), or the
+                                          * last one rested on since */
+#if HYB_RNDBASE
+#define RZ_OWN 0x8000u
+#define RZ_REST_MS 1000u                 /* (longer than taking the knob anew takes, shorter than a patch tried out) */
+static UI_LATE void rz_rest(void)        /* (1.32.2) the list up, PRESET or OCT- / OCT+ about to leave the patch: one it
+                                          * stood on for RZ_REST_MS (the list's time since its last move) is chosen, not
+                                          * passed: RANDOMIZE's base. Not INIT, always passed on the way (the list opened
+                                          * on it: ps_turn), nor while the list still stands as it opened (RZ_OWN) */
+{
+    if (!ui.plist_new && !ui.ps_cur && !rp_on() && set.patch < PATCH_INIT
+        && (int32_t)(plat_ms() + PLIST_MS - ui.plist_until) >= (int32_t)RZ_REST_MS)
+        rz_from = (uint16_t)(set.patch + 1u);
+}
+#endif
 #endif
 static UI_LATE void fv_to(int32_t i);
 static UI_LATE void fv_valid(void);
@@ -11943,7 +14923,7 @@ static UI_LATE void ps_go(uint32_t q)   /* PRESET: patch q loaded, the patch lis
 {
     fv.sec = fv.ask = 0;                 /* (1.18C33: out of the favorites' section; fv_to puts it back) */
     ui.ps_cur = ui.ls_fly = 0;           /* (1.18C35: a fast turn's place: this one) */
-#ifdef HYB_RAND
+#if defined(HYB_RAND) && !HYB_RNDBASE
     rz_from = (uint16_t)(q >= PATCH_INIT && set.patch < PATCH_INIT ? set.patch + 1u : 0u);
 #endif
     if (q >= PATCH_INIT && set.patch < PATCH_INIT) ui.ps_b = (uint8_t)(set.patch / PA_N);   /* (INIT: the bank left) */
@@ -11985,6 +14965,9 @@ static UI_LATE void ps_bank(int32_t d)   /* OCT- / OCT+ tapped with the patch li
 {
     uint32_t q;
     if (fv.ed) { fe_bank(d); return; }   /* (1.18C33: the favorites editor's banks) */
+#if defined(HYB_RAND) && HYB_RNDBASE
+    rz_rest();
+#endif
     if (ps_nb(d, &q) > 0) ps_go(q);
     else if (d < 0 && !fv.sec && set.patch < PATCH_INIT) rp_go();   /* (A's OCT-: INIT; the patch edited, asked first) */
     else if (d < 0 && !fv.sec) fv_to((int32_t)PL_RZ - 1);   /* (1.18C33: INIT's OCT-: favorite 1, none: EDIT FAVORITES) */
@@ -12012,7 +14995,11 @@ static UI_LATE void ps_turn(int32_t e)   /* PRESET turned on HOME by e detents: 
         ui.plist_new = 1;
         ui.rp_ask = 0;                   /* (a question left by the list's close: gone) */
 #ifdef HYB_RAND
+#if HYB_RNDBASE
+        rz_from = (uint16_t)(RZ_OWN | (set.patch + 1u));   /* (a new browse: its patch, INIT too) */
+#else
         rz_from = 0;                     /* (a new browse) */
+#endif
 #endif
         fv_valid();                      /* (1.18C33: a favorite whose slot was emptied: gone) */
         fv_check();
@@ -12023,6 +15010,9 @@ static UI_LATE void ps_turn(int32_t e)   /* PRESET turned on HOME by e detents: 
         return;                          /* (1.19.48, the owner's: the first read only shows the list, however many
                                           * detents it holds; until 1.19.47 the rest of it browsed on) */
     }
+#if defined(HYB_RAND) && HYB_RNDBASE
+    rz_rest();
+#endif
     fv_check();
     if (fv.sec) { fv_to((int32_t)fv.sec - 1 + e); return; }   /* (1.18C33: in the favorites' section) */
     np = (int32_t)pb_n();
@@ -12076,7 +15066,11 @@ static UI_LATE void sq_preset(int32_t e)
     if (sq_mi && !d && SQ_BMO) { app_say("MIDI ONLY", "NO PATCH"); return; }
 #endif
     if (d ? sqv.rec : sqv.arec) { app_say("Preset", "REC ON"); return; }
+#ifdef HYB_SQHOLD
+    if (sqv.key || sqv.dk) { app_say("Preset", "STEP HELD"); return; }   /* (1.31.2: also before its look shows) */
+#else
     if (sqv.key) { app_say("Preset", "STEP HELD"); return; }
+#endif
     if (!d) {
 #ifdef HYB_MULTI
         if (sq_mi != ed_part) part_edit(sq_mi);
@@ -12100,11 +15094,11 @@ static UI_LATE void sq_preset(int32_t e)
  * its sets are chosen), a sequencer's COPY TO (its target chosen) */
 static UI_LATE void ps_away(int32_t e)
 {
-    if (sv_on() || pk.ask || kv.ask || ui.view == V_LNCH || se_on()
+    if (sv_on() || pk.ask || KV_ASK || ui.view == V_LNCH || se_on()
 #ifdef HYB_MULTI
         || cm_ed
 #endif
-#ifdef HYB_VELO
+#ifdef VE_CAL
         || (ui.view == V_GLO && ui.gpage == GP_VCAL)
 #endif
         || (ui.view == V_GLO && ui.gch == G_SEARCH))
@@ -12127,8 +15121,9 @@ static UI_LATE void rp_go(void)
 #ifdef HYB_RAND
 /* (after 0.98) RANDOMIZE, the patch list's place below INIT (PRESET turned below INIT): a place REC acts on (ui.rp_ask:
  * HOME, PRESET up, a button that closes the list, the time out take it back), edited or not; the edit buffer as it is
- * then its original (rz_org: the patch with its edits, or a single; INIT passed on the way down in this browse: the
- * patch before it again, rz_from, with the edits it had, from UNDO's step, 1.19.28). REC rolls a variation of the
+ * then its original (rz_org: the patch with its edits, or a single; patches and INIT passed on the way down in this
+ * browse: the one it began on, or rested on since, again (1.32.2; before: the one before INIT), rz_from, with the
+ * edits it had, from UNDO's step, 1.19.28). REC rolls a variation of the
  * original (each roll from the original, not from the roll before; the place stays up for the next one, its time
  * again), an undo step each (UNDO_RAND: the roll before, the original; 1.19.28: one step). The roll is the edit buffer as a SysEx single is (sx_edit 2: its edits in shadow alone, SAVE stores
  * it, another patch chosen drops it), its name marked "~". Per byte of the panel's parameters (param_of): a number
@@ -12190,12 +15185,25 @@ static UI_LATE void rz_go(void)          /* RANDOMIZE reached, the edit buffer i
                                           * SysEx) */
 {
     if (rp_on()) return;                 /* (there already) */
+#if HYB_RNDBASE
+    if (!ui.plist_new && (rz_from & RZ_OWN || rz_from != set.patch + 1u)) {   /* (patches passed on the way down: the
+                                          * browse's patch back up, with its edits when UNDO's step holds them) */
+        const uint32_t q = (rz_from & ~RZ_OWN) - 1u;
+        all_notes_off();
+        set.patch = (uint16_t)q;
+        load_patch(q);
+        if (rz_from & RZ_OWN && undo_n && undo[0].byte == UNDO_PATCH && undo[0].patch == q) undo_sh_put();
+        if (rz_from & RZ_OWN) ui.plist_new = 1;   /* (the browse stands as it began: gone past and back, nothing is
+                                          * loaded again, a roll stays; the next patch takes a new undo step) */
+    }
+#else
     if (set.patch >= PATCH_INIT && rz_from) {   /* (INIT passed on the way down: the patch before it, back up, with its
                                           * edits when UNDO's step holds them) */
         set.patch = (uint16_t)(rz_from - 1u);
         load_patch(set.patch);
         if (undo_n && undo[0].byte == UNDO_PATCH && undo[0].patch == set.patch) undo_sh_put();
     }
+#endif
     rz_new = 1;
     ui.rp_ask = 1;
     ui.plist_until = ui.msg_until = plat_ms() + RP_MS;
@@ -12695,19 +15703,33 @@ static UI_LATE void seq_blk_fix(void)            /* the blocks shown within the 
     if (sqv.blk[1] >= 1u << drp.lc) sqv.blk[1] = (uint8_t)((1u << drp.lc) - 1u);
     sqv.sel = (uint8_t)(sqv.blk[ui.view == V_DRUM] * SQ_N + (sqv.sel & (SQ_N - 1u)));   /* (the step shown: in the
                                           * block shown, at its key) */
+#ifdef HYB_DRSELST
+    if (dr_fc >= SQ_STEPS(drp.lc)) dr_fc = (uint8_t)(SQ_STEPS(drp.lc) - 1u);   /* (1.31.4) the drums' SELECT STEP
+                                          * cursor within the length (LENGTH turned down, a shorter pattern): its last
+                                          * step; up to 1.31.3 it stayed past the end until SELECT's next detent */
+#endif
+#ifdef HYB_SEQFIND
+    if (SQF_CUR >= SQ_STEPS(sqp.lc)) SQF_CUR = (uint8_t)(SQ_STEPS(sqp.lc) - 1u);   /* (1.31.4) the melody page's
+                                          * finder (STEP RECORD's cursor) the same */
+#endif
 }
 static UI_LATE void seq_blk(int32_t d)           /* OCT- / OCT+ on a sequencer's page: the block of 16 steps the white
                                           * keys show, left / right within the pattern's length */
 {
     const uint32_t p = ui.view == V_DRUM, n = 1u << (p ? drp.lc : sqp.lc);
     const int32_t b = clamp((int32_t)sqv.blk[p] + d, 0, (int32_t)n - 1);
-    if (!p && (SQ_CE || sqv.arec)) { octave(d); return; }   /* (CHORD ENTRY, 1.03; RECORD armed or running, 1.19.7:
+    if (!p && (SQ_CE || sqv.arec || ST_ON)) { octave(d); return; }   /* (CHORD ENTRY, 1.03; RECORD armed or running, 1.19.7:
                                           * the keys are notes there: the keyboard's octave, as on HOME, its message
                                           * too. The notes down keep their pitch for their off, sr.note) */
     if (b == sqv.blk[p]) return;
     sqv.blk[p] = (uint8_t)b;
     sqv.sel = (uint8_t)(b * (int32_t)SQ_N + (sqv.sel & (SQ_N - 1u)));
+#ifdef HYB_SQHOLD
+    sqv.key = sqv.dk = 0;                /* (a step key down: its block left, its release toggles nothing; 1.31.2: also
+                                          * one not yet held DR_HOLD_MS) */
+#else
     if (sqv.key) sqv.key = 0;            /* (a step key down: its block left, its release toggles nothing) */
+#endif
 }
 static UI_LATE void seq_none(int drums, int none);
 #ifdef HYB_MULTI
@@ -12725,7 +15747,11 @@ static UI_LATE void sq_hold(int h);
 static UI_LATE void sq_start(void)               /* on: the keys' notes sounding now stop (they are its input now) */
 {
     uint32_t k;
+#ifdef HYB_MULTI
+    if (sq.run || (sq_mi && SQ_BHID)) return;   /* (1.27.11: plain SINGLE, SEQ B never starts) */
+#else
     if (sq.run) return;
+#endif
 #ifdef HYB_MULTI
     for (k = 0; k < 128u; k++) {         /* (its part's alone: the other's go on) */
         uint32_t j;
@@ -12810,6 +15836,7 @@ static UI_LATE int32_t sq_pat_step(int32_t p, int32_t e)   /* PATTERN turned e d
 static UI_LATE void sq_show(uint32_t i)          /* the page shows SEQ A (0) or B (1), each its block shown (the
                                           * edits in the journal, un_note); the colours follow (ui_draw) */
 {
+    if (SQ_BHID) i = 0;                  /* (1.27.11: plain SINGLE, SEQ A's page alone) */
     if (i != sq_mi) {
         const uint8_t b = sqv.blk[0];
         sqv.blk[0] = sqv.blk_o;
@@ -12819,6 +15846,9 @@ static UI_LATE void sq_show(uint32_t i)          /* the page shows SEQ A (0) or 
     if ((SQ_PADV & SQ_DISARM) && (int32_t)SQ_PATV == sq_other())
         sq_load(SQ_PATV);                /* (NONE, its pattern the other's: shown as the other has it) */
     sqv.key = sqv.clr = sqv.tt = sqv.menu = 0;
+#ifdef HYB_SQHOLD
+    sqv.dk = 0;                          /* (1.31.2: a step key not yet held DR_HOLD_MS: nothing on the other page) */
+#endif
     seq_blk_fix();
     view_reset();
 }
@@ -12829,6 +15859,9 @@ static UI_LATE void sq_page(uint32_t i)          /* the arp sequencer's page sho
                                           * SINGLE: A) in the USB build */
 {
     sqv.key = sqv.clr = sqv.tt = 0;
+#ifdef HYB_SQHOLD
+    sqv.dk = 0;                          /* (1.31.2: as sqv.key) */
+#endif
     ui.view = V_SEQ;
 #ifdef HYB_MULTI
     sq_show(i);
@@ -12843,6 +15876,9 @@ static UI_LATE void kit_seq(void);
 static UI_LATE void dr_page(void)                /* the drums' page shown (SEQ's way, the kit's SEQ): SEQ's last page */
 {
     sqv.key = sqv.clr = sqv.tt = 0;
+#ifdef HYB_SQHOLD
+    sqv.dk = 0;                          /* (1.31.2: as sqv.key) */
+#endif
     sqv.last = 2;
     ui.view = V_DRUM;
     seq_blk_fix();
@@ -12851,16 +15887,28 @@ static UI_LATE void dr_page(void)                /* the drums' page shown (SEQ's
 #ifdef HYB_MULTI
 static uint8_t sq_retv;                 /* RAM only: 1 when the launcher was the sequencer view left last (the others: sqv.last, sq_mi), SEQ's way back */
 #endif
+static UI_LATE void se_close(void);
 static UI_LATE void sq_button(int shift)         /* SEQ: the arp sequencer's page, then the drum sequencer's, round
                                           * again (0.79: no way back; HOME or another button leaves); pressed off them
                                           * the last of these shown (sqv.last, 0.77) */
 {
+    const int sd = sqv.sdef && ui.view == V_DRUM;
+    sq_ht = ui.view == V_DRUM ? 0u : plat_ms() | 1u;   /* (1.27.14: held PM_HOLD_MS, the drums' page, sq_idle;
+                                          * pressed on the drums' page: the press alone, as before; the kit's: its
+                                          * press is the drums' page; SHIFT + SEQ: OCT- down, none) */
+    sqv.sdef = 0;                        /* (STEP DEFAULTS left, as by any other button) */
     if (shift) {                         /* SHIFT + SEQ: both sequencers off (PLAY does that) */
         ui.shift_used = 1;
         sq_stop_all();
         dr.run = 0;
         ln.emp = 0;
         app_say("Seq", "STOP");          /* (the transport, as PLAY says it; 0.76: was "OFF") */
+    } else if (se_on() || sd) {   /* (1.27.7, the owner's device finding) a
+                                          * sequencer page's EDIT list (its lines, COPY TO's chooser) or the drums'
+                                          * STEP DEFAULTS: back to that page itself (until 1.27.6 SEQ stepped on to
+                                          * the next sequencer, as from the page) */
+        se_close();
+        ui.d_lcd = 1;
     } else if (ui.view == V_DRUM)        /* (the way round: the arp sequencer's page again, the first one) */
 #ifdef HYB_MULTI
         sq_page(sqv.first);
@@ -12874,12 +15922,14 @@ static UI_LATE void sq_button(int shift)         /* SEQ: the arp sequencer's pag
                                           * part's sequencer) */
         if (ln.esel && !ln.epd) { ln.esel = 0; sq_page(sqv.first); }   /* (1.19.3: SINGLE too, SEQ B's MIDI-only
                                           * page with SYNTH 2's key: ln_esel) */
+        else if (ln.lfo) { ln.lfo = 0; sq_page(1u); }   /* (1.27.5: opened by LFO on the MIDI sequencer's page: back) */
         else { ln.esel = 0; dr_page(); }
     }
 #endif
     else if (ui.view == V_SEQ) {         /* the drums' page */
 #ifdef HYB_MULTI
-        if (sq_mi == sqv.first && (SQB_CYC || !SQ_BMO)) {   /* (the other part's arp sequencer first; 1.19.3:
+        if (sq_mi == sqv.first && (!SQ_BMO || (SQB_CYC && !SQ_BHID))) {   /* (1.27.11: plain SINGLE, no SEQ B; 1.32.0,
+                                          * HYB_MIDIPART 0: there again) */   /* (the other part's arp sequencer first; 1.19.3:
                                           * SINGLE too, SEQ B MIDI only) */
             sq_show(!sq_mi);
             return;
@@ -12895,6 +15945,7 @@ static UI_LATE void sq_button(int shift)         /* SEQ: the arp sequencer's pag
         pl_n = 0;                        /* (pl_tab's room: the pages' parts now; PLAY mode builds its list again) */
         sqv.menu = 0;                    /* (an EDIT list left up: closed) */
 #ifdef HYB_MULTI
+        if (mb_on) sqv.last = sq_retv = 0;   /* (1.27.11: the MIDI part: SEQ B's page, the way's start) */
         if (sq_retv && LN_CYC) { ln_open(); return; }   /* (the launcher left last: back to it; the other sequencer views: sqv.last below) */
 #endif
         if (sqv.last == 2) {
@@ -12903,7 +15954,7 @@ static UI_LATE void sq_button(int shift)         /* SEQ: the arp sequencer's pag
         }
 #ifdef HYB_MULTI
         if (!sqv.last)                   /* (the way's start: the part edited's first; else the one shown last) */
-            sqv.first = ed_part;
+            sqv.first = ed_part | mb_on;
         sq_page(!sqv.last ? sqv.first : sq_mi);
 #else
         sq_page(0u);
@@ -12928,12 +15979,23 @@ static UI_LATE void sq_key(uint32_t k, int down)   /* a key on the page: a white
 #endif
     s = sqv.blk[0] * SQ_N + i;
     if (down) {
+#ifdef HYB_SQHOLD
+        sqv.dk = (uint8_t)(i + 1u);      /* (1.31.2, the owner: the step's look (EDIT STEP, OFS, EVT .. cells) only after
+                                          * DR_HOLD_MS (dr_idle) or a knob turned (sq_knob); a tap toggles without it */
+        sqv.key = 0;
+#else
         sqv.key = (uint8_t)(i + 1u);
+#endif
         sqv.sel = (uint8_t)s;
         sqv.edited = sqv.clr = sqv.ce = sqv.lin = sqv.aud = 0;
         sqv.dzw = 0;                     /* (a new step: its 0s sticky afresh) */
         sqv.down_t = plat_ms();
+#ifdef HYB_SQHOLD
+    } else if ((sqv.key == i + 1u && !sqv.lin) || sqv.dk == i + 1u) {
+        sqv.dk = 0;
+#else
     } else if (sqv.key == i + 1u && !sqv.lin) {
+#endif
         if (!sqv.edited && sqv.aud != SQ_AUD_ON && plat_ms() - sqv.down_t < SQ_TAP_MS) {   /* (1.18C44: a hold heard,
                                           * sq_aud_idle: nothing toggled) */
             if (sqp.st[s].ev & SQ_ON) sq_step0(&sqp.st[s]);   /* (off: its values as shipped, so it comes on
@@ -13148,6 +16210,36 @@ static UI_LATE void sq_qidle(void)               /* app_frame: the target loaded
     }
     if (dr_sp && !sq_qr[2]) dr_spfree();   /* (the spare not needed: back to the undo) */
 }
+#ifdef HYB_STEPREC
+static UI_LATE void st_knob(uint32_t c, int32_t e);
+#endif
+#if defined(HYB_SEQFIND) || defined(HYB_STEPREC)
+static UI_LATE void sq_hear(uint32_t c)  /* (1.30.6, the finder; 1.30.7 STEP RECORD's SELECT too) step c landed on: heard
+                                          * while the sequencer is stopped (a preview as a turn's, at most every
+                                          * PVR_GAP: turned fast, the latest; a CHORD step its notes; an empty step:
+                                          * silence, the preview cut) */
+{
+    const sq_step_t *const t = &sqp.st[c];
+    if (sq.run) return;
+    if (!(t->ev & SQ_ON)) { sq_pv_cut(); pvr.k = 0; }
+    else if (pv_ask(1u, c, UN_SQI, 0u)) sq_pv_play(t, SQ_PV_MS, 0u);
+}
+#endif
+#ifdef HYB_SEQFIND
+static UI_LATE void sq_find(int32_t e)   /* (1.30.6, the owner's design) SELECT, no step key held: the cursor through
+                                          * the pattern's steps (1 .. LENGTH, the view following into its block); the
+                                          * step landed on heard while the sequencer is stopped (a preview as a turn's,
+                                          * at most every PVR_GAP: turned fast, the latest; an empty step: silence),
+                                          * its key blinking (sq_lights); a finder, nothing edited */
+{
+    const uint32_t c = (uint32_t)clamp((int32_t)SQF_CUR + e, 0, (int32_t)SQ_STEPS(sqp.lc) - 1);
+    SQF_CUR = (uint8_t)c;                /* (STEP RECORD's END: st_go clears it as STEP RECORD starts) */
+    sqv.blk[0] = (uint8_t)(c >> 4);
+    sqf_t = plat_ms() | 1u;
+    sq_title(12u);                       /* (the strip: "STEP", "12 C4"; the reader says it) */
+    sq_hear(c);
+}
+#endif
 static UI_LATE void sq_knob(uint32_t c, int32_t e)   /* SELECT (c 4), K1..K4 (c 0..3): the step held, else the sequencer */
 {
     sq_step_t *t = &sqp.st[sqv.sel];
@@ -13155,23 +16247,41 @@ static UI_LATE void sq_knob(uint32_t c, int32_t e)   /* SELECT (c 4), K1..K4 (c 
                                           * OFFSET, LENGTH, VEL before) */
     const uint32_t ev0 = t->ev;          /* (EVENT before: the audition's, 1.18C44) */
     const uint16_t now = (uint16_t)(plat_ms() | 1u);
+#ifdef HYB_STEPREC
+    if (srs.on && !SQ_CE && !srs.in) { st_knob(c, e); return; }   /* (1.27.31: STEP RECORD, the cursor's step) */
+#endif
     if (sqv.lin && !SQ_CE) sqv.lin = sqv.key = 0;   /* (1.18C31: a step's view kept after its key was let go: gone,
                                           * the knob the sequencer's as before) */
+#ifdef HYB_SQHOLD
+    if (sqv.dk) { sqv.key = sqv.dk; sqv.dk = 0; }   /* (1.31.2: a knob turned before DR_HOLD_MS: the step's, its look at
+                                          * once; held from here as before the hold rule) */
+#endif
     un.next = UN_KNOB(c);                /* (a small edit) */
+#ifdef HYB_STEPREC
+    if (srs.in) un.next = UN_REC + un.pass;   /* (STEP RECORD: the session's undo) */
+#endif
     if (pk.ask) { pk.ask = 0; ui.d_lcd = 1; return; }   /* (1.18C33: the question up: a turn takes it back) */
     if (SQ_CE && (c || (sqv.chn && (sqv.ce & SQ_CET)))) return;   /* (CHORD ENTRY: EVENT alone, with no note chosen,
                                           * 1.03; 1.18C31: or none toggled yet, the step's own chord shown) */
     if (SQ_CE && sqv.cek && (uint16_t)(now - sqv.cek) < SQ_CE_REST) { sqv.cek = now; return; }   /* (1.18C31: the
                                           * turn that opened it still going: swallowed) */
 #ifdef HYB_MULTI
+#ifdef HYB_SEQFIND
+    if ((sqv.key || c == 0u || c == 3u) && sq_busy()) return;   /* (the other's pattern: PATTERN, BASE NOTE (K2), the
+                                          * finder alone) */
+#else
     if ((sqv.key || c == 0u || c == 1u || c == 3u) && sq_busy()) return;   /* (the other's pattern: PATTERN, BASE NOTE
                                           * alone) */
+#endif
 #endif
     if (!sqv.key) {
         if (c == 0u) {                   /* LENGTH: 16, 32, 64 (the steps past it kept) */
             const uint32_t l = (uint32_t)clamp((int32_t)sqp.lc + e, 0, SQ_NLC - 1);
             if (l != sqp.lc) { sqp.lc = (uint8_t)l; seq_blk_fix(); sq_dirty(SQ_NMAX); }
-        } else if (c == 1u) { sqp.div = (uint8_t)clamp((int32_t)sqp.div + e, 0, SQ_NDIV - 1); sq_dirty(SQ_NMAX); }
+        }
+#ifndef HYB_SEQFIND
+        else if (c == 1u) { sqp.div = (uint8_t)clamp((int32_t)sqp.div + e, 0, SQ_NDIV - 1); sq_dirty(SQ_NMAX); }
+#endif
         else if (c == 2u) {
 #ifdef HYB_MULTI
             const int32_t p0 = SQ_PADV & SQ_DISARM ? -1 : (int32_t)SQ_PATV, p1 = sq_pat_step(SQ_QPAT(UN_SQI, p0), e);   /* (the
@@ -13206,34 +16316,45 @@ static UI_LATE void sq_knob(uint32_t c, int32_t e)   /* SELECT (c 4), K1..K4 (c 
             sqv.tt = 0;
             app_say(e < 0 ? "UNDO?" : "CLEAR?", "REC");
             return;
-        } else {                         /* SELECT: the BASE NOTE (OFF below C1; a setting, not the pattern's) */
+        } else {                         /* SELECT: the BASE NOTE (OFF below C1; a setting, not the pattern's); 1.30.6,
+                                          * HYB_SEQFIND: K2's, SELECT the finder */
+#ifdef HYB_SEQFIND
+            if (c == 4u) { sq_find(e); return; }
+#endif
             const int32_t b = SQ_BASEV ? (int32_t)SQ_BASEV : (int32_t)SQ_BASE_LO - 1;
             const int32_t n = clamp(b + e, (int32_t)SQ_BASE_LO - 1, (int32_t)SQ_BASE_HI);
             if (n != b) { SQ_BASEV = (uint8_t)(n < (int32_t)SQ_BASE_LO ? 0 : n); set_touch(); }
             sq.lclr = 1;                 /* (KEY LATCH: the notes latched give way to it, heard at once) */
         }
         if (c < 4u) sqv.clr = 0;
+#ifdef HYB_SEQFIND
+        sq_title(c == 1u ? 11u : 7u + c);
+#else
         sq_title(7u + c);
+#endif
         return;
     }
-    if (c == 4u && !SQ_OFS(t->ev & 15u)) return;   /* (1.18C31: SELECT, OFFSET, NOTE's and FING n's (its finger's
-                                          * note transposed; up to 1.18C30 turned, shown, unused): on FING POLY and
-                                          * CHORD nothing changed or shown) */
-    if (c == 0u && !SQ_CE && (t->ev & 15u) == SQ_CHORD) {   /* (1.18C31: EVENT on a CHORD step: CHORD ENTRY, its
-                                          * chord chosen; the event changed from there, EVENT turned with no note) */
+    if ((c == 0u || c == 4u) && !SQ_CE && (t->ev & 15u) == SQ_CHORD) {   /* (1.18C31: EVENT on a CHORD step: CHORD
+                                          * ENTRY, its chord chosen; the event changed from there, EVENT turned with
+                                          * no note. 1.26.8, the owner's wish: SELECT opens it too, nothing changed;
+                                          * there SELECT does nothing, as before) */
         sq_ce_begin();
         sqv.cek = now;
         sqv.tt = 0;                      /* (the strip: "CHORD STEP n" at once) */
         return;
     }
+    if (c == 4u && !SQ_OFS(t->ev & 15u)) return;   /* (1.18C31: SELECT, OFFSET, NOTE's and FING n's (its finger's
+                                          * note transposed; up to 1.18C30 turned, shown, unused): on FING POLY
+                                          * nothing changed or shown) */
     if (c == 4u) t->off = (int8_t)clamp(sq_dz(t->off, -e, 5u), -SQ_OMAX, SQ_OMAX);   /* (NOTE, FING n: above; after 1.18C34, the user's
                                           * wish: counter-clockwise (e < 0) raises it, clockwise lowers it) */
     else if (c == 0u) {                  /* (EVENT in the list's order, 1.02: CHORD, NOTE, FING 1-8, FING POLY; with
                                           * PATCH ARP ON FING POLY too, the chord fed to the arpeggiator; 0.72-1.01 it
                                           * was refused there) */
-        const uint32_t v = SQ_EVU((uint32_t)clamp((int32_t)SQ_EVU(t->ev & 15u) + e, 0,
-                                                  sqp.pad & SQ_POV ? 1 : SQ_NEV - 1));   /* (1.19.39: PLAY OVER
-                                          * ON, CHORD and NOTE alone: the fingers' events need held keys) */
+        const uint32_t v = SQ_EVU((uint32_t)clamp((int32_t)sq_evp(t->ev & 15u) + e, 0,
+                                                  (sqp.pad & SQ_POV) || ST_IN ? 1 : (int32_t)SQ_NEVL - 1));   /* (1.19.39: PLAY OVER
+                                          * ON, CHORD and NOTE alone: the fingers' events need held keys; 1.27.35, the
+                                          * owner: STEP RECORD so too) */
         if ((v == SQ_CHORD) != ((t->ev & 15u) == SQ_CHORD)) t->off = (int8_t)(v == SQ_CHORD ? -1 : 0);   /* (to CHORD:
                                           * none recorded yet, the base note; back: OFFSET 0) */
         t->ev = (uint8_t)((t->ev & (SQ_ON | SQ_ALNEG)) | v);
@@ -13276,6 +16397,10 @@ static UI_LATE void sq_knob(uint32_t c, int32_t e)   /* SELECT (c 4), K1..K4 (c 
     }
 }
 static UI_SMALL UI_LATE void un_undo(void);   /* (1.19.62: sq_rec, dr_rec: CLEAR turned left) */
+#ifdef HYB_STEPREC
+static UI_LATE void st_go(uint32_t c);
+static UI_LATE void st_tail(void);
+#endif
 static UI_LATE int sq_rec(void)                  /* REC on the page: CLEAR asked, the pattern cleared (1 = taken) */
 {
     const uint8_t lc = sqp.lc, pa = sqp.pad;
@@ -13285,6 +16410,9 @@ static UI_LATE int sq_rec(void)                  /* REC on the page: CLEAR asked
         return 1;
     }
     if (ui.view != V_SEQ || !sqv.clr) return 0;
+#ifdef HYB_STEPREC
+    srs.vs = 0;                          /* (1.27.34: STEP RECORD's VEL forgotten after CLEAR and UNDO) */
+#endif
     if (sqv.clr == 2u) {                 /* (1.19.62: CLEAR turned left, UNDO? asked) SHIFT + HOME's undo */
         sqv.clr = 0;
         un_undo();
@@ -13297,6 +16425,9 @@ static UI_LATE int sq_rec(void)                  /* REC on the page: CLEAR asked
     if ((pa ^ sqp.pad) & SQ_NLAT) sq.lclr = 1;   /* (KEY LATCH changed: as EDIT's, the latch cleared) */
     sq_cut[UN_SQI] = 1u;                 /* (its notes sounding off) */
     un_clear(1u + UN_SQI);               /* (into the journal, one entry: undone by UNDO, written by SAVE, 1.18C33) */
+#ifdef HYB_STEPREC
+    if (srs.on) st_go(0u);               /* (1.27.34: STEP RECORD stays on, the cursor at step 1) */
+#endif
     app_say(pat_text(t, "Pattern ", SQ_PATV + 1), un.nou ? "CLEARED NO UNDO" : "CLEARED");
     return 1;
 }
@@ -13310,7 +16441,7 @@ static UI_LATE int sq_tt_text(char *a, char *v)  /* the parameter turned (sq_tit
         text_cat(a, "TEMPO");
         put_sint(v, (int32_t)tp_show(), 0);   /* (1.19.59: an external clock's while one leads) */
     } else if (ui.view == V_DRUM) {
-        text_cat(a, DR_LB[sqv.tt]);
+        text_cat(a, sqv.tt == 5u && DR_SELST ? "STEP" : DR_LB[sqv.tt]);   /* (1.30.8: SELECT STEP's cursor) */
         dr_cv(sqv.tt, v, &mx, &bi);
     } else {
         text_cat(a, SQ_LB[sqv.tt]);
@@ -13340,61 +16471,151 @@ static UI_LATE uint32_t pc_beat(uint32_t div)    /* (1.18C40) PRECOUNT's count r
     r = (0u - m + (1u << sh) - 1u) >> sh;   /* (the beats left, this one's included) */
     return r && r <= n ? n - r + 1u : 0u;
 }
+static UI_LATE void pc_text(char *v, uint32_t c)   /* (1.31.3) PRECOUNT's count c (pc_beat) appended: "2.3" */
+{
+    put_sint(v + text_len(v), (int32_t)(c + 3u) / 4, 0);
+    text_cat(v, ".");
+    put_sint(v + text_len(v), (int32_t)((c - 1u) & 3u) + 1, 0);
+}
 static UI_LATE void seq_state(char *v, int32_t p, uint32_t run, uint32_t div)   /* a sequencer's strip value (0.76):
                                           * its pattern, the transport and the time division ("P3 PLAY 1x", "P3 STOP
                                           * 1x"); PATTERN NONE: "NONE". (Before, "ON" / "OFF" for the transport read
                                           * as the pattern on or off). 1.18C40: PRECOUNT's count, its bar and beat
                                           * ("P3 COUNT 2.3") */
 {
-    const uint32_t c = run ? pc_beat(div) : 0u;
+    const uint32_t c = run & 1u ? pc_beat(div) : 0u;   /* (1.30.8: run 2, the reader's: stopped says "STOP") */
     if (p < 0) { text_cat(v, "NONE"); return; }
-    text_cat(v, "P");
-    put_sint(v + 1, p + 1, 0);
-    if (c) {
-        text_cat(v, " COUNT ");
-        put_sint(v + text_len(v), (int32_t)(c + 3u) / 4, 0);
-        text_cat(v, ".");
-        put_sint(v + text_len(v), (int32_t)((c - 1u) & 3u) + 1, 0);
+#ifdef HYB_PCTITLE
+    if (c) {                             /* (1.31.4, the owner) counting in: "PRECOUNT 1.2", the one place that builds
+                                          * the count: the reader says it so, the strip (sq_lcd) splits it in two */
+        text_cat(v, "PRECOUNT ");
+        pc_text(v, c);
         return;
     }
-    text_cat(v, run ? " PLAY " : " STOP ");
+#endif
+    text_cat(v, "P");
+    put_sint(v + 1, p + 1, 0);
+#ifndef HYB_PCTITLE
+    if (c) {
+        text_cat(v, " COUNT ");
+        pc_text(v, c);
+        return;
+    }
+#endif
+#ifdef HYB_SEQTITLE
+    if (!(run & 2u)) {                   /* (1.31.1, the owner: the strip without DIV and PLAY, "P3"; the reader's as
+                                          * before) */
+#if HYB_SEQTITLE == 2
+        if (run && ui.view == V_SEQ) text_cat(v, " PLAY");   /* (ASSUMPTION, the brief's: PLAY dropped on the melody
+                                          * page too; 2 brings it back there alone) */
+#endif
+        return;
+    }
+#endif
+    text_cat(v, run & 1u ? " PLAY " : run ? " STOP " : " ");   /* (1.30.8, the owner: stopped no "STOP", it took room: "P3 1x") */
     text_cat(v, SQ_DIVT[div]);
 }
-static UI_LATE int sq_step_title(char *a)        /* (0.94) a step key held: the strip's title its step, "STEP 12"
-                                          * (1 = so) */
+static UI_LATE int sq_step_title(char *a, char *v)   /* (0.94) a step key held: the strip "EDIT STEP" and the step,
+                                          * "6" (the drums' "SD 21"; CHORD ENTRY "CHORD STEP"; 1.26.8, the owner's
+                                          * request: the pattern's status not shown then; up to 1.26.7 "STEP 12" and
+                                          * the status) (1 = so) */
 {
+#ifdef HYB_STEPREC
+    if (srs.on && !sqv.ce && ui.view == V_SEQ) {   /* (1.27.31: "STEP RECORD", "STEP 17" / "END"; 1.27.34, the
+                                          * owner's design: the cursor's step's note, a chord's notes (or "CHORD"),
+                                          * "--" for a step off and at END; the step on the SELECT line, ui.c sl_body) */
+        const sq_step_t *t = &sqp.st[srs.cur];
+        int32_t p[SQ_CHV];
+        uint32_t i, n;
+        text_cat(a, "STEP REC");        /* (1.30.8, the owner: shorter; up to 1.30.7 "STEP RECORD") */
+        v[0] = 0;
+        n = srs.end || !(t->ev & SQ_ON) ? 0u : rl_notes(t, p);
+        for (i = 0; i < n; i++)
+            if (p[i] >= 0 && p[i] < 128) { if (v[0]) text_cat(v, " "); note_text((uint32_t)p[i], v); }
+        if (text_len(v) > 12u) { v[0] = 0; text_cat(v, "CHORD"); }
+        if (!v[0]) text_cat(v, "--");
+        return 1;
+    }
+#endif
     if (!sqv.key) return 0;
-    pat_text(a, sqv.ce ? "CHORD STEP " : "STEP ", (int32_t)sqv.sel + 1);   /* (CHORD ENTRY, 1.03) */
+    text_cat(a, sqv.ce ? "CHORD STEP" : "EDIT STEP");   /* (CHORD ENTRY, 1.03) */
+    v[0] = 0;
+    if (ui.view == V_DRUM) { text_cat(v, DR_NAME[sqv.ins]); text_cat(v, " "); }
+    put_sint(v + text_len(v), (int32_t)sqv.sel + 1, 0);
     return 1;
 }
 static UI_LATE void sq_lcd(char *a, char *v)     /* the strip: the parameter turned; else ARP SEQ (a step key held:
-                                          * STEP n, 0.94), the pattern, PLAY / STOP and the time division ("ARP SEQ
+                                          * EDIT STEP n, sq_step_title), the pattern, PLAY / STOP and the time division ("ARP SEQ
                                           * P3 PLAY 1x") */
 {
-    const uint32_t d = ui.view == V_DRUM;   /* (1.03: the drums' page too, dr_lcd up to 1.02: "DRUM SEQ  P2 STOP 1x BD";
+    uint32_t d = ui.view == V_DRUM;      /* (1.03: the drums' page too, dr_lcd up to 1.02: "DRUM SEQ  P2 STOP 1x BD";
                                           * RECORD armed "DRUM REC") */
-    if (se_lcd(a, v) || sq_tt_text(a, v)) return;
+    if (se_lcd(a, v) || sq_tt_text(a, v) || sq_step_title(a, v)) return;
+#ifdef HYB_DRDEF
+    if (d && sqv.sdef) { text_cat(a, "STEP DEFAULTS"); text_cat(v, DR_NAME[sqv.ins]); return; }   /* (1.31.3: the
+                                          * block's title and the instrument, no pattern) */
+#endif
     seq_state(v, d ? DR_PATSH : SQ_PATSH, d ? dr.run : sq.run, d ? drp.div : sqp.div);
+#ifdef HYB_PCTITLE
+    if (v[1] == 'R') {                   /* (1.31.3, the owner) counting in ("PRECOUNT 1.2", seq_state's; "P1", "NONE"
+                                          * else): "PRECOUNT" and "1.2" alone, the strip's large font (draw_lcd fits
+                                          * it: FONT_L both). 1.31.4: split from seq_state's text, no count of its own */
+        v[8] = 0;
+        text_cat(a, v);
+        v[0] = 0;
+        text_cat(v, v + 9);              /* (text_cat copies forward: the count moved to the front) */
+        return;
+    }
+#endif
+#ifdef HYB_SEQTITLE
+#ifndef HYB_PCTITLE                      /* (1.31.4: with HYB_PCTITLE the count returned above) */
+    if (d && dr.run && pc_beat(drp.div)) d = 2u;   /* (1.31.1: counting in, "DRUM REC  P1 COUNT 1.1" alone: with the
+                                          * instrument it did not fit the strip, 1.31.0's "P1 COUNT 1.1 BD") */
+#endif
+#if defined(HYB_DRSELST) && !defined(HYB_DRSTEPL)   /* (1.31.2, HYB_DRSTEPL: no step in the title) */
+    if (d == 1u && DR_SELST && DR_PATSH >= 0) {   /* (1.31.1, the owner: SELECT STEP's cursor's step, "P1 12 BD") */
+        text_cat(v, " ");
+        put_sint(v + text_len(v), (int32_t)dr_fc + 1, 0);
+    }
+#endif
+    if (d == 1u) { text_cat(v, " "); text_cat(v, DR_NAME[sqv.ins]); }
+#else
     if (d) { text_cat(v, " "); text_cat(v, DR_NAME[sqv.ins]); }
-    if (sq_step_title(a)) return;
-    if (d) { text_cat(a, sqv.rec ? "DRUM REC" : "DRUM SEQ"); return; }
+#endif
+#ifdef HYB_SEQTITLE
+    if (d) { text_cat(a, sqv.sdef ? "STEP DEFAULTS" : sqv.rec ? "DRUM REC" : "DRUMS"); return; }   /* (1.31.1, the
+                                          * owner: "DRUMS", up to 1.31.0 "DRUM SEQ") */
+#else
+    if (d) { text_cat(a, sqv.sdef ? "STEP DEFAULTS" : sqv.rec ? "DRUM REC" : "DRUM SEQ"); return; }
+#endif
 #ifdef HYB_MULTI
-    if (sq_mi && SQ_BMO) { text_cat(a, (set.mo & MO_B) < 2u ? "B OUT OFF" : sqv.arec ? "B MIDI REC" : "B MIDI ONLY"); return; }   /* (1.19.3: SEQ B in
+#ifdef HYB_SEQTITLE
+#define SQ_BMOT "SEQ B MIDI"             /* (1.31.1: SEQ B in SINGLE, MIDI out alone; up to 1.31.0 "B MIDI ONLY") */
+#else
+#define SQ_BMOT "B MIDI ONLY"
+#endif
+    if (sq_mi && SQ_BMO) { text_cat(a, (set.mo & MO_B) < 2u ? "B OUT OFF" : sqv.arec ? "LIVE REC B" : SQ_BMOT); return; }   /* (1.19.3: SEQ B in
                                           * SINGLE, MIDI out alone) */
 #endif
-    text_cat(a, sqv.arec ? "ARP" : "ARP SEQ");
+#ifdef HYB_SEQTITLE
+    text_cat(a, sqv.arec ? "LIVE REC" : "SEQ");   /* (1.31.1, the owner: "SEQ", "SEQ A" / "SEQ B"; up to 1.31.0 "ARP
+                                          * SEQ", "ARP SEQ A" / "B") */
+#else
+    text_cat(a, sqv.arec ? "LIVE REC" : "ARP SEQ");   /* (RECORD on: "LIVE REC", "LIVE REC A" / "B"; 1.30.8, the
+                                          * owner: the SELECT line's words, short; 1.30.7 "ARP LIVE", up to 1.30.6 "ARP
+                                          * REC"; SEQ B in SINGLE "LIVE REC B", 1.30.7 "B MIDI LIVE") */
+#endif
 #ifdef HYB_MULTI
     if (set.mx_mode != SY_M_SINGLE) text_cat(a, sq_mi ? " B" : " A");   /* (two parts: the one shown; SINGLE: SEQ A
                                           * "ARP SEQ" as before, SEQ B above) */
 #endif
-    if (sqv.arec) text_cat(a, " REC");   /* (RECORD on: "ARP REC", "ARP B REC") */
 }
 static UI_LATE uint32_t sq_tt_sig(void)          /* what the strip's title shows (0: none) */
 {
     if (!sq_tt_on()) return 0;
     if (sqv.tt == SQ_TT_TEMPO) return 0x80000000u | tp_show();
-    return 0x80000000u | (uint32_t)sqv.tt << 24 | ((ui.view == V_DRUM ? dr_sig(SQ_PG + DR_NI + sqv.tt)
-                                                                       : sq_sig(SQ_PG + sqv.tt)
+    return 0x80000000u | (uint32_t)sqv.tt << 24 | ((ui.view == V_DRUM ? dr_sig(sqv.tt)
+                                                                       : sq_sig(sqv.tt)
                                                                          ^ (sqv.tt == 5u ? (uint32_t)rl_base() << 17 : 0u))
                                                    & 0xFFFFFFu);   /* (1.19.66: OFFSET's note follows the base too,
                                           * a latched note changing while it shows) */
@@ -13411,9 +16632,18 @@ static UI_LATE void seq_frame(void)              /* a sequencer's page (the drum
 #endif
     const uint32_t l = t ? t : (d ? dr.run | (uint32_t)drp.div << 1 | (uint32_t)sqv.ins << 4 | (uint32_t)sqv.rec << 8
                                     | (uint32_t)(DR_PATSH + 1) << 9 | 1u << 15
+#if defined(HYB_SEQTITLE) && defined(HYB_DRSELST) && !defined(HYB_DRSTEPL)
+                                    ^ (DR_SELST ? (uint32_t)dr_fc + 1u : 0u) << 25   /* (1.31.1: the cursor's step) */
+#endif
                                   : sq.run | (uint32_t)sqp.div << 1 | m | (uint32_t)sqv.arec << 5
                                     | (uint32_t)(SQ_PATSH + 1) << 6) | SQ_KEYT << 16
-                       | pc_beat(d ? drp.div : sqp.div) << 24;   /* (1.18C40: PRECOUNT's beat) */
+                       | pc_beat(d ? drp.div : sqp.div) << 24   /* (1.18C40: PRECOUNT's beat) */
+#ifdef HYB_STEPREC
+                       ^ (srs.on ? 0x40000000u | (uint32_t)srs.cur << 8 | (uint32_t)srs.end << 31
+                                    ^ (uint32_t)sqp.st[srs.cur].ev << 18 ^ (uint32_t)(uint8_t)sqp.st[srs.cur].off << 22
+                                    ^ (uint32_t)rl_base() << 1 : 0u)   /* (1.27.34: its note in the title) */
+#endif
+                       ;
     if (l != sqv.lcd) { sqv.lcd = l; ui.d_lcd = 1; }
 }
 static UI_LATE uint32_t dr_lights(uint32_t *dim, uint32_t *mid);
@@ -13451,7 +16681,7 @@ static UI_LATE uint32_t sq_blk_lights(uint32_t p)   /* OCT- / OCT+ on a sequence
                                           * a block of 16 steps is left to go to (a pattern of 16 steps: both dark) */
 {
     const uint32_t n = 1u << (p ? drp.lc : sqp.lc), b = sqv.blk[p];
-    if (!p && sqv.arec) return oct_lights();   /* (RECORD: the octave, 1.19.7; REC lit as RECORD's) */
+    if (!p && (sqv.arec || ST_ON)) return oct_lights();   /* (RECORD: the octave, 1.19.7; REC lit as RECORD's) */
     if (!p && SQ_CE) return oct_lights() | 1u << B_REC | 1u << B_HOME;   /* (CHORD ENTRY: the octave, 1.03; 1.05: REC
                                           * and HOME lit, here: input()'s lights take this function's buttons, its code
                                           * stays as it is) */
@@ -13470,6 +16700,35 @@ static UI_LATE uint32_t sq_beat(void)   /* (1.18C43) the first 1/16 of a beat wh
     return sq.run ? !(sq.step & 3u) : dr.run && !(dr.step & 3u);
 #endif
 }
+#ifdef HYB_KEYNOTES
+/* (1.27.25, the owner's wish; own addition) the key lights show the notes sounding: the notes of the voices gated in
+ * the engine (held, not in their release), whatever played them (the keys, MIDI in, a sequencer, an arpeggiator), of
+ * the part shown (ed_part; SPLIT and LAYER: both parts), no drum notes. A note one key: inside the range the keys play
+ * now (OCTAVE, TRANSPOSE: key_on's 53 + k + 12 oct + tr) exactly the key that plays it, below it the lowest key of
+ * its name, above it the highest (27 keys, F3 .. G5). Read by the lights' pass of the main loop (at most once a
+ * millisecond, sq_lights), nothing in the audio work. GLO > KEY NOTES OFF: none (set.mig KN_OFF) */
+static UI_LATE uint32_t kn_key(int32_t k)   /* key k's offset (from the lowest key) to its key's bit */
+{
+    if (k < 0) k = (k % 12 + 12) % 12;
+    else if (k >= (int32_t)NKEYS) { k %= 12; k += k + 24 < (int32_t)NKEYS ? 24 : 12; }
+    return 1u << k;
+}
+static UI_LATE uint32_t kn_mask(void)    /* the keys of the notes sounding (0: KEY NOTES OFF) */
+{
+    const int32_t b = 53 + 12 * set.oct + set.tr;
+    const uint32_t both = set.mx_mode == SY_M_SPLIT || set.mx_mode == SY_M_LAYER;
+    uint32_t m = 0, p;
+    int i;
+    if (!KN_ON()) return 0;
+    for (p = 0; p < 2u; p++) {
+        const sy_synth *P = p ? &SB : &S;
+        if (!both && p != ed_part) continue;
+        for (i = 0; i < P->nv; i++)
+            if (P->v[i].on && P->v[i].gate) m |= kn_key((int32_t)P->v[i].key - b);
+    }
+    return m;
+}
+#endif
 static UI_LATE uint32_t sq_lights(uint32_t lk, uint32_t *lb, uint32_t *dim, uint32_t *mid)   /* the SEQ light (the
                                           * first 1/16 of each beat, any view) and the keys: on the page the block
                                           * shown, its steps on lit, the beats' steps off at the middle level, the
@@ -13506,17 +16765,79 @@ static UI_LATE uint32_t sq_lights(uint32_t lk, uint32_t *lb, uint32_t *dim, uint
 #else
         const sq_rt_t *q = &sq;
 #endif
-        const uint32_t r = q->run ? 1u << SQ_KEY[q->step & 15u] : dr.run ? 1u << SQ_KEY[dr.step & 15u] : 0u;
+        uint32_t r = q->run ? 1u << SQ_KEY[q->step & 15u] : dr.run ? 1u << SQ_KEY[dr.step & 15u] : 0u;
+#ifdef HYB_KEYNOTES
+        if (KN_ON()) r = kn_mask();      /* (1.27.25: the notes sounding instead of the step playing: KEY LIGHTS ON
+                                          * dark among the keys lit, OFF alone lit; the beat on the SEQ light) */
+#endif
         return KEYS_DARK ? r : lk & ~r;
     }
     if (SQ_CE) return sq_ce_lights();    /* (CHORD ENTRY, 1.03: the keys of the notes chosen, KEY LIGHTS off too) */
+#ifdef HYB_SRKEYS
+    if (srs.on && !sq.run) {             /* (1.30.8, the owner: STEP RECORD stopped, the cursor's step's notes lit
+                                          * steadily on the keys that play them (a chord all of them; out of the keys'
+                                          * range or an empty step: none), the cursor's key blinking over them (it
+                                          * wins where they meet). ASSUMPTION: as the blink, KEY LIGHTS ON and OFF
+                                          * alike (a function display); the steps' lights of KEY LIGHTS ON not shown
+                                          * then. Running: as 1.30.7 below */
+        const sq_step_t *t = &sqp.st[srs.cur];
+        const int32_t k0 = 53 + 12 * set.oct + set.tr;   /* (the note of key 0, as sq_rec_key plays it) */
+        int32_t p[SQ_CHV];
+        uint32_t n = srs.end || !(t->ev & SQ_ON) ? 0u : rl_notes(t, p), r = 0, c;
+        while (n--)
+            if (p[n] >= k0 && p[n] - k0 < (int32_t)NKEYS) r |= 1u << (p[n] - k0);
+        c = (uint32_t)(srs.cur >> 4) == sqv.blk[0] ? 1u << SQ_KEY[srs.cur & 15u] : 0u;
+        return (r & ~c) | (plat_ms() & 256u ? c : 0u);
+    }
+#endif
     cur = sq.run && (uint32_t)(sq.step >> 4) == sqv.blk[0] ? 1u << SQ_KEY[sq.step & 15u] : 0u;
+    if ((sqv.arec || ST_ON) && KEYS_DARK) {
+        uint32_t r = cur;   /* (1.27.35, the owner: RECORD's and STEP RECORD's keys a keyboard's as on
+                                          * every other page, KEY LIGHTS OFF so too: the step playing alone lit, KEY
+                                          * NOTES on the notes sounding alone; no step lights, no cursor blinking (its
+                                          * step on the display alone). 1.18 .. 1.27.34 RECORD lit every key as with
+                                          * KEY LIGHTS ON, STEP RECORD the page's steps and the cursor's key) */
+#ifdef HYB_KEYNOTES
+        if (KN_ON()) r = kn_mask();
+#endif
+#if defined(HYB_STEPREC) && defined(HYB_SEQFIND)
+        if (srs.on && (uint32_t)(srs.cur >> 4) == sqv.blk[0] && (plat_ms() & 256u))
+            r |= 1u << SQ_KEY[srs.cur & 15u];   /* (1.30.7, the owner: the step chosen with SELECT blinks with KEY LIGHTS
+                                          * OFF too, the other keys stay off) */
+#endif
+        return r;
+    }
+#ifdef HYB_KEYNOTES
+    if (sqv.arec && KN_ON()) {           /* (1.27.25: RECORD: the notes sounding dark, the step playing at the middle
+                                          * level, the other keys lit) */
+        const uint32_t n = kn_mask();
+        *mid = cur & ~n;
+        return ((1u << NKEYS) - 1u) & ~n & ~cur;
+    }
+#endif
     if (sqv.arec) return ((1u << NKEYS) - 1u) ^ cur;   /* (RECORD: every key a note, lit; the step playing dark) */
     if (SQ_PATSH < 0) { *mid = (1u << NKEYS) - 1u; return 0; }   /* (PATTERN NONE: the keys play, all at the
                                           * middle level) */
     for (i = 0; i < SQ_N; i++)
         if (sqp.st[b0 + i].ev & SQ_ON) m |= 1u << SQ_KEY[i];
     m ^= cur;
+#ifdef HYB_STEPREC
+    if (srs.on && (uint32_t)(srs.cur >> 4) == sqv.blk[0] && (plat_ms() & 256u)) {   /* (1.27.31: STEP RECORD, the
+                                          * cursor's key blinks: inverted every 256 ms; the KEY NOTES not shown here) */
+        const uint32_t c = 1u << SQ_KEY[srs.cur & 15u];
+        m ^= c;
+        cur |= c;
+    }
+#endif
+#ifdef HYB_SEQFIND
+    if (plat_ms() - sqf_t < SQF_BLINK && !sqv.key && (uint32_t)(SQF_CUR >> 4) == sqv.blk[0]
+        && (plat_ms() & 128u)) {         /* (1.30.6: the finder's cursor key blinks SQF_BLINK after the last turn;
+                                          * 1.30.7, the owner: with KEY LIGHTS OFF too) */
+        const uint32_t c = 1u << SQ_KEY[SQF_CUR & 15u];
+        m ^= c;
+        cur |= c;
+    }
+#endif
     *mid = SQ_BEATS & ~m & ~cur;         /* (the beats off: the middle level, also with KEY LIGHTS off; 0.83: was the
                                           * glow, too faint beside the buttons' middle level since 0.63) */
     return m;
@@ -13530,14 +16851,48 @@ static UI_LATE uint32_t sq_lights(uint32_t lk, uint32_t *lb, uint32_t *dim, uint
  * 1 .. 16, CLEAR, REC confirms) and SELECT on the level. Its edits wait in the journal (un_note) until SAVE; the
  * settings keep its number and the level (glo_touch). SHIFT + SEQ stops both sequencers. The runtime: sq_block, dr_render (the audio interrupt) */
 #define DR_SAVE_MS 3000u
-#define dr_dirty(st) un_note(0u)        /* (step st changed: the drum pattern's change found, un_note) */
+#define dr_dirty(st) (ov_mark(1u, (st)), un_note(0u))   /* (step st changed: the drum pattern's change found, un_note;
+                                          * the overview's column, ui.c ov_mark, 1.26.7) */
 static UI_LATE void dr_idle(uint32_t now)        /* app_frame: RECORD off once the page is left or the transport
                                           * stops (the pattern's edits: the journal, sq_idle) */
 {
     if (sqv.rec && (ui.view != V_DRUM || (sqv.rec_run && !dr.run) || DR_PATSH < 0)) sqv.rec = 0;
+#ifdef HYB_DRHOLD
+    if (sqv.dk) {                        /* (1.30.8) a step key down: its edit look after DR_HOLD_MS (not if let go or
+                                          * the page left meanwhile) */
+#ifdef HYB_SQHOLD
+        if ((ui.view != V_DRUM && ui.view != V_SEQ) || !(ui.keys >> SQ_KEY[sqv.dk - 1u] & 1u)) sqv.dk = 0;   /* (1.31.2:
+                                          * the arp page's too; a page change clears it, sq_page, dr_page) */
+#else
+        if (ui.view != V_DRUM || !(ui.keys >> SQ_KEY[sqv.dk - 1u] & 1u)) sqv.dk = 0;
+#endif
+#ifdef HYB_SQHOLD
+        else if (now - sqv.down_t >= DR_HOLD_MS) { sqv.key = sqv.dk; sqv.dk = 0; }   /* (1.31.2: once shown, held as before
+                                          * the hold rule: a page function that lets the step go (HOME in CHORD ENTRY)
+                                          * does not bring the look back) */
+#else
+        else if (!sqv.key && now - sqv.down_t >= DR_HOLD_MS) sqv.key = sqv.dk;
+#endif
+    }
+#endif
+    if (sqv.key) {                       /* (1.31.3, the owner: a step's look shown (held DR_HOLD_MS or a knob turned):
+                                          * the page's cursor moves onto it, so the SELECT line, the overview's mark,
+                                          * the key's blink and SELECT go on from the step held; a tap leaves it) */
+#ifdef HYB_DRSELST
+        if (ui.view == V_DRUM) dr_fc = sqv.sel;   /* (the drums' SELECT STEP's, which the line showed while another
+                                          * step was held, 1.30.8 .. 1.31.2) */
+#endif
+#ifdef HYB_SEQFIND
+#ifdef HYB_STEPREC
+        if (ui.view == V_SEQ && !srs.on) SQF_CUR = sqv.sel;   /* (the finder's, STEP RECORD's start: as the drums') */
+#else
+        if (ui.view == V_SEQ) SQF_CUR = sqv.sel;
+#endif
+#endif
+    }
     if ((sq_pvm & 4u) && !(ui.view == V_DRUM && sqv.key && DR_PATSH >= 0)) sq_pvm &= 3u;   /* (the step key let go,
                                           * the page left: the drums' steps heard again, 0.94) */
-    dr_metro = sqv.rec;
+    dr_metro = (uint8_t)DR_METRO_V();
     if (sqv.rec_run != dr.run) un.pass++;   /* (a recording pass: from a start to a stop) */
     sqv.rec_run = dr.run;
     if (!sqv.arec && !sqv.rec && (SQ_RUNS || dr.run) && ck.on && (int32_t)ck.mt < 0) pc_cut = 1;   /* (1.18C40:
@@ -13594,7 +16949,7 @@ static UI_LATE void dr_rec_hit(uint32_t i, uint32_t acc)   /* RECORD (the transp
     if (!DR_ON(i, s)) {
         drp.on[s >> 4][i] |= (uint16_t)(1u << (s & 15u));
         drp.neg[s >> 4][i] &= (uint16_t)~(1u << (s & 15u));
-        DR_ST(i, s) = DR_SB(acc, DR_LEN1, 0u);
+        DR_ST(i, s) = DR_SB(acc, DR_SDB(i) >> 2 & 7u, 0u);   /* (1.27.3: STEP DEFAULTS' LENGTH; the accent the key's) */
         un.next = UN_REC + un.pass;      /* (a pass's hits: one undo) */
         dr_dirty(s);
     }
@@ -13626,17 +16981,23 @@ static UI_LATE void dr_arm(void)                 /* REC on the drums' page: RECO
 {
     if (!sqv.rec && DR_PATSH < 0) { seq_pick_say(); return; }
     sqv.rec = (uint8_t)!sqv.rec;
-    dr_metro = sqv.rec;
+    dr_metro = (uint8_t)DR_METRO_V();
     sqv.rec_run = dr.run;
     un.pass++;
     say_on("Record", sqv.rec);
+}
+static UI_LATE void dr_imute(uint32_t i)         /* (1.27.3) SHIFT + an instrument's key, not recording: its mute */
+{
+    dr_im = (uint16_t)(dr_im ^ 1u << i);
+    dr_imset();
+    app_say(DR_NAME[i], dr_im >> i & 1u ? "MUTED" : "ON");
 }
 static UI_LATE void dr_erase(uint32_t i)         /* SHIFT + an instrument's key while recording: its steps all off */
 {
     uint32_t b;
     for (b = 0; b < SQ_NB; b++) drp.on[b][i] = 0;
     un.next = UN_BIG | ++un.seq;         /* (an undo level of its own, 1.18C33) */
-    dr_dirty(0);
+    dr_dirty(SQ_NMAX + 1u);              /* (all its steps: the overview whole, 1.26.7) */
     app_say(DR_NAME[i], un.nou ? "ERASED NO UNDO" : "ERASED");
 }
 /* RECORD on the arp sequencer's page (0.63): REC arms it (instead of HOLD there; while CLEAR asks
@@ -13808,6 +17169,11 @@ static UI_LATE void sq_rec_hit(uint32_t k, uint32_t note, uint32_t v)   /* RECOR
     host_rq_h = rec_hf;                  /* (recqt: where it was heard, the clock's ticks) */
 #endif
 }
+#ifdef HYB_STEPREC
+#define SR_STK 0xFEu                     /* (1.27.31) sr.st: a note entered at STEP RECORD's cursor (its release: on) */
+static UI_LATE void st_note(uint32_t k, uint32_t note, uint32_t v);
+static UI_LATE void st_up(uint32_t k);
+#endif
 static UI_LATE void sr_down(uint32_t k, uint32_t note, uint32_t v)   /* slot k's note struck (velocity v, 1 ..
                                           * 127): heard, and recorded while RECORD runs (a key's or a MIDI note's) */
 {
@@ -13817,6 +17183,9 @@ static UI_LATE void sr_down(uint32_t k, uint32_t note, uint32_t v)   /* slot k's
     sr.t[k] = plat_ms();
     sr_play(k, note, v);                 /* (heard at once, on its part; not the sequencer's input. PATCH ARP ON:
                                           * into its part's arpeggiator, 0.76; recorded as the key's note still) */
+#ifdef HYB_STEPREC
+    if (srs.on && !SQ_CE) st_note(k, note, v);   /* (1.27.31: STEP RECORD, into the cursor's step) */
+#endif
     if (sq.run && ck.on && sqv.arec) sq_rec_hit(k, note, v);   /* (CHORD ENTRY's notes, 1.03: heard alone,
                                           * sq_ch_key, arec off) */
 }
@@ -13838,6 +17207,9 @@ static UI_LATE void sr_up(uint32_t k)    /* slot k's note let go: off, its step'
     if (!sr.note[k]) return;
     sr_play(k, sr.note[k] - 1u, 0u);
     sr.note[k] = 0;
+#ifdef HYB_STEPREC
+    if (sr.st[k] == SR_STK) { st_up(k); return; }   /* (1.27.31: STEP RECORD, the cursor on) */
+#endif
     if (sr.st[k] != 0xFFu) {             /* its LENGTH: how long it was held, whole steps (1/16 at least; past a bar
                                           * in beats, 4 steps; the pattern's LENGTH at most, 0.71) */
         const uint32_t s = sr.st[k], d = sqp.div;
@@ -13880,7 +17252,7 @@ static UI_LATE void sr_mi_poll(void)     /* (1.18C31) main loop, before the keys
             if (k < SR_N) sr_up(k);
             continue;
         }
-        if (!sqv.arec || (e >> 14 & 1u) != UN_SQI || ui.view != V_SEQ) continue;
+        if (!(sqv.arec || ST_ON) || (e >> 14 & 1u) != UN_SQI || ui.view != V_SEQ) continue;
         if (k == SR_N) k = f;
         if (k == SR_N) continue;
         sr_down(k, note, v);
@@ -14016,7 +17388,8 @@ static UI_LATE void dr_pv(uint32_t sb)   /* the preview (0.85): the instrument c
                                           * turn's (the step key held) mutes the drums' steps until it is let go
                                           * (0.94, sq_pvm bit 2; dr_idle) */
 {
-    if (DR_PATSH < 0) return;
+    if (DR_PATSH < 0 || (SET_DRF & CK_FL_NOSTEP)) return;   /* (1.27.9: STEP SOUND OFF: no preview, the steps not
+                                          * muted while one is turned) */
     if (sqv.key && sqv.edited) sq_pvm |= 4u;   /* (a turn's; a tap's not) */
     dr.prev = (uint16_t)((sqv.ins + 1u) | ((sb ^ DR_LEN1 << 2) & 0x1Fu) << 4);
 }
@@ -14029,10 +17402,33 @@ static UI_LATE void pv_tick(uint32_t now)        /* sq_idle: a turn's preview wa
     pvr.k = 0;
     pvr.t0 = n;
     if (k == 1u) {
+#ifdef HYB_SEQFIND
+        if (ui.view == V_SEQ && (sqv.key ? sqv.sel : !sq.run ? SQF_CUR : 255u) == pvr.a && UN_SQI == pvr.m)   /* (1.30.6:
+                                          * no key held, stopped: the finder's step, if still the cursor's) */
+            sq_pv_play(&sqp.st[pvr.a], pvr.b ? SQ_PV_LMS : SQ_PV_MS,
+                       sqv.key ? 8u | (sqv.aud == SQ_AUD_ON && !pvr.b ? SQ_PV_AUD : 0u) : 0u);
+#else
         if (ui.view == V_SEQ && sqv.key && sqv.sel == pvr.a && UN_SQI == pvr.m)
             sq_pv_play(&sqp.st[pvr.a], pvr.b ? SQ_PV_LMS : SQ_PV_MS,
                        8u | (sqv.aud == SQ_AUD_ON && !pvr.b ? SQ_PV_AUD : 0u));   /* (1.18C44: the audition's) */
+#endif
     } else if (ui.view == V_DRUM && sqv.sel == pvr.a && sqv.ins == pvr.m) dr_pv(DR_ST(sqv.ins, sqv.sel));
+}
+static UI_LATE void dr_ohlive(void)      /* (1.27.3) an open hat struck live while the drums run: the closed hat of the
+                                          * next step the drums strike (or of the step it falls into, rounded as
+                                          * RECORD rounds, dr_rec_hit, if that is later) does not strike this pass
+                                          * (dr_mute): the live OH sounds until a step's CH after it, as a recorded OH
+                                          * sounds until the next step's CH (dr_tick: CH before OH on its own step).
+                                          * Before, the step's CH cut the live OH at once (heard as no OH). After
+                                          * dr_rec_hit: its step kept where it is the same */
+{
+    uint32_t a = rec_abs(drp.div, 0u), n, mu;
+    if (a == REC_PRE) return;
+    a -= dr_org >> CK_SH(drp.div) >> 3;
+    n = ((dr_qm - dr_org) >> CK_SH(drp.div) >> 3) + 1u;   /* (the drums' next step: dr_clk's) */
+    if ((int32_t)(n - a) > 0) a = n;
+    mu = (a & 0x1FFFFFu) << 11;
+    dr_mute = (dr_mute & ~0x7FFu) == mu ? dr_mute | 1u << DR_CH : mu | 1u << DR_CH;
 }
 static UI_LATE void dr_key(uint32_t k, int down)   /* a key on the drums' page: a white key a step of the block shown,
                                           * a black key an instrument */
@@ -14044,15 +17440,19 @@ static UI_LATE void dr_key(uint32_t k, int down)   /* a key on the drums' page: 
         if (down) {
             const uint32_t v = key_vel_drum(k), acc = v >= 110u ? 2u : v >= 70u ? 1u : 0u;
             sqv.ins = (uint8_t)i;
-            dr.prev = (uint8_t)((i + 1u) | acc << 4);
+            if (!(SET_DRF & CK_FL_NOSTEP) || (sqv.rec && dr.run && dr.on && ck.on)) dr.prev = (uint8_t)((i + 1u) | acc << 4);   /* (1.27.9:
+                                          * STEP SOUND OFF: heard only when RECORD records it, live playing) */
             mute_hint(4u);
             if (sqv.rec && dr.run && dr.on && ck.on) dr_rec_hit(i, acc);   /* (RECORD, running: onto its step) */
+#ifndef HYB_TEST_NOOH                    /* (the host simulator: 1.27.2's way, the case reproduced) */
+            if (i == DR_OH && dr.run && dr.on && ck.on) dr_ohlive();   /* (1.27.3) */
+#endif
         }
         return;
     }
     for (i = 0; i < SQ_N && SQ_KEY[i] != k; i++)
         ;
-    if (i == SQ_N) return;
+    if (i == SQ_N || sqv.sdef) return;   /* (1.27.3: STEP DEFAULTS: the white keys nothing) */
     if (DR_PATSH < 0) {                  /* (PATTERN NONE, 0.84: a white key nothing, no step and no note; the black
                                           * keys play the instruments as with a pattern) */
         if (down && !ui.msg_until) seq_pick_say();
@@ -14060,14 +17460,31 @@ static UI_LATE void dr_key(uint32_t k, int down)   /* a key on the drums' page: 
     }
     s = sqv.blk[1] * SQ_N + i;
     if (down) {
+#ifdef HYB_DRHOLD
+        sqv.dk = (uint8_t)(i + 1u);      /* (1.30.8, the owner: the step's edit look only after DR_HOLD_MS or a knob
+                                          * turned: dr_idle, dr_knob; a tap toggles without it) */
+        sqv.key = 0;
+#else
         sqv.key = (uint8_t)(i + 1u);
+#endif
         sqv.sel = (uint8_t)s;
         sqv.edited = sqv.clr = 0;
         sqv.down_t = plat_ms();
+#ifdef HYB_DRHOLD
+    } else if (sqv.key == i + 1u || sqv.dk == i + 1u) {
+        sqv.dk = 0;
+#else
     } else if (sqv.key == i + 1u) {
+#endif
         if (!sqv.edited && plat_ms() - sqv.down_t < SQ_TAP_MS) {
             drp.on[s >> 4][sqv.ins] ^= (uint16_t)(1u << (s & 15u));
-            if (drp.on[s >> 4][sqv.ins] >> (s & 15u) & 1u) dr_pv(DR_ST(sqv.ins, s));   /* (on: heard, 0.85) */
+            if (drp.on[s >> 4][sqv.ins] >> (s & 15u) & 1u) {   /* (on: heard, 0.85; 1.27.3: STEP DEFAULTS set) */
+                if (dr_sd[sqv.ins]) {
+                    DR_ST(sqv.ins, s) = (uint8_t)DR_SDB(sqv.ins);
+                    drp.neg[s >> 4][sqv.ins] &= (uint16_t)~(1u << (s & 15u));
+                }
+                dr_pv(DR_ST(sqv.ins, s));
+            }
             dr_dirty(s);
         }
         sqv.key = 0;
@@ -14078,6 +17495,23 @@ static UI_LATE void dr_knob(uint32_t c, int32_t e)   /* SELECT (c 4), K1..K4 (c 
 {
     uint8_t *b = &DR_ST(sqv.ins, sqv.sel);
     const uint8_t b0 = *b;
+    if (sqv.sdef && c < 2u) {            /* (1.27.3) STEP DEFAULTS: K1 ACCENT, K2 LENGTH of the instrument's; K3 ALIGN
+                                          * stays 0, K4 nothing; SELECT the instrument (below) */
+        const uint32_t d = DR_SDB(sqv.ins);
+        const uint32_t n = c ? (d & ~0x1Cu) | (uint32_t)clamp((int32_t)(d >> 2 & 7u) + e, 0, DR_NLEN - 1) << 2
+                             : (d & ~3u) | (uint32_t)clamp((int32_t)(d & 3u) + e, 0, DR_NACC - 1);
+        dr_sd[sqv.ins] = (uint8_t)(n ^ DR_SB0);
+        sq_title(1u + c);
+        return;
+    }
+    if (sqv.sdef && c < 4u) return;
+#ifdef HYB_DRHOLD
+#ifdef HYB_SQHOLD
+    if (sqv.dk) { sqv.key = sqv.dk; sqv.dk = 0; }   /* (1.31.2: as the arp page's, sq_knob) */
+#else
+    if (sqv.dk && !sqv.key) sqv.key = sqv.dk;   /* (1.30.8: a knob turned before DR_HOLD_MS: the step's, its look at once) */
+#endif
+#endif
     un.next = UN_KNOB(c) | (uint32_t)sqv.ins << 16;   /* (a small edit) */
     if (pk.ask) { pk.ask = 0; ui.d_lcd = 1; return; }   /* (1.18C33: the question up: a turn takes it back) */
     if (!sqv.key) {
@@ -14105,12 +17539,31 @@ static UI_LATE void dr_knob(uint32_t c, int32_t e)   /* SELECT (c 4), K1..K4 (c 
             sqv.tt = 0;
             app_say(e < 0 ? "UNDO?" : "CLEAR?", "REC");
             return;
-        } else {                         /* SELECT: the level */
-            set.dr_lev = (uint8_t)clamp((int32_t)set.dr_lev + knob_steps(c, e), 0, DR_LMAX);
-            dr_level();                  /* (the gain; above 100 the drive) */
-            set_touch();
+        } else {                         /* SELECT: the instrument, as the black keys (1.26.7; the LEVEL up to 1.26.6, now
+                                          * SHIFT + ALGO's here: input) */
+            uint32_t i;
+#if defined(HYB_DRSELK) || defined(HYB_DRSELST)
+            dr_sel_t = plat_ms();        /* (1.30.8: the instrument's or the cursor's key blinks) */
+#endif
+#ifdef HYB_DRSELST
+            if (DR_SELST && !DR_DEFB) {  /* (1.30.8, EDIT > SELECT STEP: a step cursor as the arp page's finder; the
+                                          * block shown follows; the chosen instrument's hit there heard while stopped,
+                                          * as STEP SOUND allows: dr_pv) */
+                dr_fc = (uint8_t)clamp((int32_t)dr_fc + e, 0, (int32_t)SQ_STEPS(drp.lc) - 1);
+                sqv.sel = dr_fc;
+                sqv.blk[1] = (uint8_t)(dr_fc >> 4);
+                if (!dr.run && DR_ON(sqv.ins, dr_fc) && pv_ask(2u, dr_fc, sqv.ins, 0u)) dr_pv(DR_ST(sqv.ins, dr_fc));
+                sq_title(5u);
+                return;
+            }
+#endif
+            for (i = 0; DR_KORD[i] != sqv.ins; i++)
+                ;                        /* (1.27.14: in the black keys' order) */
+            sqv.ins = DR_KORD[clamp((int32_t)i + e, 0, DR_NI - 1)];
+            sq_title(5u);
+            return;
         }
-        if (c < 4u) sqv.clr = 0;
+        sqv.clr = 0;
         sq_title(6u + c);
         return;
     }
@@ -14172,6 +17625,7 @@ static UI_SMALL UI_LATE void un_undo(void)                /* (1.18C33) the page'
     const uint32_t q = ui.view == V_DRUM ? 0u : 1u + UN_SQI, k = jr_key(q);
     int32_t g = -1;
     uint32_t i, clr;
+    ov_mark(!q, SQ_NMAX + 1u);           /* (the overview whole, 1.26.7) */
 #ifdef HYB_MULTI
     if (q && sq_busy()) return;          /* (NONE on the other's pattern: its edits the other's) */
 #endif
@@ -14183,6 +17637,9 @@ static UI_SMALL UI_LATE void un_undo(void)                /* (1.18C33) the page'
     jr_sweep();
     if (k == un.k) un.key = 0;
     if (q) sq_load(k - DR_PATS); else dr_load(k);
+#ifdef HYB_STEPREC
+    if (q && srs.on) st_tail();          /* (1.27.35, the owner: STEP RECORD's cursor where the next note continues) */
+#endif
     seq_blk_fix();
     app_say("UNDO", clr ? "CLEAR" : "PATTERN");
 }
@@ -14319,34 +17776,132 @@ static UI_LATE void cp_rec(void)                 /* REC in the chooser: the line
 }
 /* EDIT on a sequencer's page (13): a list over the page, SAVE PATTERN (0.67, the cursor's first
  * line), DUPLICATE, COPY TO, UNDO, PATCH ARP (0.71), KEY LATCH (0.75), REC QUANT (1.14), PLAY OVER (1.19.39; the four
- * the arp sequencers' alone, the pattern's settings), DRUM KIT (0.74, the drums' alone: the kit's page, kit_dseq), BACK; SELECT moves, REC
+ * the arp sequencers' alone, the pattern's settings), BACK (DRUM KIT 0.74 .. 1.27.1: now SEL / FX, kit_btn); SELECT moves, REC
  * does the line's (SAVE PATTERN and DUPLICATE close the list, COPY TO opens its chooser, UNDO and the settings keep it), BACK,
  * HOME or EDIT closes it. K1..K4 do nothing while it is up; the keys keep playing / editing the page. The page left:
  * closed (dr_idle) */
-enum { SE_SAVE, SE_DUP, SE_COPY, SE_UNDO, SE_PARP, SE_KLAT, SE_RQ, SE_POV, SE_KIT, SE_BACK, SE_N };
+#ifdef HYB_DRSELST
+#define SE_DSL 1u                        /* (1.30.8: the drums' SELECT INSTR / STEP, after STEP SOUND) */
+#else
+#define SE_DSL 0u
+#endif
+#ifdef HYB_SEQFIND
+#define SE_DIVL 1u                       /* (1.30.6: DIV, the arp sequencers' alone, after PLAY OVER) */
+#else
+#define SE_DIVL 0u
+#endif
+enum { SE_SAVE, SE_DUP, SE_COPY, SE_UNDO, SE_PARP, SE_KLAT, SE_RQ, SE_POV, SE_DIV = SE_POV + SE_DIVL,
+       SE_SWS = SE_DIV + 1, SE_SW, SE_MET, SE_SSND, SE_DSEL = SE_SSND + SE_DSL, SE_BACK, SE_N };                           /* (1.27.5: SWING SRC, SWING on both pages, before BACK; 1.27.9: METRONOME,
+                                          * STEP SOUND on the drums' page alone) */   /* (1.27.2: no DRUM
+                                          * KIT; the kit's pages: SEL and FX on the drums' page) */
 static const char *const SE_ITEM[SE_N] = {"SAVE PATTERN", "DUPLICATE", "COPY TO", "UNDO", "PATCH ARP", "KEY LATCH",
-                                          "REC QUANT", "PLAY OVER", "DRUM KIT", "BACK"};
+                                          "REC QUANT", "PLAY OVER",
+#ifdef HYB_SEQFIND
+                                          "DIV",
+#endif
+                                          "SWING SRC", "SWING", "METRONOME",
+                                          "STEP SOUND",
+#ifdef HYB_DRSELST
+                                          "SELECT",
+#endif
+                                          "BACK"};
 _Static_assert(SQ_PARP == 1u << (SE_PARP - SE_PARP) && SQ_NLAT == 1u << (SE_KLAT - SE_PARP)
                && SQ_NRQ == 1u << (SE_RQ - SE_PARP) && SQ_POV == 1u << (SE_POV - SE_PARP),
                "EDIT's settings: the pad's bits in their order");
-static UI_LATE void kit_dseq(void);
 static UI_LATE void sp_edit(void);
 static UI_LATE int sp_lcd(char *a, char *v);
-static UI_LATE uint32_t se_n(void) { return ui.view == V_DRUM ? SE_N - 4u : SE_N - 1u; }   /* the list's lines (the
-                                          * drums': no PATCH ARP, KEY LATCH, REC QUANT, PLAY OVER; the arp
-                                          * sequencers': no DRUM KIT) */
+static UI_LATE uint32_t se_n(void) { return ui.view == V_DRUM ? SE_N - 4u - SE_DIVL : SE_N - 1u - SE_DSL; }   /* the list's lines
+                                          * (the drums': no PATCH ARP, KEY LATCH, REC QUANT, PLAY OVER; the arp
+                                          * sequencers': no STEP SOUND; 1.27.10: METRONOME on every sequencer's) */
 static UI_LATE uint32_t se_line(uint32_t i)   /* line i's item (SE_*) */
 {
-    if (ui.view == V_DRUM) return i >= SE_PARP ? i + 4u : i;
-    return i >= SE_KIT ? i + 1u : i;
+    if (ui.view == V_DRUM) return i >= SE_PARP ? i + 4u + SE_DIVL : i;
+    return i >= SE_SSND ? i + 1u + SE_DSL : i;   /* (1.30.8: nor SELECT) */
 }
-#define SE_FLAG(i) ((i) >= SE_PARP && (i) <= SE_POV)   /* (a pattern's setting, ON / OFF: SQ_FON's bit 1 << (i - SE_PARP)) */
+#ifdef HYB_DRSELST
+static UI_LATE void se_dsel(void)        /* (1.30.8) the drums' EDIT > SELECT flipped: INSTR / STEP (GLO's settings,
+                                          * written by themselves: glo_touch) */
+{
+#ifdef HYB_MULTI
+    set.md_pad ^= MD_DRSEL;
+    glo_touch();
+#else
+    drsel_ns ^= MD_DRSEL;
+#endif
+    dr_fc = sqv.sel;                     /* (the cursor from the step shown last) */
+    app_say("SELECT", DR_SELST ? "STEP" : "INSTR");
+    ui.d_rows = ui.d_lcd = 1;
+}
+#endif
+#define SE_DFL(i) ((i) == SE_MET ? CK_FL_NOMET : CK_FL_NOSTEP)   /* (1.27.9) METRONOME's, STEP SOUND's OFF bit */
+static UI_LATE void se_dflag(uint32_t i)   /* (1.27.9, the owner's request) EDIT > METRONOME: RECORD's click (dr_metro
+                                          * bit 0; 1.27.10: every sequencer's, sq_block; PRECOUNT's count clicks
+                                          * always); STEP SOUND: the hit heard as a step is
+                                          * placed, removed or turned and as an instrument is chosen (dr_pv, dr_key;
+                                          * a key RECORD records stays heard). ON / OFF, GLO's settings (set.ck_fl,
+                                          * written by themselves: glo_touch) */
+{
+    SET_DRF ^= (uint8_t)SE_DFL(i);
+    dr_metro = (uint8_t)DR_METRO_V();
+    glo_touch();
+    say_on(SE_ITEM[i], !(SET_DRF & SE_DFL(i)));
+    ui.d_rows = ui.d_lcd = 1;
+}
+#define SE_FLAG(i) ((i) >= SE_PARP && (i) <= SE_POV)
+/* (1.27.5) EDIT > SWING SRC and SWING (both sequencers' lists; the law and the playback: sw_d). SRC PATCH: SWING is part
+ * A's patch's B 6 itself (the ARP page's GROOVE > SWING: its edit buffer, an edit as that knob's, the patch's SAVE
+ * stores it); SEQ: the setting's own value (GLO's settings, written by themselves: glo_touch), the patches' bytes
+ * untouched. K4 turns SWING, flips SWING SRC a detent (REC too) */
+static UI_LATE uint32_t se_swv(void)     /* SWING as the line shows it */
+{
+    if (SET_SW & 0x80u) return SET_SW & 0x7Fu;
+#ifdef HYB_MULTI
+    return ed_part ? shadow_o[B_SWING] : shadow[B_SWING];
+#else
+    return shadow[B_SWING];
+#endif
+}
+static UI_LATE void se_sw(uint32_t i, int32_t e)   /* SWING SRC flipped, SWING by e */
+{
+    if (i == SE_SWS) {
+        SET_SW = (uint8_t)(SET_SW ^ 0x80u);
+        glo_touch();
+    } else {
+        const uint32_t v0 = se_swv(), v = (uint32_t)clamp((int32_t)v0 + e, 0, 127);
+        if (v == v0) return;
+        if (SET_SW & 0x80u) { SET_SW = (uint8_t)(0x80u | v); glo_touch(); }
+        else {
+            const uint32_t now = plat_ms();
+#ifdef HYB_MULTI
+            if (ed_part) { ev_put(EV_PARAM_A, B_SWING, v); cx_take(0u, B_SWING, v, now); }   /* (part B edited: part
+                                          * A's byte as a controller's edit of it, its edited mark) */
+            else
+#endif
+            edit_set(B_SWING, v, now);
+        }
+    }
+    sy_swo = SET_SW;
+    ui.d_rows = ui.d_lcd = 1;
+}   /* (a pattern's setting, ON / OFF: SQ_FON's bit 1 << (i - SE_PARP)) */
 static UI_LATE void se_item(uint32_t i, char *t, char *pre, uint32_t *fl)   /* "PATCH ARP  OFF" */
 {
     (void)pre; (void)fl;
     i = se_line(i);
     text_cat(t, SE_ITEM[i]);
     if (SE_FLAG(i)) text_cat(t, SQ_FON(sqp.pad, 1u << (i - SE_PARP)) ? "\tON" : "\tOFF");
+    else if (i == SE_SWS) text_cat(t, SET_SW & 0x80u ? "\tSEQ" : "\tPATCH");
+#ifdef HYB_SEQFIND
+    else if (i == SE_DIV) { text_cat(t, "\t"); text_cat(t, SQ_DIVT[sqp.div]); }   /* (1.30.6: the time division) */
+#endif
+    else if (i == SE_MET || i == SE_SSND) text_cat(t, SET_DRF & SE_DFL(i) ? "\tOFF" : "\tON");
+#ifdef HYB_DRSELST
+    else if (i == SE_DSEL) text_cat(t, DR_SELST ? "\tSTEP" : "\tINSTR");
+#endif
+    else if (i == SE_SW) {
+        while (*t) t++;
+        *t++ = '\t';
+        put_sint(t, (int32_t)se_swv(), 0);
+    }
 }
 static UI_LATE void se_flag(uint32_t i)  /* EDIT > PATCH ARP (SQ_PARP: the patch's arpeggiator not held off, its hold
                                           * follows, sq_hold_sync), KEY LATCH (SQ_NLAT; the latch cleared: OFF the old
@@ -14383,6 +17938,9 @@ static UI_LATE void se_open(void)                /* EDIT on the page: the list, 
     sqv.cp = sqv.cp_ask = 0;
     sqv.menu_v = (uint8_t)ui.view;
     sqv.key = sqv.clr = sqv.tt = 0;
+#ifdef HYB_SQHOLD
+    sqv.dk = 0;                          /* (1.31.2: as sqv.key: its release toggles nothing) */
+#endif
     ui.d_rows = ui.d_lcd = 1;
 }
 static UI_LATE void se_select(int32_t e)
@@ -14402,6 +17960,23 @@ static UI_LATE void se_k4(int32_t e)             /* (1.19.63, the owner's reques
 {
     const uint32_t i = se_line(sqv.menu - 1u);
     uint32_t k = (uint32_t)(e > 0 ? e : -e) & 1u;
+    if (!sqv.cp && i == SE_SW) { se_sw(i, e); return; }   /* (1.27.5) */
+    if (!sqv.cp && i == SE_SWS) { if (k) se_sw(i, 0); return; }
+#ifdef HYB_SEQFIND
+    if (!sqv.cp && i == SE_DIV) {        /* (1.30.6: DIV, K4 turns it; the pattern's, an edit as K2's was) */
+#ifdef HYB_MULTI
+        if (sq_busy()) return;
+#endif
+        sqp.div = (uint8_t)clamp((int32_t)sqp.div + e, 0, SQ_NDIV - 1);
+        sq_dirty(SQ_NMAX);
+        ui.d_rows = ui.d_lcd = 1;
+        return;
+    }
+#endif
+    if (!sqv.cp && (i == SE_MET || i == SE_SSND)) { if (k) se_dflag(i); return; }   /* (1.27.9) */
+#ifdef HYB_DRSELST
+    if (!sqv.cp && i == SE_DSEL) { if (k) se_dsel(); return; }
+#endif
     if (sqv.cp || !SE_FLAG(i)) return;
     while (k--) se_flag(i);
 }
@@ -14416,8 +17991,12 @@ static UI_LATE int se_rec(void)                  /* REC with the list up (1 = ta
     else if (i == SE_COPY) cp_open();
     else if (i == SE_UNDO) { un_undo(); ui.d_lcd = 1; }
     else if (SE_FLAG(i)) se_flag(i);
-    else if (i == SE_KIT) { se_close(); kit_dseq(); }
-    else se_close();
+    else if (i == SE_SWS) se_sw(i, 0);   /* (1.27.5: REC flips SWING SRC; on SWING nothing) */
+    else if (i == SE_MET || i == SE_SSND) se_dflag(i);   /* (1.27.9) */
+#ifdef HYB_DRSELST
+    else if (i == SE_DSEL) se_dsel();
+#endif
+    else if (i != SE_SW && i != SE_DIV) se_close();   /* (1.30.6: REC on DIV nothing) */
     return 1;
 }
 static UI_LATE int se_lcd(char *a, char *v)      /* the strip with the list up: the page's EDIT, the line; the chooser:
@@ -14439,7 +18018,12 @@ static UI_LATE int se_lcd(char *a, char *v)      /* the strip with the list up: 
     }
     text_cat(a, ui.view == V_DRUM ? "DRUM EDIT" : "SEQ EDIT");
     se_item(sqv.menu - 1u, v, 0, 0);
-    if (SE_FLAG(se_line(sqv.menu - 1u))) v[9] = ' ';   /* ("PATCH ARP ON", "KEY LATCH ON", "REC QUANT ON", "PLAY
+    if (SE_FLAG(se_line(sqv.menu - 1u))) v[9] = ' ';
+    else {                               /* (1.27.5: "SWING SRC PATCH", "SWING 64") */
+        char *c = v;
+        while (*c && *c != '\t') c++;
+        if (*c) *c = ' ';
+    }   /* ("PATCH ARP ON", "KEY LATCH ON", "REC QUANT ON", "PLAY
                                           * OVER ON": the tab a space) */
     return 1;
 }
@@ -14462,7 +18046,7 @@ static UI_LATE uint32_t dr_lights(uint32_t *dim, uint32_t *mid)   /* the keys on
     const uint32_t bs = sqv.blk[1];
     uint32_t i, m = 0, d = 0, h = dr.run ? dr.hit : 0u, blink;
     const uint32_t cur = dr.run && (uint32_t)(dr.step >> 4) == bs ? 1u << SQ_KEY[dr.step & 15u] : 0u;
-    const uint16_t on = drp.on[bs][sqv.ins];
+    const uint16_t on = DR_DEFB ? 0u : drp.on[bs][sqv.ins];   /* (1.31.3: STEP DEFAULTS' block, no steps lit) */
     const uint32_t now = plat_ms();
     if (DR_PATSH < 0) {                  /* (PATTERN NONE, 0.84: the black keys play the instruments, the chosen one
                                           * lit, the others at the middle level, as on the kit's page; the white keys
@@ -14477,19 +18061,38 @@ static UI_LATE uint32_t dr_lights(uint32_t *dim, uint32_t *mid)   /* the keys on
     blink = now - t_hit < DR_BLINK_MS ? h : 0u;
     for (i = 0; i < SQ_N; i++)
         if (on >> i & 1u) m |= 1u << SQ_KEY[i];
-    m ^= cur;
-    *mid = SQ_BEATS & ~m & ~cur;         /* (the beats off: the middle level, as on the arp sequencer's page) */
-    for (i = 0; i < DR_NI; i++) {
+    m ^= DR_DEFB ? 0u : cur;
+    *mid = DR_DEFB ? 0u : SQ_BEATS & ~m & ~cur;   /* (the beats off: the middle level, as on the arp sequencer's page) */
+    for (i = 0; i < DR_NI; i++) {        /* (1.27.3: every instrument lit, a muted one dim; a hit: dark a moment) */
         const uint32_t k = 1u << DR_KEY[i];
-        if (!dr_has(i)) { if (i == sqv.ins) *mid |= k; else d |= k; }
+        if (dr_im >> i & 1u) d |= k;
         else if (!(blink >> i & 1u)) m |= k;
     }
+#if defined(HYB_DRSELK) || defined(HYB_DRSELST)
+    if (now - dr_sel_t < DR_SEL_BLINK) {   /* (1.30.8, the owner: SELECT's choice blinks a while, KEY LIGHTS OFF too as
+                                          * the arp page's finder: the instrument's black key, or (SELECT STEP) the
+                                          * cursor's white key in the block shown) */
+        uint32_t k = 0;
+#ifdef HYB_DRSELK
+        if (!DR_SELST || DR_DEFB) k = 1u << DR_KEY[sqv.ins];   /* (1.31.3: STEP DEFAULTS' SELECT the instrument's) */
+#endif
+#ifdef HYB_DRSELST
+        if (DR_SELST && !DR_DEFB && (uint32_t)(dr_fc >> 4) == bs) k = 1u << SQ_KEY[dr_fc & 15u];
+#endif
+        d &= ~k;
+        m = now & 128u ? m | k : m & ~k;
+        *mid &= ~k;
+    }
+#endif
     *dim = d;
     return m;
 }
 
 /* ----------------------------------------------------------- the drum kit --- */
-/* GLO > DRUM KIT (V_KIT): each instrument's sound, one kit for all patterns. The black keys
+/* the drum kit's page (V_KIT; GLO > DRUM KIT and the drums' EDIT > DRUM KIT up to 1.27.1; 1.27.2: the drums' page's
+ * SEL, the sound blocks SOUND, VOICE, and FX, the effect blocks SENDS, BUS, BUS COMP; SELECT within the group, the
+ * group's button again or SEQ: the drums' page, the other's: its group, HOME: HOME; kit_btn). Each instrument's sound,
+ * one kit for all patterns. The black keys
  * choose the instrument and play it (the accent from the key's velocity, as on the drums' page), the white keys play
  * the one chosen; neither plays the synth here, and the drum sequencer goes on. Three blocks (SELECT; two rows, the
  * page scrolls to the third): SOUND, LEVEL, TUNE, DECAY, ATTACK (BD and the toms: CLICK); VOICE, TONE (BD and the
@@ -14498,8 +18101,7 @@ static UI_LATE uint32_t dr_lights(uint32_t *dim, uint32_t *mid)   /* the keys on
  * (DC_*), heard at once (dr_level), the one turned up in the strip, and K4 the instrument's RESET (0.88, VOICE's K4
  * before; turned: "REC?" for SQ_CLR_MS, REC: the instrument as shipped). An instrument's change sounds
  * from the next hit (dr_hit). The kit is saved after the patterns in OBJ_DRUM DR_SAVE_MS after its last change (the
- * level with GLO's settings). HOME: back to GLO's
- * DRUM KIT line (opened from the drums' EDIT list: to the drums' page, 0.74); SEQ: the drums' page (0.74). The page: ui.c kit_draw */
+ * level with GLO's settings). The page: ui.c kit_draw */
 #define KIT_M9 (1u << DR_BD | 1u << DR_CH | 1u << DR_OH)   /* (1.18C48, the user's choice) MODEL as shipped: 909 (BD),
                                           * SMP (the hats: the sampled hat where built, HAT_HAVE); the others 808 / SYN.
                                           * Until 1.18C47 all 808 / SYN. A new kit (none stored), an instrument's RESET
@@ -14515,6 +18117,41 @@ static UI_LATE int kit_valid(const dr_kp_t *q)
     return q->lev <= DR_KLMAX && q->tune <= DR_KN && q->dec <= DR_KN && q->att <= DR_KATT && q->tone <= DR_KN
            && q->pan >= -DR_KPAN && q->pan <= DR_KPAN;
 }
+static UI_LATE void kit_xget(uint8_t *b) /* (1.27.1) the kit's growth as stored (DR_CS_OFF; a launcher set's rsv) */
+{
+    uint32_t i;
+#if DX_ON
+    for (i = 0; i < DR_NI; i++) b[i] = (uint8_t)((127u - drcs[i]) | (drxb >> i & 1u) << 7);   /* (1.27.34: bit 7 an added
+                                          * model, kit_mv) */
+#else
+    for (i = 0; i < DR_NI; i++) b[i] = (uint8_t)(127u - drcs[i]);
+#endif
+    b[DR_NI] = drx.amt; b[DR_NI + 1u] = drx.thr; b[DR_NI + 2u] = drx.rel; b[DR_NI + 3u] = drx.ret;
+    b[DR_NI + 4u] = DR_CSMARK;
+}
+static UI_LATE int kit_xput(const uint8_t *b)   /* (1.27.1) the kit's growth from b (0, or no mark: an old kit's: the
+                                          * sends 127, no drive, COMP's knobs at its type's own; 1 then) */
+{
+    const uint32_t ct = drk.drv >> 4 < DC_N ? drk.drv >> 4 : DC_OFF;
+    uint32_t i;
+    const int old = !b || b[DR_NI + 4u] != DR_CSMARK;
+#if DX_ON
+    drxb = 0;
+    for (i = 0; i < DR_NI; i++) {        /* (1.27.34: bit 7 an added model, with the instruments that have them; with
+                                          * the others a byte above 127 as before: send 127) */
+        const uint32_t x = !old && DX_XB(i) && b[i] > 127u;
+        drcs[i] = (uint8_t)(old || (b[i] > 127u && !x) ? 127u : 127u - (b[i] & 127u));
+        drxb = (uint16_t)(drxb | x << i);
+    }
+#else
+    for (i = 0; i < DR_NI; i++) drcs[i] = (uint8_t)(old || b[i] > 127u ? 127u : 127u - b[i]);
+#endif
+    drx.amt = (uint8_t)(old || b[DR_NI] > DX_AMAX ? 0u : b[DR_NI]);
+    drx.thr = (uint8_t)(old || b[DR_NI + 1u] > DX_TMAX ? DC_KT[ct] : b[DR_NI + 1u]);
+    drx.rel = (uint8_t)(old || b[DR_NI + 2u] < DX_RMIN || b[DR_NI + 2u] > DX_RMAX ? DC_KR[ct] : b[DR_NI + 2u]);
+    drx.ret = (uint8_t)(old || b[DR_NI + 3u] > 127u ? DX_RET0 : b[DR_NI + 3u]);
+    return old;
+}
 static UI_LATE void kit_load(void)       /* app_init: the kit from the store (none, or an instrument not valid: as
                                           * shipped) */
 {
@@ -14522,7 +18159,13 @@ static UI_LATE void kit_load(void)       /* app_init: the kit from the store (no
     uint32_t i;
     const int ok = plat_store_read(OBJ_DRUM, DR_KIT_OFF, &q, sizeof q) == (int)sizeof q && q.mark == DR_KMARK
                    && q.ver == DR_KV1;
+#if DX_ON
+    uint32_t bad = 0;                    /* (1.27.34: the instruments taken as shipped: no added model) */
+#endif
     for (i = 0; i < DR_NI; i++) {
+#if DX_ON
+        if (!(ok && kit_valid(&q.k[i]))) bad |= 1u << i;
+#endif
         drk.k[i] = ok && kit_valid(&q.k[i]) ? q.k[i] : kit_p0(i);
 #ifdef HYB_TEST_DSEND                    /* (a test build: every instrument's SEND, for the emulator's load) */
         drk.k[i].snd = HYB_TEST_DSEND;
@@ -14531,20 +18174,72 @@ static UI_LATE void kit_load(void)       /* app_init: the kit from the store (no
         if (i == DR_CH || i == DR_OH) drk.k[i].m909 = HYB_TEST_HAT;
 #endif
     }
+#ifdef HYB_TEST_BDM                      /* (1.27.0, a test build: the BD's MODEL 0 808, 1 909 (1.27.4: 2 too, the
+                                          * 909 = 1.27.0's TEK), for the emulator's load) */
+    drk.k[DR_BD].m909 = HYB_TEST_BDM > 0;
+#endif
     drk.mark = DR_KMARK;
     drk.ver = DR_KV1;
-    drk.drv = (uint8_t)(ok && (q.drv & 15u) < DV_N && (q.drv >> 4) < DC_N ? q.drv : DV_WARM);
+    drk.drv = (uint8_t)(ok && (q.drv & 15u) <= 8u && (q.drv >> 4) < DC_N ? (q.drv & 0xF0u) | dv_fix(q.drv & 15u) : DV_WARM);   /* (1.27.4:
+                                          * a curve gone, the nearest; 8 the last there was) */
 #ifdef HYB_TEST_DRV                      /* (1.18C42, a test build: the bus's DRIVE and COMP, for the emulator's load) */
     drk.drv = HYB_TEST_DRV;
 #endif
-    kv.dirty_t = 0;
-    kv.ask = kv.blk = kv.top = kv.tt = 0;
+    {                                    /* (1.27.1) the COMP SENDs and the bus's knobs (none stored: an old kit) */
+        uint8_t b[DR_CSN];
+        const int okc = plat_store_read(OBJ_DRUM, DR_CS_OFF, b, DR_CSN) == (int)DR_CSN;
+        const int old = kit_xput(okc ? b : 0);
+#if DX_ON
+        drxb = (uint16_t)(drxb & ~bad);
+#ifdef HYB_TEST_XM                       /* (1.27.34, a test build: the models of BD, SD, CP as hex digits 0xBSC, for
+                                          * the emulator's load) */
+        kit_mset(DR_BD, (HYB_TEST_XM) >> 8 & 15u);
+        kit_mset(DR_SD, (HYB_TEST_XM) >> 4 & 15u);
+        kit_mset(DR_CP, (HYB_TEST_XM) & 15u);
+#endif
+#endif
+        if (old && set.dr_lev > DR_LCLEAN) {   /* (an old kit, LEVEL above 100: its drive as
+                                          * DRIVE AMOUNT, LEVEL 100; both written at once, so that neither is taken
+                                          * without the other: the level as before, the drive as before, to the bit) */
+            drx.amt = (uint8_t)(4u * (set.dr_lev - DR_LCLEAN));
+            set.dr_lev = DR_LCLEAN;
+            {                            /* (the stored settings' LEVEL alone: what else waits for SAVE stays so) */
+                settings_t o;
+                settings_load(&o);
+                o.dr_lev = DR_LCLEAN;
+                store_save(OBJ_SETTINGS, &o, sizeof o);
+            }
+            kv.mig = 1;
+        }
+    }
+#ifdef HYB_TEST_CSEND                    /* (a test build: every instrument's COMP SEND, for the emulator's load) */
+    for (i = 0; i < DR_NI; i++) drcs[i] = HYB_TEST_CSEND;
+#endif
+#ifdef HYB_TEST_CSMIX                    /* (1.27.3, a test build: BD and SD sent (HYB_TEST_CSMIX), the rest not: the
+                                          * voices split, dr_split) */
+    for (i = 0; i < DR_NI; i++) drcs[i] = i <= DR_SD ? HYB_TEST_CSMIX : 0u;
+#endif
+    kv.dirty_t = kv.mig ? 1u : 0u;       /* (1.27.1: a kit migrated: written at once, kit_save) */
+    kv.ask = kv.blk = kv.tt = 0;
+    if (kv.mig) { kv.mig = 0; kit_save(); }
 }
 static UI_LATE void kit_save(void)       /* the kit into its place, if changed */
 {
     if (!kv.dirty_t) return;
     kv.dirty_t = 0;
     if (store_write(OBJ_DRUM, DR_KIT_OFF, &drk, sizeof drk) != 0) app_say("Drum kit", "SAVE FAILED");
+    {                                    /* (1.27.1) its growth after the signs (unchanged: not written; none stored
+                                          * and all as an old kit's: not written, the object as an older release
+                                          * wrote it) */
+        uint8_t b[DR_CSN];
+        const uint32_t ct = drk.drv >> 4 < DC_N ? drk.drv >> 4 : DC_OFF;
+        uint32_t i, x = drx.amt | (drx.thr ^ DC_KT[ct]) | (drx.rel ^ DC_KR[ct]) | (drx.ret ^ DX_RET0);
+        kit_xget(b);
+        for (i = 0; i < DR_NI; i++) x |= b[i];
+        if ((x || plat_store_size(OBJ_DRUM) >= (int)(DR_CS_OFF + DR_CSN))
+            && store_write(OBJ_DRUM, DR_CS_OFF, b, DR_CSN) != 0)
+            app_say("Drum kit", "SAVE FAILED");
+    }
 }
 /* AUTO SAVE OFF (0.65, as shipped): nothing is saved by itself; SAVE saves what waits (sv_all: the patterns with
  * edits in the journal, the kit, GLO's settings), its light lit while anything waits (sv_unsaved) */
@@ -14840,38 +18535,28 @@ static UI_LATE void kit_idle(uint32_t now)       /* app_frame: the kit saved onc
 {
     if (kv.dirty_t && !store_wait() && (int32_t)(now - kv.dirty_t) >= (int32_t)DR_SAVE_MS) kit_save();   /* (idle:
                                           * store_wait) */
-    if (kv.ask && now - kv.ask_t >= SQ_CLR_MS) kv.ask = 0;
+    if (KV_ASK && now - kv.ask_t >= SQ_CLR_MS) kv.ask = 0;
 }
-static UI_LATE void kit_open(void)       /* GLO's DRUM KIT line: the page */
+static UI_LATE void kit_seq(void)        /* SEQ on the page, or its group's button again: the drums' page (0.74),
+                                          * SEQ's way on from there */
 {
-    pl_n = 0;                            /* (the parts' signatures share PLAY mode's room: its list built again) */
-    kv.ask = kv.tt = kv.dseq = 0;
-    kv.lcd = ~0u;
-    ui.view = V_KIT;
-    view_reset();
-}
-static UI_LATE void kit_dseq(void)       /* the drums' EDIT > DRUM KIT: the page, HOME back to the drums' (0.74) */
-{
-    kit_open();
-    kv.dseq = 1;
-}
-static UI_LATE void kit_seq(void)        /* SEQ on the page: the drums' page (0.74), SEQ's way on from there */
-{
-    kv.ask = kv.dseq = 0;
+    KV_ASK0;
     dr_page();
 }
-static UI_LATE void kit_up(void)         /* HOME: back to the drums' page if opened there (kit_seq), else GLO, on the
-                                          * DRUM KIT line */
+static UI_LATE void kit_btn(uint32_t g)  /* (1.27.2) SEL (g 0) or FX (g 1) on the drums' page or the kit's: the kit's
+                                          * page with that group's blocks (SEL: SOUND, VOICE; FX: SENDS, BUS, BUS
+                                          * COMP), on the instrument chosen; the group's own button again: back */
 {
-    if (kv.dseq) {
+    if (ui.view == V_KIT && kv.grp == g) {
         kit_seq();
         return;
     }
-    kv.ask = 0;
-    ui.view = V_GLO;
-    ui.gpage = GP_TOP;
-    ui.gpos = (uint8_t)glo_line(GP_TOP, G_KIT);
-    ui.gch = G_NONE;
+    pl_n = 0;                            /* (the parts' signatures share PLAY mode's room: its list built again) */
+    KV_ASK0; kv.tt = 0;
+    kv.grp = (uint8_t)g;
+    kv.blk = (uint8_t)(g ? KB_FX0 : KB_SOUND);
+    kv.lcd = ~0u;
+    ui.view = V_KIT;
     view_reset();
 }
 static UI_LATE void kit_key(uint32_t k)  /* a key down on the page: a black key chooses its instrument; either plays
@@ -14884,10 +18569,11 @@ static UI_LATE void kit_key(uint32_t k)  /* a key down on the page: a black key 
         ;
     if (i < DR_NI && i != sqv.ins) {
         sqv.ins = (uint8_t)i;
-        kv.ask = 0;
+        KV_ASK0;
     }
     dr.prev = (uint8_t)((sqv.ins + 1u) | (v >= 110u ? 2u : v >= 70u ? 1u : 0u) << 4);
 }
+#ifndef HYB_KITVS
 static UI_LATE void kit_reset_ask(void)  /* BUS's K4 turned (0.88): "RESET BD  REC" (REC: kit_rec) */
 {
     char t[12];
@@ -14898,6 +18584,7 @@ static UI_LATE void kit_reset_ask(void)  /* BUS's K4 turned (0.88): "RESET BD  R
     kv.ask_t = plat_ms();
     app_say(t, "REC");
 }
+#endif
 static UI_LATE void kit_send(dr_kp_t *q, int32_t e)   /* VOICE's K4 (0.88): SEND, heard at once (dr_sends; after
                                           * 1.00 the instrument no longer struck by the turn); part A's patch with
                                           * its delay / reverb off (mode 0): the send does nothing, the strip says so */
@@ -14914,71 +18601,176 @@ static UI_LATE void kit_knob(uint32_t c, int32_t e)   /* SELECT (c 4): the block
 {
     dr_kp_t *q = &drk.k[sqv.ins];
     if (c == 4u) {
-        kv.blk = (uint8_t)clamp((int32_t)kv.blk + e, KB_SOUND, KB_N - 1);
-        if (kv.blk < kv.top) kv.top = kv.blk;   /* (the rows follow: the block chosen on the page) */
-        else if (kv.blk > kv.top + 1u) kv.top = (uint8_t)(kv.blk - 1u);
-        kv.ask = kv.tt = 0;
+        kv.blk = (uint8_t)clamp((int32_t)kv.blk + e, kv.grp ? KB_FX0 : KB_SOUND, kv.grp ? KB_N - 1 : KB_VOICE);   /* (1.27.2:
+                                          * the group's) */
+        KV_ASK0; kv.tt = 0;
         return;
     }
-    if (kv.blk == KB_BUS) {              /* (the drums' bus: LEVEL with GLO's settings, DRIVE and COMP with the kit) */
-        if (c == 0u) {
+#ifdef HYB_DRCOMP
+    if (kv.blk == KB_BUS || kv.blk == KB_BCOMP) {   /* (the drums' bus: LEVEL with GLO's settings, the rest with
+                                          * the kit; 1.27.1: BUS LEVEL, DRIVE, AMOUNT, RESET; BUS COMP COMP, THRESH,
+                                          * REL, RETURN) */
+        const uint32_t x = kv.blk == KB_BUS ? (c == 3u ? KIT_NBUS : c) : 3u + c;   /* (kit_bus_text's; BUS K4: RESET) */
+#else
+    if (kv.blk == KB_BUS) {              /* (1.27.36, no HYB_DRCOMP: BUS alone) */
+        const uint32_t x = c == 3u ? KIT_NBUS : c;
+#endif
+        if (x == 0u) {
             set.dr_lev = (uint8_t)clamp((int32_t)set.dr_lev + knob_steps(c, e), 0, DR_LMAX);
             set_touch();
-        } else if (c == 1u)
-            drk.drv = (uint8_t)((drk.drv & 0xF0u) | (uint32_t)clamp((int32_t)(drk.drv & 15u) + e, 0, DV_N - 1));
-        else if (c == 2u)
-            drk.drv = (uint8_t)((drk.drv & 15u) | (uint32_t)clamp((int32_t)(drk.drv >> 4) + e, 0, DC_N - 1) << 4);
-        else {                           /* (K4: the instrument's RESET, 0.88; up to 0.87 VOICE's K4) */
+        } else if (x == 1u)
+            drk.drv = (uint8_t)((drk.drv & 0xF0u)
+                                | DV_LIST[clamp((int32_t)dv_idx(dv_fix(drk.drv & 15u)) + e, 0, DV_NL - 1)]);   /* (1.27.4) */
+        else if (x == 2u)
+            drx.amt = (uint8_t)clamp((int32_t)drx.amt + knob_steps(c, e), 0, DX_AMAX);
+#ifdef HYB_DRCOMP
+        else if (x == 3u) {              /* (COMP's type: its own THRESHOLD and RELEASE with it) */
+            const uint32_t t = (uint32_t)clamp((int32_t)(drk.drv >> 4) + e, 0, DC_N - 1);
+            drk.drv = (uint8_t)((drk.drv & 15u) | t << 4);
+            drx.thr = DC_KT[t];
+            drx.rel = DC_KR[t];
+        } else if (x == 4u)
+            drx.thr = (uint8_t)clamp((int32_t)drx.thr + e, 0, DX_TMAX);
+        else if (x == 5u)
+            drx.rel = (uint8_t)clamp((int32_t)drx.rel + knob_steps(c, e), DX_RMIN, DX_RMAX);
+        else if (x == 6u)
+            drx.ret = (uint8_t)clamp((int32_t)drx.ret + knob_steps(c, e), 0, 127);
+#endif
+        else {                           /* (BUS K4: the instrument's RESET, 0.88; up to 0.87 VOICE's K4. 1.30.8,
+                                          * HYB_KITFX: its SEND, RESET on VOICE's K4 again. 1.31.0, HYB_KITVS:
+                                          * nothing, the SEND on VOICE's K4) */
+#ifdef HYB_KITVS
+            (void)q;
+#elif defined(HYB_KITFX)
+            kit_send(q, e);
+            KV_ASK0;
+            kv.dirty_t = plat_ms() | 1u;
+#else
             kit_reset_ask();
+#endif
             return;
         }
-        if (c) kv.dirty_t = plat_ms() | 1u;
+        if (x) kv.dirty_t = plat_ms() | 1u;
         dr_level();                      /* (heard at once) */
-        kv.tt = (uint8_t)(1u + c);
+        kv.tt = (uint8_t)(1u + x);
         kv.tt_t = plat_ms() | 1u;
         return;
     }
+#ifndef HYB_KITVS
+    if (kv.blk == KB_COMP) {             /* (1.27.2 SENDS: K1 SEND, K2 COMP SEND (1.27.1's K1), heard at once; K3, K4
+                                          * nothing) */
+        if (c >= KB_SNK) return;
+#ifdef HYB_DRCOMP
+        if (c == 0u) kit_send(q, e);
+        else drcs[sqv.ins] = (uint8_t)clamp((int32_t)drcs[sqv.ins] + knob_steps(c, e), 0, 127);
+        dr_sends();
+#else
+        kit_send(q, e);
+#endif
+    } else
+#endif
     if (kv.blk == KB_SOUND) {
         if (c == 0u) q->lev = (uint8_t)clamp((int32_t)q->lev + knob_steps(c, e), 0, DR_KLMAX);
         else if (c == 1u) q->tune = (uint8_t)clamp((int32_t)q->tune + e, 0, DR_KN);   /* (TUNE: 0.85-1.00 struck
                                           * the instrument at each turn; after 1.00 no kit knob strikes it) */
         else if (c == 2u) q->dec = (uint8_t)clamp((int32_t)q->dec + e, 0, DR_KN);
+        else if (sqv.ins == DR_BD)       /* (1.27.4: the BD's K4 SWEEP, its CLICK fixed: DR_BDCK) */
+            q->tone = (uint8_t)clamp((int32_t)q->tone + e, 0, DR_KN);
         else q->att = (uint8_t)clamp((int32_t)q->att + e, 0, DR_KATT);
-    } else if (c == 0u)
+    } else if (c == 0u) {                /* (TONE / SWEEP; 1.27.4: the BD's on SOUND K4, VOICE K1 empty) */
+        if (sqv.ins == DR_BD) return;
         q->tone = (uint8_t)clamp((int32_t)q->tone + e, 0, DR_KN);
-    else if (c == 1u) {                  /* (MODEL: right 909, left 808; the five that have two; the hats with their
+    } else if (c == 1u) {                /* (MODEL: right 909, left 808; BD and SD (1.27.4); the hats with their
                                           * sample (0.98): right SMP, left SYN) */
         if (!KIT_MODEL(sqv.ins)) return;
+#if DX_ON
+        kit_mset(sqv.ins, (uint32_t)clamp((int32_t)kit_mv(sqv.ins) + e, 0, (int32_t)kit_mn(sqv.ins) - 1));   /* (1.27.34:
+                                          * a model a detent) */
+#else
         q->m909 = (uint8_t)(e > 0);
+#endif
     } else if (c == 2u)
         q->pan = (int8_t)clamp((int32_t)q->pan + knob_steps(c, e), -DR_KPAN, DR_KPAN);
-    else kit_send(q, e);
-    kv.ask = 0;
+#ifdef HYB_KITVS
+    else kit_send(q, e);                 /* (1.31.0: VOICE K4 the instrument's SEND, the byte SENDS' K1 had) */
+#elif defined(HYB_KITFX)
+    else { kit_reset_ask(); return; }    /* (1.30.8: VOICE K4 the instrument's RESET) */
+#else
+    else return;                         /* (VOICE K4: nothing, 1.27.2; SEND on SENDS) */
+#endif
+    KV_ASK0;
     kv.dirty_t = plat_ms() | 1u;
 }
+#ifdef HYB_KITVS
+#define kit_rec() 0                      /* (1.31.0: RESET taken out for now, the owner: "I will say something") */
+#else
 static UI_LATE int kit_rec(void)         /* REC on the page: RESET asked, the instrument as shipped (1 = taken) */
 {
     if (ui.view != V_KIT || !kv.ask) return 0;
     kv.ask = 0;
     drk.k[sqv.ins] = kit_p0(sqv.ins);
+#ifdef HYB_DRCOMP
+    drcs[sqv.ins] = 127u;                /* (1.27.1: its COMP SEND as shipped; 1.27.36, no HYB_DRCOMP: kept as stored) */
+#endif
+#if DX_ON
+    drxb = (uint16_t)(drxb & ~(1u << sqv.ins));   /* (1.27.34: no added model) */
+#endif
     dr_sends();                          /* (its SEND 0) */
     kv.dirty_t = plat_ms() | 1u;
     app_say(DR_NAME[sqv.ins], "RESET");
     return 1;
 }
+#endif
 static UI_LATE int kit_tt_on(void) { return kv.tt && (int32_t)(plat_ms() - kv.tt_t) < (int32_t)SQ_TT_MS; }   /* (signed:
                                           * tt_t is now | 1, 1.18C46) */
-static UI_LATE void kit_bus_text(uint32_t c, char *v)   /* a BUS knob's value (c 0..2: LEVEL, DRIVE, COMP) */
+static UI_LATE uint32_t kit_bus_val(uint32_t c)   /* (1.27.1) a bus knob's value (c: kit_bus_text's) */
 {
-    if (c == 0u) put_sint(v, set.dr_lev, 0);
-    else if (c == 1u) text_cat(v, DV_NAME[(drk.drv & 15u) < DV_N ? drk.drv & 15u : 0u]);
-    else text_cat(v, DC_NAME[(drk.drv >> 4) < DC_N ? drk.drv >> 4 : 0u]);
+    switch (c) {
+    case 0: return set.dr_lev;
+    case 1: return dv_idx(dv_fix(drk.drv & 15u));   /* (1.27.4: its place on the knob) */
+#ifdef HYB_DRCOMP
+    case 2: return drx.amt;
+    case 3: return (uint32_t)drk.drv >> 4;
+    case 4: return drx.thr;
+    case 5: return drx.rel;
+    default: return drx.ret;
+#else
+    default: return drx.amt;
+#endif
+    }
+}
+static UI_LATE void kit_bus_text(uint32_t c, char *v)   /* a bus knob's value (c 0..6: LEVEL, DRIVE, AMOUNT, COMP,
+                                          * THRESH, REL, RETURN, KIT_NBUS) */
+{
+    const uint32_t x = kit_bus_val(c);
+    if (c == 1u) text_cat(v, DV_NAME[x < DV_NL ? x : 0u]);
+#ifdef HYB_DRCOMP
+    else if (c == 3u) text_cat(v, DC_NAME[x < DC_N ? x : 0u]);
+#endif
+    else if (c == 2u) {                  /* (AMOUNT: % of the old LEVEL 127's drive) */
+        put_sint(v, (int32_t)((x * 100u + DX_AMAX / 2u) / DX_AMAX), 0);
+        text_cat(v, "%");
+    }
+#ifdef HYB_DRCOMP
+    else if (c == 4u) {                /* (THRESH: dB) */
+        put_sint(v, -(int32_t)x, 0);
+        text_cat(v, "dB");
+    } else if (c == 5u) {                /* (REL: ms) */
+        put_sint(v, (int32_t)(10u * x), 0);
+        text_cat(v, "ms");
+    }
+#endif
+    else put_sint(v, (int32_t)x, 0);
 }
 static UI_LATE void kit_lcd(char *a, char *v)    /* the strip: a BUS knob turned, its name and value; else DRUM KIT,
                                           * the instrument and its model */
 {
-    static const char *const TT[3] = {"DRUM LEVEL", DR_KDRIVE ? "KICK DRIVE" : "DRUM DRIVE", "DRUM COMP"};   /* (1.18C42:
-                                          * LEVEL above 100 drives the kick alone, DR_KDRIVE) */
+    static const char *const TT[KIT_NBUS] = {"DRUM LEVEL", DR_KDRIVE ? "KICK DRIVE" : "DRUM DRIVE", "DRIVE AMOUNT",
+#ifdef HYB_DRCOMP
+                                             "DRUM COMP", "COMP THRESHOLD", "COMP RELEASE", "COMP RETURN"
+#endif
+    };   /* (1.18C42:
+                                          * the drive the kick's alone, DR_KDRIVE) */
     if (kit_tt_on()) {
         text_cat(a, TT[kv.tt - 1u]);
         kit_bus_text(kv.tt - 1u, v);
@@ -14986,14 +18778,16 @@ static UI_LATE void kit_lcd(char *a, char *v)    /* the strip: a BUS knob turned
     }
     text_cat(a, "DRUM KIT");
     text_cat(v, DR_NAME[sqv.ins]);
-    if (sqv.ins <= DR_HT) text_cat(v, drk.k[sqv.ins].m909 ? " 909" : " 808");
-    else if (KIT_MODEL(sqv.ins)) text_cat(v, drk.k[sqv.ins].m909 ? " SMP" : " SYN");
+    if (KIT_MODEL(sqv.ins)) {
+        text_cat(v, " ");
+        text_cat(v, kit_mname(sqv.ins));
+    }
 }
 static UI_LATE void kit_frame(void)      /* the page, each frame: the strip when what it shows changes (the
                                           * instrument, its model; a BUS knob's value) */
 {
-    const uint32_t l = kit_tt_on() ? 1u << 31 | (uint32_t)kv.tt << 16 | (uint32_t)drk.drv << 8 | set.dr_lev
-                                   : sqv.ins | (uint32_t)drk.k[sqv.ins].m909 << 4;
+    const uint32_t l = kit_tt_on() ? 1u << 31 | (uint32_t)kv.tt << 16 | kit_bus_val(kv.tt - 1u)
+                                   : sqv.ins | kit_mv(sqv.ins) << 4;
     if (l != kv.lcd) {
         kv.lcd = l;
         ui.d_lcd = 1;
@@ -15097,6 +18891,37 @@ static UI_LATE void hold_flip(uint32_t keys)     /* HOLD on and off */
     }
     say_on("Hold", hold_on);
 }
+#if HYB_KEYHOLD && HYB_KEYHOLD_PED
+static UI_LATE void hold_pedal(uint32_t m)   /* (1.32.1) the pedal down in HOLD MODE LATCH: HOLD of the parts m (its
+                                          * channel's: 1 A, 2 B, 3 both) on or off as REC does; both: to the same state.
+                                          * Nothing while the arp sequencer records (HOLD is off there) */
+{
+    const uint32_t e = 1u << ed_part, on = !(m & e ? hold_on : hold_o);
+    if (KH_REC) return;
+    if ((m & e) && hold_on != on) hold_flip(ui.keys);
+    if ((m & ~e & 3u) && set.mx_mode >= SY_M_SPLIT && hold_o != on) {
+        hold_o = (uint8_t)on;
+        if (!on) {
+            if (set.mx_mode == SY_M_CHANNELS) hold_park_end();
+            else hold_release_m(~e & 3u);
+        }
+        if (!(m & e)) say_on("Hold", on);
+    }
+}
+#endif
+#if HYB_KEYHOLD
+static UI_LATE int rec_hold_ok(void)     /* (1.32.1, the owner's idea) REC held 1 s switches HOLD here: the menus' and HOME's
+                                          * pages of blocks, the arp sequencer's page while nothing records there. HOME
+                                          * and PLAY mode's page: PLAY OVER's (rec_pov_ok), HOLD is REC tapped there; the
+                                          * drums' page: no hold; elsewhere REC acts at its press, no hold is seen */
+{
+    return ui.view == V_MENU || ui.view == V_GROUP || (ui.view == V_QUICK && ui.qpos)
+           || (ui.view == V_SEQ && !SQ_CE && !KH_REC);
+}
+#define REC_HOLD_OK() rec_hold_ok()
+#else
+#define REC_HOLD_OK() 0
+#endif
 static UI_LATE void hold_toggle(uint32_t keys)   /* REC with no other meaning: HOLD, on HOME and in PLAY mode alone
                                           * (after 1.09: in the menus REC pressed on the way, one press too many after
                                           * EDIT's list, switched HOLD on unnoticed; there it only says where HOLD is;
@@ -15104,7 +18929,7 @@ static UI_LATE void hold_toggle(uint32_t keys)   /* REC with no other meaning: H
                                           * ARP page's blocks (its EDIT and BACK keep REC: qa_rec) */
 {
     if (ui.view == V_QUICK || ui.view == V_PLAY || (ui.view == V_MENU && ui.menu == M_ARP)) hold_flip(keys);
-    else app_say("Hold", "HOME ONLY");
+    else app_say("Hold", REC_HOLD_OK() ? "HOLD REC" : "HOME ONLY");   /* (1.32.1: held 1 s it switches here) */
 }
 static UI_LATE int rec_pov_ok(void)      /* (1.19.69) REC held acts here: HOME (no list of blocks, no patch list or
                                           * value list over it) or PLAY mode's page, no REC question waiting (the
@@ -15203,6 +19028,9 @@ static UI_LATE void rec_hold(void)       /* REC still down: held 1 s, the hold a
 {
     if ((int32_t)(plat_ms() - ui.rec_t) < 1000) return;
     if ((ui.rec_t & 1u) && rec_pov_ok()) rec_pov();
+#if HYB_KEYHOLD
+    else if (!(ui.rec_t & 1u) && rec_hold_ok()) hold_flip(ui.keys);   /* (1.32.1) */
+#endif
     ui.rec_t = 0;
 }
 static UI_LATE uint32_t pc_ticks(void)   /* (1.18C40) PLAY now (from a stop): PRECOUNT's ticks, 0 none: RECORD armed
@@ -15219,8 +19047,18 @@ static UI_LATE uint32_t pc_ticks(void)   /* (1.18C40) PLAY now (from a stop): PR
 }
 static UI_LATE void seq_play(int go)     /* PLAY (or MIDI START / STOP with CLOCK EXTERNAL): those with a pattern start
                                           * together on the shared clock, or both stop. go 2 (1.18C40): MIDI START, no
-                                          * PRECOUNT (the transport follows the clock's master) */
+                                          * PRECOUNT (the transport follows the clock's master); go 3 (1.26.2): MIDI
+                                          * STOP */
 {
+#ifdef HYB_MULTI
+    if (go >= 2 && !TR_ON()) {           /* (1.26.2) GLO > MIDI > CLOCK > TRANSPORT OFF: a MIDI START / CONTINUE / STOP
+                                          * starts and stops nothing (the check here, not in input(): its frequent path
+                                          * as 1.26.1's, M36); the tempo, CLK LOCK's count (xk_rt) and the engine's
+                                          * clock events took the message as before */
+        return;
+    }
+#endif
+    if (go == 3) go = 0;                 /* (MIDI STOP: a stop as PLAY's) */
 #ifdef APP_HOST_CMD
     host_rto_put(go == 2 ? 'M' : go ? 'S' : 'P');
 #endif
@@ -15243,7 +19081,7 @@ static UI_LATE void seq_play(int go)     /* PLAY (or MIDI START / STOP with CLOC
         dr_mute = 0;                     /* (RECORD's step from a run before: the clock counts from 0 again) */
         sq_mute[0] = sq_mute[1] = 0;
         if (!SQ_RUNS && !dr.run) pc_tk = 0;   /* (nothing started: none for a later start) */
-        else if (pc) return;             /* (the count: the page's strip shows it at once, "P1 COUNT 1.1", seq_state) */
+        else if (pc) return;             /* (the count: the page's strip shows it at once, "PRECOUNT 1.1", seq_state) */
         app_say("Seq", SQ_RUNS || dr.run ? "PLAY" : "NO PATTERN");
     } else {
         sq_stop_all();
@@ -15266,6 +19104,243 @@ static UI_LATE void seq_none(int drums, int none)   /* PATTERN NONE (below 1) on
     else if (!none && run) sq_start();
     else if (none) sq_stop();
 }
+#ifdef HYB_STEPREC
+/* (1.27.31, the owner's design; docs/v1.27.31.md) STEP RECORD on the arp sequencer's page: SHIFT + REC on / off (REC
+ * alone, HOME, the page or the sequencer shown left, its EDIT list: off; 1.27.35: REC alone on / off in the mode used
+ * last, SHIFT + REC the other mode, st_rec). Entering stops the transport (both arp
+ * sequencers and the drums). A cursor (srs.cur) from step 1: its key blinks (sq_lights), the block shown follows it
+ * (OCT- / OCT+ are the keyboard's octave, as in RECORD), the strip reads "STEP RECORD" and "STEP n" / "END". A key
+ * (or a MIDI note in on the sequencer's part, as RECORD takes them) is heard on the part and written into the
+ * cursor's step as RECORD writes a note (sr_down, st_note: NOTE, the offset from the BASE NOTE folded by octaves into
+ * -SQ_OMAX .. +SQ_OMAX, the key's velocity, ALIGN 0, LENGTH 1/16); the cursor goes on when the last key down is let
+ * go; at the pattern's last step it stays there ("END"). SELECT moves the cursor (a step a detent, over the blocks);
+ * a step passed stays as it is. K1 .. K4 act on the cursor's step as on a step held (sq_knob through st_knob); K1
+ * (1.27.35, the owner) offers NOTE and CHORD alone (a step holding another event shows it until K1 makes it one of
+ * them; 1.27.31 .. 1.27.34 every event, and EXTEND past the last: gone, the LENGTH is K2's). K1 onto CHORD opens CHORD ENTRY for the cursor's step; closed with its
+ * step changed (REC), the cursor goes on. PLAY plays the steps up to the cursor's once, that one too (1.27.35; up
+ * to 1.27.34 those before it; all of them at END) and stops once the last note has rung its LENGTH (sq_lim: the
+ * audio interrupt fires no step past it); PLAY again stops. The session's edits are one undo
+ * (UN_REC + un.pass), SHIFT + HOME takes them back; saved as every pattern edit (the journal, SAVE, AUTO SAVE) */
+#define ST_PLAY() st_play()
+#define st_steps() SQ_STEPS(sqp.lc)
+static UI_LATE void st_go(uint32_t c)    /* the cursor to step c, its block shown, its view as a step held's (its
+                                          * columns; the strip: seq_frame) */
+{
+    srs.cur = (uint8_t)c;
+    srs.end = 0;
+    sqv.blk[0] = (uint8_t)(c >> 4);
+    sqv.sel = (uint8_t)c;
+    sqv.key = (uint8_t)((c & (SQ_N - 1u)) + 1u);
+    sqv.edited = 0;                      /* (1.30.7, the owner: a CHORD step scrolled over shows the page, not the roll:
+                                          * an edit's mark left by an earlier CHORD ENTRY opened it, rl_draw) */
+}
+static UI_LATE void st_next(void)        /* the cursor on; at the pattern's last step it stays: END */
+{
+    if (srs.cur + 1u < st_steps()) st_go(srs.cur + 1u);
+    else srs.end = 1;
+}
+static UI_LATE void st_tail(void)        /* (1.27.35, the owner) the cursor after the last step on, where the next note
+                                          * continues (none: step 1; the pattern's last step on: END), as after an
+                                          * UNDO (un_undo); gaps before it do not count */
+{
+    uint32_t n = st_steps();
+    while (n && !(sqp.st[n - 1u].ev & SQ_ON)) n--;
+    if (n < st_steps()) st_go(n);
+    else { st_go(n - 1u); srs.end = 1; }
+}
+static UI_LATE void st_dirty(uint32_t s)   /* step s changed: into the journal, the session's undo level */
+{
+    un.next = UN_REC + un.pass;
+    sq_dirty(s);
+}
+static UI_LATE void st_note(uint32_t k, uint32_t note, uint32_t v)   /* slot k's note struck (sr_down, heard there):
+                                          * into the cursor's step, as RECORD writes it (sq_rec_hit) */
+{
+    const uint32_t base = SQ_BASEV;
+    int32_t off = (int32_t)note - (int32_t)base;
+    sq_step_t *const p = &sqp.st[srs.cur];
+    uint32_t i;
+    if (!base) return;
+    for (i = 0; i < SR_N && sr.st[i] != SR_STK; i++)
+        ;
+    if (i == SR_N) srs.stay = (uint8_t)!!(p->ev & SQ_ON);   /* (1.30.7, the owner: a step that held a note is
+                                          * replaced and the cursor stays on it; an empty one: on to the next) */
+    if (i == SR_N) un.pass++;            /* (1.27.35, the owner: a step's keys (the first one struck, a chord's others
+                                          * with it) an undo level of their own: UNDO takes back the last step entered
+                                          * and the cursor goes after the last step left, st_tail; up to 1.27.34 the
+                                          * whole session one level) */
+    while (off > SQ_OMAX) off -= 12;     /* (RECORD's keyrange: folded by octaves) */
+    while (off < -SQ_OMAX) off += 12;
+    p->ev = SQ_ON | SQ_NOTE;
+    p->off = (int8_t)off;
+    p->la = 2u;                          /* (1/16, ALIGN 0) */
+    p->vel = (uint8_t)(srs.vs ? srs.vs : v);   /* (1.27.34: VEL turned in the session wins over the played velocity) */
+    sr.st[k] = SR_STK;
+    st_dirty(srs.cur);
+}
+static UI_LATE void st_up(uint32_t k)    /* slot k let go: the last key of the step up, the cursor on */
+{
+    uint32_t i;
+    sr.st[k] = 0xFFu;
+    for (i = 0; i < SR_N; i++)
+        if (sr.st[i] == SR_STK) return;
+    if (!srs.stay) st_next();            /* (1.30.7: a note replaced: the cursor stays, ASSUMED the owner's meaning) */
+}
+static UI_LATE void st_knob(uint32_t c, int32_t e)   /* SELECT (c 4): the cursor; K1 .. K4: the cursor's step as a
+                                          * step held (sq_knob; K1 NOTE and CHORD alone, 1.27.35) */
+{
+    const uint32_t cur = srs.cur;
+    if (c == 3u) {                       /* (1.27.34, the owner's design: K4 CLEAR, the page's: right CLEAR? REC, left
+                                          * UNDO? REC; sq_rec, the cursor to step 1) */
+        sqv.clr = (uint8_t)(e < 0 ? 2u : 1u);
+        sqv.clr_t = plat_ms();
+        sqv.tt = 0;
+        app_say(e < 0 ? "UNDO?" : "CLEAR?", "REC");
+        return;
+    }
+    sqv.clr = 0;
+    if (c == 2u) {                       /* (1.27.34: K3 VEL, POS's place; the cursor's step's if it is on, and the
+                                          * notes entered after it take it; an empty step, END: that VEL alone) */
+        const sq_step_t *t = &sqp.st[cur];
+        char v[8];
+        if (!srs.end && (t->ev & SQ_ON) && !SQ_CE) {
+            srs.in = 1;
+            sq_knob(3u, e);              /* (the step's VEL, as K4 outside STEP RECORD) */
+            srs.in = 0;
+            sqv.edited = 0;
+            srs.vs = (uint8_t)(t->vel ? t->vel : 1u);
+            return;
+        }
+        srs.vs = (uint8_t)clamp((int32_t)(srs.vs ? srs.vs : ST_VEL0) + knob_steps(3u, e), 1, 127);
+        v[0] = 0;
+        put_sint(v, srs.vs, 0);
+        app_say("VEL", v);
+        return;
+    }
+    if (c == 4u) {
+        st_go((uint32_t)clamp((int32_t)cur + e, 0, (int32_t)st_steps() - 1));
+        sq_hear(srs.cur);                /* (1.30.7, the owner: the step landed on heard, as the finder's; stopped
+                                          * alone) */
+        return;
+    }
+    srs.in = 1;
+    {
+        const uint32_t on0 = sqp.st[cur].ev & SQ_ON;   /* (1.30.7: the step held a note before K1 made it a CHORD) */
+        sq_knob(c, e);                   /* (sqv.key, sqv.sel: the cursor's, st_go) */
+        srs.in = 0;
+        sqv.edited = (uint8_t)!!SQ_CE;   /* (1.30.8, the owner: CHORD ENTRY opened by K1 shows the roll, as outside
+                                          * STEP RECORD; 1.27.31 .. 1.30.7 the mark was cleared here and the page
+                                          * stayed: the chord entered blind. LENGTH, VEL: the page as before) */
+        if (SQ_CE && !srs.ce) { srs.ce = 1; srs.ces = sqp.st[cur]; srs.stay = (uint8_t)!!on0; }   /* (CHORD ENTRY
+                                          * opened: its keys) */
+    }
+}
+static UI_LATE void st_off(int say)      /* STEP RECORD off */
+{
+    if (srs.pl) sq_stop();               /* (PLAY once running: stopped; the audio interrupt clears its limit) */
+    if (!sq.run) sq_lim[srs.mi] = 0;
+    srs.on = srs.pl = srs.ce = srs.vs = 0;
+    sqv.key = sqv.clr = 0;
+    sr_end();                            /* (the keys' notes off; a slot's SR_STK left: its next strike sets it
+                                          * anew, sr_up needs a note. CHORD ENTRY: never here by REC, the page left:
+                                          * sq_idle ends it) */
+    if (say) say_on("Step REC", 0);
+}
+static UI_LATE void st_toggle(void);
+static UI_LATE int st_rec(uint32_t shift)   /* REC pressed on the arp sequencer's page (not in CHORD ENTRY, a question,
+                                          * CLEAR? / UNDO?, the EDIT list; 1 = taken). 1.27.35, the owner: two record
+                                          * modes, srs.md: REC alone recording on / off in the mode used last (LIVE:
+                                          * not taken here, RECORD's way: sq_arm at the release), SHIFT + REC the other
+                                          * mode, recording on in it (from either mode recording: straight across).
+                                          * 1.27.31 .. 1.27.34: SHIFT + REC STEP RECORD on / off, REC alone always LIVE */
+{
+    if (ui.view != V_SEQ || SQ_CE || pk.ask || se_on() || sqv.sp_ask || sqv.clr) return 0;
+    if (shift) {
+        const uint32_t on = srs.on;
+        srs.md = (uint8_t)!(on || (!sqv.arec && srs.md));   /* (recording: the other one; else the mode switched) */
+        if (on) { st_off(0); sq_arm(); }   /* (STEP -> LIVE: RECORD armed) */
+        else if (srs.md) st_toggle();    /* (LIVE armed or none -> STEP: st_toggle ends RECORD) */
+        else sq_arm();                   /* (STEP's mode, off -> LIVE) */
+    } else if (srs.on) st_off(1);
+    else if (srs.md && !sqv.arec) st_toggle();
+    else return 0;
+    ui.rec_t = 0;
+    return 1;
+}
+static UI_LATE void st_toggle(void)      /* STEP RECORD on, or off while on (st_rec) */
+{
+    if (srs.on) { st_off(1); return; }
+    if (SQ_PATSH < 0) { seq_pick_say(); return; }   /* (NONE: nothing to record into) */
+    if (!SQ_BASEV) { app_say("Step REC", "BASE OFF"); return; }   /* (as RECORD: NOTE plays nothing) */
+#ifdef HYB_MULTI
+    if (sq_busy()) return;
+#endif
+    if (sqv.arec) { sqv.arec = 0; sr_end(); }
+    if (hold_on) hold_flip(ui.keys);
+    if (SQ_RUNS || dr.run) seq_play(0);   /* (the transport stopped) */
+    un.pass++;                           /* (the session: an undo level of its own) */
+    srs.on = 1;
+    srs.mi = (uint8_t)UN_SQI;
+    srs.vs = 0;                          /* (1.27.34: VEL not turned yet) */
+    srs.vp = SQ_PATV;
+    srs.vg = sq_lgen;
+    sqv.lin = sqv.tt = 0;
+    st_go(0u);                           /* (STEP RECORD starts at step 1 as before; 1.30.6: the finder's cursor is this
+                                          * one, srs.cur, so the finder goes on from where STEP RECORD left it) */
+    say_on("Step REC", 1);            /* (sq_idle: sq_stm, the arpeggiator held off, sq_hold_sync) */
+}
+static UI_LATE int st_play(void)         /* PLAY's release on the page in STEP RECORD (1 = taken): the steps to the
+                                          * cursor once (END: all), or the transport stopped */
+{
+    uint32_t n;
+    if (!srs.on || ui.view != V_SEQ) return 0;
+    if (SQ_RUNS || dr.run) { seq_play(0); return 1; }   /* (running: stopped) */
+    n = srs.end ? st_steps() : srs.cur + 1u;   /* (1.27.35, the owner: the cursor's step too; up to 1.27.34 the steps
+                                          * before it, at step 1 nothing) */
+    pc_tk = 0;                           /* (no PRECOUNT) */
+    sq_pvm = 0;
+    sq_qr[UN_SQI] = SQ_QR_OFF;
+    sq_mute[UN_SQI] = 0;
+    sq_limd[srs.mi] = 0;
+    sq_lim[srs.mi] = (uint8_t)n;
+    sq_start();
+    if (!sq.run) { sq_lim[srs.mi] = 0; return 1; }
+    srs.pl = 1;
+    app_say("Step REC", "PLAY");
+    return 1;
+}
+static UI_LATE void st_idle(void)        /* sq_idle: off when its page or sequencer is left; CHORD ENTRY closed; PLAY
+                                          * once at its end */
+{
+    sq_stm = (uint8_t)(srs.on ? 1u + srs.mi : 0u);
+    if (!srs.on) return;
+    if (ui.view != V_SEQ || srs.mi != UN_SQI || SQ_PATSH < 0 || se_on()) { st_off(0); return; }
+    if (srs.vp != SQ_PATV || srs.vg != sq_lgen) {   /* (1.27.34: another pattern, or one loaded: VEL forgotten) */
+        srs.vs = 0;
+        srs.vp = SQ_PATV;
+        srs.vg = sq_lgen;
+    }
+    if (srs.ce && !SQ_CE) {              /* (CHORD ENTRY closed: its step changed and on, the cursor on) */
+        const sq_step_t *t = &sqp.st[srs.cur];
+        srs.ce = 0;
+        if ((t->ev & SQ_ON) && (t->ev != srs.ces.ev || t->off != srs.ces.off)) {
+            if (srs.vs && t->vel != srs.vs) {   /* (1.27.34: VEL turned in the session, the chord's too) */
+                sqp.st[srs.cur].vel = srs.vs;
+                st_dirty(srs.cur);
+            }
+            if (srs.stay) st_go(srs.cur); else st_next();   /* (1.30.7: as a note's: a step that held one stays) */
+        }
+        else st_go(srs.cur);             /* (its view again: sq_ce_end let the key go) */
+    }
+    if (srs.pl && (!sq.run || sq_limd[srs.mi])) {
+        sq_stop();
+        srs.pl = 0;
+        sq_limd[srs.mi] = 0;
+    }
+}
+#else
+#define ST_PLAY() 0
+#endif
 #ifdef HYB_MULTI
 static UI_LATE void pv_turn(int32_t e)   /* SHIFT + ALGO: the part edited's volume, up in the strip ("VOL A 100") */
 {
@@ -15296,6 +19371,9 @@ static UI_LATE int home_undo(uint32_t shift, uint32_t btn)   /* HOME pressed: SH
     if (!shift && !(pg && (btn >> B_OCTDN & 1u) && !ui.oc_pair)) return 0;
     ui.shift_used = 1;                   /* (OCT- let go: no block moved) */
     if (pg) un_undo(); else undo_step();
+#ifdef HYB_STEPREC
+    if (srs.on) un.pass++;               /* (1.27.31: STEP RECORD's session taken back; what follows a new one) */
+#endif
     return 1;
 }
 #ifdef HYB_MULTI
@@ -15476,9 +19554,14 @@ static UI_LATE void ln_esel(uint32_t q)  /* 1.18C21: part key q held: that part 
     }
     ln.epd = 0;
     sqv.last = 0;                        /* (SEQ's way from its start: the part's arp sequencer, sq_button) */
-    sqv.first = (uint8_t)q;
-    if (q && SQ_BMO) app_say("Seq B", (set.mo & MO_B) > 1u ? "MIDI ONLY" : "B OUT OFF");   /* (1.19.3: SINGLE, part B not edited) */
-    else part_edit(q);
+    if (!SQ_BHID) sqv.first = (uint8_t)q;   /* (1.27.11: plain SINGLE: SEQ A's; part_edit says MULTI OFF) */
+#if !HYB_MIDIPART
+    if (q && SQ_BMO) app_say("Seq B", (set.mo & MO_B) > 1u ? "MIDI ONLY" : "B OUT OFF");   /* (1.32.0, as 1.19.3 ..
+                                          * 1.27.10: SINGLE, part B not edited) */
+    else
+#endif
+    part_edit(q);                        /* (1.19.3 .. 1.27.10: SINGLE's SEQ B "MIDI ONLY", part B not edited; 1.27.11:
+                                          * SINGLE+MIDI the MIDI part) */
 }
 #define LN_HOLD_MS 300u                  /* (1.18C21) a part key down this long is held, not tapped: no MUTE */
 static UI_LATE void ln_keys(void)        /* the part keys: down, up (a tap: MUTE and back; 1.18C21: a tap only, released before
@@ -15499,6 +19582,12 @@ static UI_LATE void ln_keys(void)        /* the part keys: down, up (a tap: MUTE
         }
         if ((up >> q & 1u) && !(ln.kused >> q & 1u) && !(ln.khold >> q & 1u)) {
             ln_mute ^= (uint8_t)(1u << q);
+            if (q < 2u) {                /* (1.27.5, the owner's device finding: the MUTE faded in pv_glide's glide,
+                                          * ~10 ms a step, -60 dB after ~70 ms. Now its gain at once: the engine's
+                                          * ramp over the next block, 2.9 ms, the delay / reverb tails as before) */
+                const float v = ln_mute >> q & 1u ? 0.f : (float)pv_vol[q] * (1.f / (float)PV_UNITY);
+                pv_pg[q] = v * v;
+            }
             if (q == 2u) dr_level();     /* (the knobs' strip: drawn by its signature, ln_draw) */
             else if (LN_MMUTE(q)) sq_cut[q] = 1u;   /* (1.19.3: a row without a sound of its own muted: its notes
                                           * sounding off over MIDI at the next block, sq_block) */
@@ -15622,6 +19711,7 @@ static UI_LATE void ln_open(void)        /* SHIFT + SEQ: the launcher */
     pl_n = 0;                            /* (pl_tab's room: the launcher's parts drawn now, SQ_PART) */
     sqv.menu = 0;
     ln.ret = 0;
+    ln.lfo = 0;
     ln.lcd = 0xFFu;
     lset.on = lset.ask = 0;              /* (1.18C27: the rows first) */
     ui.view = V_LNCH;
@@ -15637,6 +19727,7 @@ static UI_LATE void ln_edit(void)        /* a part key held, EDIT: that part's s
 {
     const uint32_t q = ln.keys & 1u ? 0u : ln.keys & 2u ? 1u : 2u;
     int32_t p;
+    if (q == 1u && SQ_BHID) return;      /* (1.27.11: plain SINGLE, no SEQ B) */
     if (ln.play) ln.sel = (uint8_t)(ln.play - 1u);   /* (EDIT before the hold time: the row playing's cell, as when held) */
     p = (int32_t)set.ln[ln.sel][q] - 1;
     ln.kused |= (uint8_t)(1u << q);
@@ -15732,6 +19823,7 @@ static UI_LATE void ln_knob(uint32_t k, int32_t e)   /* K1..K4 on the launcher *
         }
         return;
     }
+    if (k == 1u && SQ_BHID) return;      /* (1.27.11: plain SINGLE, SYNTH 2's column empty, not set) */
     ln_cell_step(k, e);
 }
 /* (1.18C27) the launcher's sets (ls_*, the record: ls_rec_t): their page comes up when SELECT
@@ -15798,6 +19890,7 @@ static UI_LATE void ls_make(ls_rec_t *r) /* the launcher as it is now as a recor
     r->pt[1][0] = (uint8_t)ib; r->pt[1][1] = (uint8_t)(ib >> 8);
     for (k = 0; k < 10u; k++) { r->nm[0][k] = (char)pa[240u + k]; r->nm[1][k] = (char)pb[240u + k]; }
     r->kit = drk;
+    kit_xget(r->rsv);                    /* (1.27.1: the COMP SENDs and the bus's knobs, as in OBJ_DRUM) */
 }
 static UI_LATE int ls_put(uint32_t k)   /* ls_buf into slot k now (zeros: emptied): 0 = done */
 {
@@ -15884,6 +19977,9 @@ static UI_LATE void pc_poll(void)        /* (1.19.28) app_frame: a Program Chang
         if (q == ed_part) {
             const uint32_t pl = ui.plist_until;
             ps_go(i);
+#if defined(HYB_RAND) && HYB_RNDBASE
+            rz_from = (uint16_t)(i + 1u);   /* (chosen: RANDOMIZE's base with the list up) */
+#endif
             if (ui.view != V_QUICK || ui.qpos) ui.plist_until = pl;   /* (no list over a page: it stays) */
         } else ls_patch(q, i);
     }
@@ -15910,7 +20006,17 @@ static UI_LATE void ls_load(uint32_t k)  /* LOAD: slot k into the launcher */
     pv_vol[1] = ls_buf.vol[1] & 127u;
     set.dr_lev = (uint8_t)(ls_buf.dlev > DR_LMAX ? DR_LMAX : ls_buf.dlev);
     for (i = 0; i < DR_NI; i++) drk.k[i] = kit_valid(&ls_buf.kit.k[i]) ? ls_buf.kit.k[i] : kit_p0(i);
-    drk.drv = (uint8_t)((ls_buf.kit.drv & 15u) < DV_N && (ls_buf.kit.drv >> 4) < DC_N ? ls_buf.kit.drv : DV_WARM);
+    drk.drv = (uint8_t)((ls_buf.kit.drv & 15u) <= 8u && (ls_buf.kit.drv >> 4) < DC_N
+                        ? (ls_buf.kit.drv & 0xF0u) | dv_fix(ls_buf.kit.drv & 15u) : DV_WARM);
+    if (kit_xput(ls_buf.rsv) && set.dr_lev > DR_LCLEAN) {   /* (1.27.1: a set saved before, its LEVEL above 100:
+                                          * the drive as DRIVE AMOUNT, LEVEL 100, as kit_load) */
+        drx.amt = (uint8_t)(4u * (set.dr_lev - DR_LCLEAN));
+        set.dr_lev = DR_LCLEAN;
+    }
+#if DX_ON
+    for (i = 0; i < DR_NI; i++)          /* (1.27.34: an instrument taken as shipped: no added model) */
+        if (!kit_valid(&ls_buf.kit.k[i])) drxb = (uint16_t)(drxb & ~(1u << i));
+#endif
     kv.dirty_t = plat_ms() | 1u;         /* (the kit changed: saved as the kit's page's changes are) */
     dr_level();
     set_touch();                         /* (the drums' LEVEL: GLO's) */
@@ -16097,7 +20203,12 @@ static UI_LATE uint32_t ln_lights(uint32_t *lb, uint32_t *mid)   /* sq_lights on
         uint32_t tot = (ln.len ? ln.len : LN_BAR) * (nx ? nx : 1u);
         if (ln.next && !ln.qd && ln.sw - ln.r0 - 1u < 0x7FFFFFFFu) tot = ln.sw - ln.r0;   /* (NO: up to its bar's line) */
         f = 1u + (uint32_t)((uint64_t)(d % tot) * 8u / tot);
+#if HYB_LNMARK
     } else bar = 1u << BK[0] | 1u << BK[4] | 1u << BK[7];   /* (idle: keys 1, 5 and 8 half lit, the bar's marks) */
+#else
+    } else bar = 1u << BK[0] | 1u << BK[7];   /* (1.30.9, the owner: idle, keys 1 and 8 half lit, the bar's ends; key 5's
+                                          * mark (a half bar's, but not in the middle of eight keys) off) */
+#endif
     *mid |= bar;
     for (bar = 0, i = 0; i < f && i < 8u; i++) bar |= 1u << BK[i];
     return (n & 1u) | (n << 1 & 4u) | (n << 2 & 16u) | bar;
@@ -16297,6 +20408,112 @@ static UI_LATE int lt_frame(uint32_t now, uint32_t act, uint32_t red, uint32_t l
     return 1;
 }
 #ifdef HYB_MULTI
+/* (1.26.1, the owner's request after a player's suggestion: "make the four knobs on the screen MIDI-mappable") GLO >
+ * MIDI > MIDI CC's first four lines, POT 1 .. POT 4: a controller learnt (or given by hand) to POT n acts as the knob
+ * Kn of whatever the screen shows, on the panel (the part edited), whatever its channel (one the parts listen to: the
+ * MIDI drain's channel test) and the mode (SINGLE, LAYER, SPLIT, CHANNELS alike). The audio interrupt only keeps its
+ * value (pot_in; never the engine, never the fixed map: the number is the POT line's alone, one number one line); the
+ * main loop acts once a frame on each line's newest value (pot_run, from cm_run), a value equal to the last one
+ * nothing. Where Kn turns a parameter (a block page's knob, PLAY mode's control on a parameter, HOME's K1 .. K4 once
+ * they went to page 1) the value sets it absolutely, scaled onto its range as a learned line does (param_abs: the
+ * knob's path, edit, undo step, mark, strip). Everywhere else (lists, menus, K4's values, the sequencers, the drum
+ * pages and kit, the launcher, SAVE, PLAY mode's PRESET / VOLUME, MOD WHEEL and the switches PLAY OVER / ARP ON/OFF on a
+ * USER block or PLAY mode) the change from the line's last value turns the knob: one detent each POT_STEP values
+ * (the rest carried), through the knob's own handler (its speed-up, knob_steps, included); the first value after
+ * power-on or after the page changed (pot_sig) only sets the reference: no jump. Left out: K4 on a sequencer's or
+ * the drums' page with no step held (CLEAR? / UNDO?, armed for REC: a controller's sweep must not arm a CLEAR that
+ * the next REC, RECORD's button there, would carry out). A mirror of input()'s knob dispatch (pot_k): input's code
+ * left as it was (its frequent path), so a change there must be made here too */
+#define POT_STEP 4                       /* CC values a detent on a relative knob: a controller's whole travel (0 .. 127)
+                                          * 32 detents, about 1.6 turns of the panel's knob (20 a turn); a +-1 or +-2
+                                          * jitter never makes one (the rest carried) */
+static struct { uint32_t sig; uint8_t seen[CM_POTN]; int8_t acc[CM_POTN]; } pot PLAT_HIRAM;   /* the page the last values
+                                          * came on; each line's last value taken (| 0x80; 0 none); its detents' rest */
+static UI_LATE uint32_t pot_sig(void)    /* the page shown (a change: the relative knobs' references taken again) */
+{
+    return ui.view | (uint32_t)ui.qpos << 8 | (uint32_t)ui.pos << 16 | (uint32_t)(ui.menu | ui.gpage << 4) << 24;
+}
+static UI_LATE int pot_isabs(const u_param_t *p)   /* a parameter a POT line sets absolutely (not the relative choices) */
+{
+#ifdef HYB_MASTERFX
+    if (p && P_GL(p)) return 0;          /* (1.27.25: MASTER FX's by its turn, param_turn) */
+#endif
+    return p && p != &P_PRE && p != &P_VOL && p != &P_MODW && p != &P_POV && p != &P_ARP;
+}
+static UI_LATE void pot_k(uint32_t k, int32_t e, uint32_t a)   /* POT k + 1: e detents (the relative knobs; 0 none),
+                                          * a the value (the absolute ones), as input()'s Kn (and ln_pre's) */
+{
+    int32_t row;
+    const u_param_t *p;
+    if (ui.view == V_LNCH && !(ui.btn >> B_OCTDN & 1u)) {   /* (the launcher: ln_pre's) */
+        if (!e) return;
+        if (!lset.on) ln_knob(k, e);
+        else if (k == 0u || k == 3u) {   /* (the sets' page: K1 the slot, K4 the action, as ls_pre) */
+            if (k == 0u) lset.slot = (uint8_t)clamp((int32_t)lset.slot - e, 0, LS_SLOTS - 1);
+            else lset.act = (uint8_t)clamp((int32_t)lset.act + e, 0, LS_NACT - 1);
+            lset.ask = 0;
+            ui.d_lcd = 1;
+        }
+        return;
+    }
+    if (fv.ed) { if (k == 0u && e) fe_k1(e); return; }
+    if (k == 0u && glo_choosing()) { if (e) { overlay_off(); glo_select(e); } return; }
+    if (pm_k()) {                        /* PLAY mode (play_turn): a parameter absolutely, the rest relative */
+        pv_fill();
+        if (pot_isabs(p = pv.p[k])) {
+            if (ui.view != V_PLAY) { overlay_off(); play_go(0); }
+            param_abs(p, a, (int32_t)k);
+        } else if (e) play_turn(k, e);
+        return;
+    }
+    if (!e && (ui.view != V_QUICK || ui.qpos)) {   /* (no detent: only a block's parameter can take the value) */
+        if (ui.view == V_GLO || ui.view == V_PLAYED || sv_on() || se_on() || ui.view == V_SEQ || ui.view == V_DRUM
+            || ui.view == V_KIT || ui.view == V_LIST)
+            return;
+    } else if (k == 3u && ui.view == V_GLO && !ui.gch) { glo_k4(e); return; }
+    else if (ui.view == V_PLAYED) { if (k == 0u) played_select(e); else if (k == 3u) pe_k4(e); return; }
+    else if (sv_on()) { sv_knob(k, e); return; }
+    else if (se_on()) { if (k == 3u) se_k4(e); return; }
+#ifdef HYB_SQHOLD
+    else if (ui.view == V_SEQ) { if (k != 3u || sqv.key || sqv.dk || ST_ON) sq_knob(k, e); return; }
+#else
+    else if (ui.view == V_SEQ) { if (k != 3u || sqv.key || ST_ON) sq_knob(k, e); return; }
+#endif   /* (K4 with no step held: left out) */
+#ifdef HYB_DRHOLD
+    else if (ui.view == V_DRUM) { if (k != 3u || sqv.key || sqv.dk) dr_knob(k, e); return; }
+#else
+    else if (ui.view == V_DRUM) { if (k != 3u || sqv.key) dr_knob(k, e); return; }
+#endif
+    else if (ui.view == V_KIT) { kit_knob(k, e); return; }
+    if (ui.view == V_QUICK && !ui.qpos && !pm_on && !ps_ret && set.qa[0] != QA_EMPTY) {   /* (HOME: page 1, a detent's
+                                          * worth of change; the value there, as its knob) */
+        if (!e) return;
+        overlay_off();
+        qa_go(1u);
+    }
+    if (ui.view == V_LIST) { if (k == 3u && e) ql_k4(e); return; }
+    if ((row = row_on()) < 0 || !(p = row_par((uint32_t)row, k))->label) return;
+    if (pot_isabs(p)) param_abs(p, a, (int32_t)k);
+    else if (e) param_turn(p, k, e, (int32_t)k);   /* (a USER knob on MOD WHEEL, PLAY OVER, ARP ON/OFF) */
+}
+static UI_LATE void pot_run(void)        /* main loop (cm_q): each POT line's newest value, once (pot_in) */
+{
+    const uint32_t sig = pot_sig();
+    uint32_t k;
+    for (k = 0; k < CM_POTN; k++) {
+        const uint32_t a = pot_v[k], o = pot.seen[k];
+        int32_t d;
+        if (a == o) continue;
+        pot.seen[k] = (uint8_t)a;
+        if (!(o & 0x80u) || sig != pot.sig) { pot.acc[k] = 0; d = 0; }   /* (the first value: the reference) */
+        else d = (int32_t)a - (int32_t)o + pot.acc[k];
+        pot.acc[k] = (int8_t)(d % POT_STEP);
+        pot_k(k, d / POT_STEP, a & 0x7Fu);
+    }
+    pot.sig = pot_sig();                 /* (after it: HOME's jump to page 1 is not a change for the next value) */
+}
+#endif
+#ifdef HYB_MULTI
 UI_LATE                                  /* (the USB build: after all the code, so the flash's code before the engine's
                                           * stays short enough for the RAM reverb's call into it, UI_LATE's note) */
 #endif
@@ -16308,10 +20525,8 @@ static void input(void)
     keys = touch_keys();
     un.next = 0;                         /* (the sequencers' undo: a change's kind, set by what makes it) */
     if (seq_req) {                       /* (CLOCK EXTERNAL: START / STOP from MIDI in) */
-#ifdef HYB_MULTI
-        mh_ext = 1;                      /* (a MIDI START: no muted-part hint, mute_hint_run) */
-#endif
-        seq_play(seq_req == 1u ? 2 : 0);   /* (MIDI START: no PRECOUNT, 1.18C40) */
+        seq_play(seq_req == 1u ? 2 : 3);   /* (MIDI START: no PRECOUNT, 1.18C40; 1.26.2: MIDI STOP 3, not 0: seq_play
+                                          * drops both with TRANSPORT OFF) */
         seq_req = 0;
     }
     shift = (btn >> B_OCTDN & 1u) && (ui.btn >> B_OCTDN & 1u) && plat_ms() - ui.shift_t >= SHIFT_HOLD_MS && !ui.oc_pair;
@@ -16323,11 +20538,16 @@ static void input(void)
         const uint32_t kk = (uint32_t)__builtin_ctz(kc), bit = 1u << kk;
         k = kk;
         if (!((keys ^ ui.keys) & bit)) continue;
-        if ((keys & bit) && !(ui.keys & bit) && shift) {   /* SHIFT: a key is a function, no note */
+        if ((keys & bit) && !(ui.keys & bit) && (shift || (ui.view == V_DRUM && (btn >> B_OCTDN & 1u) && !ui.oc_pair
+                                                            && dr_ikey(k) < DR_NI))) {   /* SHIFT: a key is a function,
+                                          * no note (1.27.4: on the drums' page an instrument's key with OCT- down at
+                                          * once, no SHIFT_HOLD_MS: the mute without waiting, never a hit) */
             ui.held[k] = KEY_NONE;
             ui.shift_used = 1;
-            if (ui.view == V_DRUM && sqv.rec && dr_ikey(k) < DR_NI) dr_erase(dr_ikey(k));   /* (RECORD: an
-                                                     * instrument's steps erased; not MONO / POLY there) */
+            if (ui.view == V_DRUM && dr_ikey(k) < DR_NI) {   /* (RECORD: an instrument's steps erased; else
+                                                     * (1.27.3) its mute toggled; not MONO / POLY there) */
+                if (sqv.rec) dr_erase(dr_ikey(k)); else dr_imute(dr_ikey(k));
+            }
             else if (k == KEY_MONO || k == KEY_POLY) key_mode(k == KEY_MONO);
 #ifdef HYB_MULTI
             if (k == KEY_EDA || k == KEY_EDB) part_edit(k == KEY_EDB);   /* (the part edited) */
@@ -16335,7 +20555,8 @@ static void input(void)
         } else if ((keys & bit) && !(ui.keys & bit) && ui.view == V_SEQ) {   /* the sequencer's page: a step (RECORD:
                                                      * a note) */
             ui.held[k] = KEY_NONE;
-            if (sqv.arec) sq_rec_key(k, 1); else sq_key(k, 1);
+            if (sqv.arec || (ST_ON && !SQ_CE)) sq_rec_key(k, 1); else sq_key(k, 1);   /* (1.27.31: STEP RECORD,
+                                          * a note as RECORD's) */
         } else if ((keys & bit) && !(ui.keys & bit) && ui.view == V_DRUM) {   /* the drums' page: a step, an
                                                      * instrument */
             ui.held[k] = KEY_NONE;
@@ -16346,12 +20567,15 @@ static void input(void)
         } else if ((keys & bit) && !(ui.keys & bit)) {
             key_on(k);                   /* (its note) */
         } else if (!(keys & bit) && (ui.keys & bit) && ui.held[k] != KEY_NONE) {
-            if (hold_on && !fv_aud) hold_set(ui.held[k]);   /* (HOLD: the note stays (1.18C33: not the favorites
+            if (hold_on && !fv_aud) hold_up(ui.held[k]);   /* (HOLD: the note stays (1.18C33: not the favorites
                                           * editor's audition); 1.16 SPLIT: its zone's part's off, it
                                           * ends after input, hold_zone_fix) */
             else key_up_off(ui.held[k]);   /* (1.16 SPLIT: the other zone's part's HOLD on, it stays) */
+#if HYB_KEYHOLD
+            ui.held[k] = KEY_NONE;       /* (1.32.1: no longer its note: a key struck in the same pass, LATCH, lets it go) */
+#endif
         } else if (!(keys & bit) && (ui.keys & bit) && ui.view == V_SEQ) {
-            if (sr.note[k]) sq_rec_key(k, 0); else sq_key(k, 0);
+            if (sr.note[k]) sq_rec_key(k, 0); else if (!ST_ON || SQ_CE) sq_key(k, 0);
         }
         else if (!(keys & bit) && (ui.keys & bit) && ui.view == V_DRUM)
             dr_key(k, 0);
@@ -16364,11 +20588,27 @@ static void input(void)
             continue;
         if (k != B_OCTDN && (btn >> B_OCTDN & 1u))
             ui.shift_used = 1;           /* (pressed with OCT- down: its release no octave) */
+        if (k != B_ENV && k != B_OCTDN && k != B_OCTUP && k != B_SEQ) sqv.sdef = 0;   /* (1.27.3: STEP DEFAULTS
+                                          * left by any other button; SEQ: sq_button, 1.27.7) */
         if (pk.ask && k != B_REC && k != B_HOME) { pk.ask = 0; ui.d_lcd = 1; }   /* (1.18C33: the question taken back) */
         if (k == B_HOME && pk_home()) continue;
         if (k == B_HOME && fv_home()) continue;   /* (1.18C33: the favorites editor left; a button that leaves
                                           * HOME leaves it too: fv_idle) */
-        if (k == B_EDIT && (ui.view == V_SEQ || ui.view == V_DRUM)) {   /* a sequencer's page: its EDIT list */
+#ifdef HYB_DUMP
+        if (k == B_SAVE && shift) { dmp_go(DMP_PATCH, 0); continue; }   /* SHIFT + SAVE: the patch up out as a standard
+                                          * single at once (a dump running: cancelled) */
+#endif
+#ifdef HYB_MULTI
+#if HYB_MIDIPART
+        if (k == B_ARP && mb_on && !ed_part) mb_swap();   /* (1.27.12: the MIDI part's own arpeggiator: ARP opens
+                                          * the ARP page with part B's settings, grey; 1.27.11: nothing) */
+        if (k == B_SAVE && MB_ARP) continue;   /* (1.27.12: its ARP page: SAVE nothing, RAM only) */
+#endif
+#endif
+        if (k == B_EDIT && (ui.view == V_SEQ || ui.view == V_DRUM || ui.view == V_KIT)) {   /* a sequencer's page: its
+                                          * EDIT list (1.27.5: the kit's pages: the drums' page and its list, as
+                                          * there) */
+            if (ui.view == V_KIT) kit_seq();
             se_open();
         } else if (k == B_EDIT && (ui.view == V_PLAY || (pm_on && (ui.view == V_MENU || ui.view == V_GLIST
                    || ui.view == V_GROUP) && U_MENU[ui.menu].btn == B_EDIT))) {   /* (1.19.6) PLAY mode's page: its
@@ -16376,6 +20616,31 @@ static void input(void)
                                           * 1.19.7: PLAY mode on, EDIT in MATRIX: the editor again, EDIT toggles) */
             overlay_off();
             played_go();
+        } else if ((k == B_ENV || k == B_LFO) && (ui.view == V_DRUM || ui.view == V_KIT)) {   /* (1.27.3) the
+                                          * drums' page: ENV STEP DEFAULTS and back; LFO (1.27.4) the launcher (its
+                                          * SEQ: the drums' page again, the way round's next); part A's / B's menus
+                                          * not from here. 1.27.5 (the owner's device finding): the kit's pages the
+                                          * same (ENV: the drums' page in STEP DEFAULTS; until 1.27.4 the part's ENV
+                                          * and LFO menus) */
+            if (k == B_ENV && ui.view == V_KIT) { kit_seq(); sqv.sdef = 1; }
+            else if (k == B_ENV) sqv.sdef = (uint8_t)!sqv.sdef;
+#ifdef HYB_MULTI
+            else ln_open();
+#else
+            else app_say("LFO", "NOT ON DRUMS");
+#endif
+            ui.d_lcd = 1;
+#ifdef HYB_MULTI
+        } else if (k == B_LFO && ui.view == V_SEQ && sq_mi && SQ_BMO && !se_on()) {   /* (1.27.5, the owner's request)
+                                          * SEQ B's MIDI-only page (SINGLE: no part B): LFO the launcher, as the
+                                          * drums' page's; its SEQ back here (ln.lfo). SEQ A's page, part B on: the
+                                          * part's LFO menu as before */
+            ln_open();
+            ln.lfo = 1;
+#endif
+        } else if ((k == B_SEL || k == B_FX) && (ui.view == V_DRUM || ui.view == V_KIT)) {   /* (1.27.2) the drums'
+                                          * pages: the kit's SOUND / FX blocks (kit_btn) */
+            kit_btn(k == B_FX);
         } else if ((m = menu_button(k)) < U_NMENU) {   /* a menu's button: its blocks (SEL again: its other page) */
             overlay_off();
             if ((m == M_FX || m == M_ENV || m == M_LFO) && ui.view == V_MENU && ui.menu == m && !(btn >> B_OCTDN & 1u))
@@ -16395,7 +20660,7 @@ static void input(void)
             played_home();
 #ifdef HYB_MULTI
         } else if (k == B_HOME && (ui.view == V_PLAY || (ui.view == V_QUICK && !ui.qpos && !ui.plist_until && !ui.vl_until))
-                   && set.mx_mode != SY_M_SINGLE) {   /* HOME on HOME, two parts: the part edited, A <-> B, on its
+                   && (set.mx_mode != SY_M_SINGLE || (MB_MODE && ui.view == V_QUICK))) {   /* HOME on HOME, two parts: the part edited, A <-> B, on its
                                           * release (held: the profile line, nothing). 1.19.14: on PLAY mode's page too
                                           * (before, HOME there went to HOME, which PLAY mode turned back into its page
                                           * at once: nothing); its page then the new part's */
@@ -16438,6 +20703,11 @@ static void input(void)
             overlay_off();
             sv_all();
             sv_open();
+#ifdef HYB_STEPREC
+        } else if (k == B_REC && st_rec(shift)) {   /* (1.27.31) SHIFT + REC on the arp sequencer's page: STEP
+                                          * RECORD on / off (REC alone leaves it; up to 1.27.29 SHIFT + REC was REC's
+                                          * RECORD) */
+#endif
         } else if (k == B_REC && (pk_rec() || sp_rec() || se_rec() || sq_rec() || dr_rec() || kit_rec())) {   /* (the sequencers' CLEAR, the kit's RESET) */
             ui.rec_t = 0;
         } else if (k == B_REC && sv_on()) {
@@ -16466,9 +20736,9 @@ static void input(void)
         const uint32_t now = plat_ms();
         if (!(btn >> B_PLAY & 1u)) {
             if (pm_t & 1u) {
-                if (pm_rel == 1u) seq_play(!(SQ_RUNS || dr.run));
+                if (pm_rel == 1u && !ST_PLAY()) seq_play(!(SQ_RUNS || dr.run));
                 else if (pm_rel == 2u) ln_play();
-                else if (pm_rel == 3u) ln_seq_play();
+                else if (pm_rel == 3u && !ST_PLAY()) ln_seq_play();   /* (1.27.31: STEP RECORD's PLAY once) */
             }
             pm_t = pm_rel = 0;
         }
@@ -16497,7 +20767,7 @@ static void input(void)
 #ifdef HYB_MULTI
     if (home_tap && !(btn >> B_HOME & 1u)) {   /* (HOME let go: a tap toggles the part edited) */
         if ((int32_t)(plat_ms() - home_tap) < (int32_t)HOME_TAP_MS && (ui.view == V_PLAY || (ui.view == V_QUICK && !ui.qpos))) {
-            part_edit(!ed_part);
+            part_edit(!(ed_part | mb_on));   /* (1.27.11: SINGLE+MIDI, the MIDI part) */
             if (ui.view == V_PLAY) play_go(1);   /* (1.19.14: PLAY mode's page, the smart choice the new patch's) */
         }
                                           /* (signed: home_tap is now | 1, 1.18C46) */
@@ -16536,9 +20806,10 @@ static void input(void)
     } else if (e != 0 && (ui.view == V_SEQ || ui.view == V_DRUM) && !(se_on() && sqv.cp)) {
         sq_preset(e);                    /* (1.19.9: a sequencer's page: its part's patch, the page again after;
                                           * 1.19.47: its EDIT list too) */
-    } else if (e != 0 && (ui.view != V_QUICK || ui.qpos != 0u)) {
+    } else if (e != 0 && (ui.view != V_QUICK || ui.qpos != 0u) && !MB_ARP) {   /* (1.27.12: the
+                                          * MIDI part's ARP page: nothing) */
         ps_away(e);                      /* (1.19.47: the menus too, the page again after; up to 1.19.46 HOME ONLY) */
-    } else if (e != 0)
+    } else if (e != 0 && !mb_on)        /* (1.27.11: the MIDI part's HOME: nothing) */
         ps_turn(e);                      /* (the patch list; its first detent shows it alone) */
 #ifdef HYB_MULTI
     const int lnk = ui.view == V_LNCH && !(btn >> B_OCTDN & 1u);   /* (1.18C21: the launcher's SELECT and K1..K4 are ln_pre's alone:
@@ -16563,7 +20834,7 @@ static void input(void)
         dr_knob(4u, e);
     } else if (e != 0 && ui.view == V_KIT) {
         kit_knob(4u, e);
-    } else if (e != 0) {
+    } else if (e != 0 && !(mb_on && ui.view == V_QUICK)) {   /* (1.27.11: the MIDI part's HOME: nothing) */
         overlay_off();
         qa_select(e);
     }
@@ -16574,9 +20845,19 @@ static void input(void)
             ble_device_say();
         } else if (pm_k())               /* (PLAY mode: its control) */
             play_turn(6u, e);
+        else if (shift && ui.view == V_DRUM) {   /* (1.26.7, the owner) SHIFT + ALGO on the drums' page: their LEVEL
+                                          * (SELECT's up to 1.26.6; as GLO > DRUM KIT's BUS LEVEL), up in the strip as
+                                          * before ("LEVEL 100") */
+            set.dr_lev = (uint8_t)clamp((int32_t)set.dr_lev + knob_steps(4u, e), 0, DR_LMAX);
+            dr_level();                  /* (the gain; above 100 the drive) */
+            set_touch();
+            ui.shift_used = 1;           /* (OCT- let go: no octave) */
+            sq_title(10u);
+        }
 #ifdef HYB_MULTI
-        else if (shift)                  /* SHIFT + ALGO: the part edited's volume */
-            pv_turn(e);
+        else if (shift) {                /* SHIFT + ALGO: the part edited's volume (1.27.11: the MIDI part none) */
+            if (!mb_on) pv_turn(e);
+        }
 #endif
         else if (ak_p && ak_here())      /* (1.19.30) ALGO KNOB: its parameter */
             param_turn(ak_p, 4u, e, ak_col());
@@ -16637,7 +20918,7 @@ static void input(void)
             kit_knob(k, e);
             continue;
         }
-        if (ui.view == V_QUICK && !ui.qpos && !pm_on && !ps_ret && set.qa[0] != QA_EMPTY) {   /* (1.19.29) HOME: K1 ..
+        if (ui.view == V_QUICK && !ui.qpos && !pm_on && !ps_ret && set.qa[0] != QA_EMPTY && !mb_on) {   /* (1.19.29) HOME: K1 ..
                                           * K4 go to page 1 (slot 1's block; the patch list away) and the turn acts
                                           * there at once; slot 1 empty: nothing, as before */
             overlay_off();
@@ -16680,12 +20961,12 @@ static void input(void)
                                           * green on each beat, sq_beat) */
         const int32_t it = v == V_MENU || v == V_GROUP ? rl_item(ui.pos) : RL_NONE;
         shift = (btn >> B_OCTDN & 1u) && plat_ms() - ui.shift_t >= SHIFT_HOLD_MS && !ui.oc_pair;
-        lb = btn | (inmenu ? 1u << U_MENU[ui.menu].btn : v == V_GLO || v == V_KIT ? 1u << B_GLO : 0u)
+        lb = btn | (inmenu ? 1u << U_MENU[ui.menu].btn : v == V_GLO ? 1u << B_GLO : v == V_KIT ? 1u << (kv.grp ? B_FX : B_SEL) : 0u)
                   | (shift || v == V_LIST || v == V_GLIST || v == V_GROUP || v == V_GLO || v == V_PLAYED || v == V_SAVE || v == V_NAME
                      || v == V_KIT ? 1u << B_HOME : 0u)
                   | (v == V_LIST || v == V_GLIST || (v == V_GLO && !gd_idle()) || v == V_PLAYED
-                     || (v == V_KIT && kv.ask)
-                     || v == V_SAVE || v == V_NAME || (v == V_DRUM ? sqv.rec : v == V_SEQ ? sqv.arec : hold_on)
+                     || (v == V_KIT && KV_ASK)
+                     || v == V_SAVE || v == V_NAME || (v == V_DRUM ? sqv.rec : v == V_SEQ ? sqv.arec || ST_ON : hold_on)
                      ? 1u << B_REC : 0u)
                   | (((em_edited(set.patch) || sx_edit) && !nav) || v == V_SAVE || v == V_NAME
                      || (!(set.md_pad & MD_AUTO) && sv_lit()) ? 1u << B_SAVE : 0u) | (shift || (pm_on ? !run || sq_beat() : run) ? 1u << B_PLAY : 0u)
@@ -16693,20 +20974,31 @@ static void input(void)
                   | (v == V_SEQ || v == V_DRUM ? sq_blk_lights(v == V_DRUM)
                      : oct_lights());   /* (the sequencers' pages: the blocks left / right to go to) */
         lb |= arp_beat(now);             /* (the arpeggiator on: ARP lit on each beat) */
+#ifdef HYB_SPBLINK
+        if (sp_on()) lb = now & 128u ? lb | 1u << B_REC : lb & ~(1u << B_REC);   /* (1.30.8, the owner: SAVE's question
+                                          * on a sequencer's page, "SAVE PATTERN 3? REC": REC blinks, 128 ms on / off,
+                                          * until it is answered, taken back or times out; then as before) */
+#endif
         if (fv.ed || (fv.sec && ui.plist_until)) lb |= 1u << B_REC | (fv.ed ? 1u << B_HOME : 0u);   /* (1.18C33: the
                                           * favorites: REC acts, HOME leaves the editor) */
-        lk = shift ? 1u << (shadow[94] ? KEY_POLY : KEY_MONO) : sq_lights(KEYS_DARK ? 0u : ~0u, &lb, &dk, &mk);   /* (the key
+        lk = shift && v != V_DRUM ? 1u << (shadow[94] ? KEY_POLY : KEY_MONO) : sq_lights(KEYS_DARK ? 0u : ~0u, &lb, &dk, &mk);   /* (the key
                                                      * LEDs always on, the user's choice; SHIFT: only the key of the mode
                                                      * not on, MONO or POLY; the sequencers' pages: dim and middle keys) */
-        if (shift) dk = mk = 0;
+        if (shift && v != V_DRUM) dk = mk = 0;   /* (1.27.4: the drums' page keeps its keys' lights with SHIFT: the
+                                          * mutes seen, no MONO / POLY there) */
 #ifdef HYB_MULTI
-        if (shift && set.mx_mode != SY_M_SINGLE) lk |= 1u << (ed_part ? KEY_EDA : KEY_EDB);   /* (the other part's key) */
+        if (shift && v != V_DRUM && set.mx_mode != SY_M_SINGLE) lk |= 1u << (ed_part ? KEY_EDA : KEY_EDB);   /* (the other part's key) */
 #endif
         if (v == V_KIT && !shift) lk = kit_lights(&mk);   /* (the drum kit: the other black keys at the middle level) */
         if (v == V_KIT && !shift) dk = 0;
         /* the middle level: the unlit buttons (0.63), ARP only while the part edited's patch has its arpeggiator on
          * (its byte; also while a sequencer holds it off, "SEQ"): off, it glows */
+#ifdef HYB_ARPLED
+        const uint32_t mb = ((1u << NB) - 1u) & ~(1u << B_PLAY);   /* (1.31.2, the owner: ARP as bright as the others
+                                          * with the arpeggiator off; on, its beat's flash over the same level) */
+#else
         const uint32_t mb = ((1u << NB) - 1u) & ~(1u << B_PLAY) & ~(shadow[129] ? 0u : 1u << B_ARP);
+#endif
         const int lt = lt_frame(now, keys | btn | stat_voices | dr.act | dr.run | (uint32_t)SQ_RUNS, red, lb, lk, dk, mk,
                                 mb);   /* (1.18C43: the power-on show, NIGHT; 0 neither) */
         if (lt <= 0 && (lt < 0 || lb != last_b || lk != last_k || red != last_r || mk != last_m || dk != last_d
@@ -16775,6 +21067,12 @@ void app_input_only(void)                /* (HOLD's restarts: a block after thei
     ln_pre();                            /* (the launcher's buttons and knobs first, as app_frame) */
 #endif
     input();
+#ifdef HYB_MULTI
+    if (ui.view == V_LNCH && ((ui.keys & 0x15u) | ln.keys))   /* (1.27.8: the launcher's part keys every pass while
+                                          * one is down or was, as the drums' page's keys; until 1.27.7 only in
+                                          * app_frame's ln_idle, every 16 ms at best; that one stays) */
+        ln_keys();
+#endif
     hold_zone_fix();                     /* (1.16: SPLIT, a key let go latched by the part edited's HOLD, its zone's
                                           * part's off: ended) */
     key_rs_run();
@@ -16891,7 +21189,7 @@ static void draw_home(uint32_t now)
     hm.dev[20] = 0;
 #ifdef HYB_MULTI
     {   /* the parts: their patches, the mode, the part edited (the rows instead of Bluetooth's) */
-        hm.mx_mode = set.mx_mode;
+        hm.mx_mode = (uint8_t)(MB_MODE ? 4u : set.mx_mode);   /* (1.27.11: SINGLE+MIDI, the PART line's "MIDI") */
         hm.mx_ch = set.mo & MO_BOMNI ? 17u : set.mx_chb;   /* (1.19.4: B IN OMNI, 17. 1.19.65: the patches' names and
                                           * the part edited no longer on HOME: mx_ed, mx_a, mx_b stay empty) */
     }
@@ -17084,6 +21382,94 @@ static void led_draw(uint32_t slot, int lit)
         }
     cv_blit((uint32_t)led[slot].x, (uint32_t)led[slot].y);
 }
+#ifdef HYB_MCOMP_VIEW
+/* (1.30.6, the owner's approved mock-up) MASTER COMP's level view: in the MCMP block, where its knobs' drawings were,
+ * always while the block is lit: IN, a strip of MCV_N segments over -48 .. 0 dB (1.5 dB each), the compressor's input
+ * peak (the sum's or the drums', at its target), green below the threshold, the accent from it, the threshold a
+ * white mark between two segments (with its cap above); GR, the gain reduction 0 .. 24 dB (0.75 dB a segment),
+ * growing from the right; IN and OUT, two thin bars over -48 .. 0 dB (OUT: the input peak times the gain, the makeup
+ * and the on / off glide: the level after the compressor, before SAT's successors on the sum). The audio interrupt
+ * keeps the block's largest values while the view is shown (mf.mv, MF_METER: a few instructions a block, none while
+ * it is not); every MCV_MS (gui_gap) the view takes them and clears them, holds each display value and lets it fall
+ * MCV_FALL dB an update (24 dB/s: a peak hold with a fall, calm at 20 updates a second), and draws only the segments
+ * (the bars' columns) whose state changed, each strip's range in one blit. COMP OFF: all dark (nothing runs) */
+#ifdef SY_HOT_RAM
+#define MCV_LOG2(x) sy_log2_f(x)
+#else
+#define MCV_LOG2(x) sy_log2(x)
+#endif
+#define MCV_N 32u
+#define MCV_X 34                         /* the strips' and bars' left (the screen's x); 32 x 6 = 192 px to 226 */
+#define MCV_P 6                          /* a segment's pitch (5 lit, 1 gap) */
+#define MCV_MS 50u
+#define MCV_FALL 1.2f
+#ifndef MCV_TI
+#define MCV_TI 2                         /* FONT_T's capitals' first ink row */
+#endif
+static const uint8_t MCV_Y[2][6] = {{2, 7, 11, 21, 29, 3}, {6, 11, 24, 43, 53, 5}};   /* (STACK's 84 rows, TABS' 136:
+                                          * IN's top, the strips' height, GR's top, the bars' tops, their height) */
+static UI_SMALL int bl_tall(void);
+static struct { uint32_t t; float d[3]; uint8_t n[4], thr; } mcv PLAT_POOL;   /* (d: as displayed, the input's and
+                                          * the output's dB over -48, the reduction's dB; n: IN's and GR's lit
+                                          * segments, the IN and OUT bars' lit columns) */
+#define MCV_E(k) ((k) < 2u ? MCV_N : 4u * 48u)   /* element k's units: segments, columns */
+static UI_SMALL UI_LATE void mcv_el(uint32_t k, uint32_t lo, uint32_t hi)   /* element k (0 IN, 1 GR, 2 the IN bar,
+                                          * 3 OUT) from unit lo to hi - 1 (GR: counted from the right) */
+{
+    const uint8_t *const y = MCV_Y[bl_tall()];
+    const uint32_t p = k < 2u ? MCV_P : 1u, n = mcv.n[k], h = y[k < 2u ? 1u : 5u];
+    uint32_t i;
+    if (k == 1u) { i = MCV_N - hi; hi = MCV_N - lo; lo = i; }
+    if (lo >= hi) return;
+    cv_begin((hi - lo) * p, h, mix565(U_BG, u_acc, 28u));
+    for (i = lo; i < hi; i++) {
+        const int lt = k == 1u ? MCV_N - 1u - i < n : i < n;
+        cv_rect((int32_t)((i - lo) * p), 0, (int32_t)(p - (k < 2u)), (int32_t)h, !lt ? U_TRACK : k == 3u ? U_TEXT
+                : k == 2u ? RGB(150, 150, 156) : k || i >= mcv.thr ? u_acc : RGB(70, 200, 95));
+        if (!k && i + 1u == mcv.thr) cv_rect((int32_t)((i - lo) * p) + MCV_P - 1, 0, 1, (int32_t)h, U_TEXT);   /* (the
+                                          * threshold's mark) */
+    }
+    cv_blit((uint32_t)(4 + MCV_X) + lo * p, (uint32_t)(UI_ROW0_Y + y[k < 2u ? 2u * k : 1u + k]));
+}
+static UI_SMALL UI_LATE void mcv_frame(uint32_t now)      /* the draw loop: the view, when its block is lit */
+{
+    static const float SC[4] = {1.f / 1.5f, 1.f / 0.75f, 4.f, 4.f};
+    static const char L[4][4] = {"IN", "GR", "IN", "OUT"};
+    const uint32_t thr = (uint32_t)((48.f - (float)mf_v[MF_THR]) * (1.f / 1.5f) + 0.5f);
+    uint32_t all = mcv_inv, k, o[4];
+    float x[3];
+    if (lit.it != (int16_t)(ROW_MF + 1u)) return;   /* (the block lit, drawn: the menus' and HOME's list's views) */
+    mf.mv = 1;
+    if (!all && now - mcv.t < gui_gap(MCV_MS) && thr == mcv.thr) return;
+    mcv.t = now;
+    x[0] = mf.mi; x[1] = mf.mg; x[2] = mf.mo;
+    mf.mi = mf.mo = 0.f;                 /* (the next ones from here; a block in between: its values lost, no more) */
+    mf.mg = 1.f;
+                                         /* (COMP off: nothing kept, all dark) */
+    for (k = 0; k < 3u; k++) {           /* (held, falling MCV_FALL an update) */
+        const float v = x[k] > 1e-6f ? 6.0206f * MCV_LOG2(x[k]) : -99.f;
+        mcv.d[k] = sy_maxf(k == 1u ? -v : v + 48.f, mcv.d[k] - MCV_FALL);
+    }
+    for (k = 0; k < 4u; k++) {
+        const float n = mcv.d[k == 3u ? 2u : k == 1u] * SC[k] + 0.5f;
+        o[k] = mcv.n[k];
+        mcv.n[k] = (uint8_t)(n <= 0.f ? 0u : n >= (float)MCV_E(k) ? MCV_E(k) : (uint32_t)n);
+    }
+    if (thr != mcv.thr) { mcv.thr = (uint8_t)thr; all = 1; }
+    if (all) {                           /* (whole: the labels, the threshold's cap, both strips and bars) */
+        const uint8_t *const y = MCV_Y[bl_tall()];
+        mcv_inv = 0;
+        for (k = 0; k < 4u; k++) {
+            cv_begin(MCV_X - 4, 8, mix565(U_BG, u_acc, 28u));   /* (FONT_T's capitals' 8 ink rows alone) */
+            cv_text(2, -MCV_TI, &FONT_T, L[k], U_DIMTXT);
+            cv_blit(8, (uint32_t)(UI_ROW0_Y + y[k < 2u ? 2u * k : 1u + k] + y[k < 2u ? 1u : 5u] / 2 - 4));
+            mcv_el(k, 0, MCV_E(k));
+        }
+        return;
+    }
+    for (k = 0; k < 4u; k++) mcv_el(k, o[k] < mcv.n[k] ? o[k] : mcv.n[k], o[k] < mcv.n[k] ? mcv.n[k] : o[k]);
+}
+#endif
 static void lfo_leds(uint32_t now)
 {
     static uint32_t t;
@@ -17167,16 +21553,37 @@ static const char TB_SHORT[U_NBLK][4] = {"DLY", "REV", "D/R", "DMOD", "PHAS", "C
                                           * ENV's SLOPES; 1.19.37: SEL 1's FILT VELO, SEL 2's VOICE and BEND; 1.19.40:
                                           * the LFO menu's LFO n SET and LFO n MOD, the digit first as in DELAY MOD's
                                           * DMOD) */
-static UI_LATE int32_t rl_item_lit(void) { return ui.view == V_QUICK ? (int32_t)ui.sec : rl_item(ui.pos); }
-static UI_LATE uint32_t tb_n(void)       /* the tabs: the blocks (rows), then EDIT where groups or the slots follow */
+static UI_LATE int32_t rl_item_lit(void)
 {
+    return ui.view == V_KIT ? 0 : ui.view == V_QUICK ? (int32_t)ui.sec : rl_item(ui.pos);   /* (1.27.4: the kit's lit
+                                          * block, KIT_TB) */
+}
+#define KIT_G0 (kv.grp ? KB_FX0 : KB_SOUND)   /* (1.27.4) the kit page's group's first block (SEL's, FX's) */
+static const char KIT_TB[KB_N][4] = {"SND", "VOIC",
+#ifndef HYB_KITVS
+                                     "SEND",
+#endif
+                                     "BUS",
+#ifdef HYB_DRCOMP
+                                     "COMP"
+#endif
+};   /* (1.27.4) the kit's blocks' short
+                                          * names (TABS) */
+static UI_LATE uint32_t tb_n(void)       /* the tabs: the blocks (rows), then EDIT where groups or the slots follow (the
+                                          * kit: its group's blocks, 1.27.4) */
+{
+    if (ui.view == V_KIT) return kv.grp ? KB_N - KB_FX0 : KB_VOICE + 1u;   /* (1.31.0, HYB_KITVS: FX's one tab, BUS) */
     return ui.view == V_QUICK ? qa_count() + 1u : rl_n() + (ui.view == V_MENU && U_MENU[ui.menu].ng);
 }
 static UI_LATE int32_t tb_item(uint32_t i)
 {
+    if (ui.view == V_KIT) return (int32_t)i;
     return ui.view != V_QUICK ? rl_item(i) : i < qa_count() ? qa_nth(i) : RL_EDIT;
 }
-static UI_LATE int32_t tb_cur(void) { return ui.view == V_QUICK ? (int32_t)ui.qpos - 1 : (int32_t)ui.pos; }
+static UI_LATE int32_t tb_cur(void)
+{
+    return ui.view == V_KIT ? (int32_t)(kv.blk - KIT_G0) : ui.view == V_QUICK ? (int32_t)ui.qpos - 1 : (int32_t)ui.pos;
+}
 static UI_LATE int32_t tb_s0(void)       /* the list's place in the first cell */
 {
     const int32_t s = tb_cur() - TB_NC / 2, m = (int32_t)tb_n() - TB_NC;
@@ -17186,9 +21593,13 @@ static UI_LATE void tb_name(int32_t it, char *s)   /* item it's short name into 
 {
     uint32_t k;
     s[4] = 0;
+    if (ui.view == V_KIT) { for (k = 0; k < 4; k++) s[k] = KIT_TB[KIT_G0 + (uint32_t)it][k]; return; }
     if (it < 0) { for (k = 0; k < 4; k++) s[k] = "EDIT"[k]; return; }
     if (it < (int32_t)U_NBLK) { for (k = 0; k < 4; k++) s[k] = TB_SHORT[it][k]; return; }
     s[0] = 'P'; s[1] = 'G'; s[2] = ' ';
+#ifdef HYB_MASTERFX
+    if (it >= (int32_t)ROW_MF) { for (k = 0; k < 4; k++) s[k] = "MFX\0MCMP"[4u * (uint32_t)(it - (int32_t)ROW_MF) + k]; return; }
+#endif
     if (it >= (int32_t)ROW_USER) { s[0] = 'U'; s[1] = 'S'; s[2] = 'R'; it -= (int32_t)ROW_USER; }
     else it -= (int32_t)group_r0(ui.grp);
     s[3] = (char)('1' + it);
@@ -17254,9 +21665,21 @@ static UI_LATE void ui_theme_follow(void)        /* the colours: the part edited
                                           * flash's code before the engine's stays short) */
 {
 #ifdef HYB_MULTI
+#if HYB_MIDIPART
+    if (MB_ARP && !(ui.menu == M_ARP && (ui.view == V_MENU || ui.view == V_GLIST || ui.view == V_GROUP)))
+        mb_swap();                       /* (1.27.12) the MIDI part's ARP page left: part A's bytes the panel's again */
+#endif
     uint32_t th = ui.view == V_DRUM || ui.view == V_KIT ? U_TH_DRUM : ui.view == V_SEQ ? (sq_mi && SQ_BMO ? U_TH_GREY : sq_mi)
-                                                                                   : ed_part;   /* (1.19.3: SEQ B
-                                          * in SINGLE, MIDI only, the greys) */
+                                                                                   : mb_on ? U_TH_GREY : ed_part;   /* (1.19.3: SEQ B
+                                          * in SINGLE, MIDI only, the greys; 1.27.11: the MIDI part's HOME too) */
+    if (mb_on && !(ui.view == V_QUICK && !ui.qpos) && !(ui.view == V_SEQ && sq_mi) && ui.view != V_DRUM && ui.view != V_KIT
+        && ui.view != V_LNCH && ui.view != V_GLO && !ed_part) {   /* (1.27.11) the MIDI part's pages: HOME, SEQ B's and the drums'
+                                          * (SEQ's way round), the launcher, GLO (no part's page: MULTI > EDIT chooses
+                                          * it there); any other (a page button, the patch list, SEQ A's page) is part
+                                          * A's: A edited (its notes off), the page stays */
+        part_edit(0);
+        return;
+    }
     if (ui.view != V_SEQ && th == ed_part && u_th == &U_THEMES[!ed_part] && set.mx_mode != SY_M_SINGLE) {   /* (0.83: the arp sequencer
                                           * of the other part left for another page: that part edited, its colours
                                           * kept; from the drums' pages the part edited before, as it was) */
@@ -17404,6 +21827,10 @@ static PY_F_ int py_val(uint32_t c, py_cell_t *k)   /* cell c's content (0: none
 static uint8_t py_lbm;                   /* (1.19.35, a proposal rendered on the host only, "pylbm N"): the cells' labels as
                                           * the blocks' short names (p_short) in FONT_B (1) or FONT_M (2); 0 as built */
 #endif
+#ifdef APP_HOST_CMD
+static char host_pyc[PC_N + 1u][48], host_pys[PY_NK][24];   /* (1.26.5, the host: PLAY mode's cells and status lines as
+                                          * last drawn, "LABEL VALUE") */
+#endif
 static PY_F_ void py_cell(uint32_t c)
 {
     py_cell_t k;
@@ -17414,6 +21841,10 @@ static PY_F_ void py_cell(uint32_t c)
     u_frame(x, y, PY_CW, PY_CH, rim, bg);
     if (rim == U_LCDTXT) u_frame(x + 1, y + 1, PY_CW - 2, PY_CH - 2, rim, bg);
     if (!py_val(c, &k)) return;
+#ifdef APP_HOST_CMD
+    snprintf(host_pyc[c], sizeof host_pyc[0], "%s %s%s%s", k.lb, k.s, k.pre && k.nm[0] ? " " : "", k.pre ? k.nm : "");   /* (1.26.5,
+                                          * the cell as drawn: hostcmd.c "rdw2", "rdpy") */
+#endif
 #ifdef APP_HOST_CMD
     if (py_lbm && (c < PC_N ? pv.p[c] : mst.p) && !k.pre) {   /* (the proposal: a larger short label, the S beside it) */
         const felucca_font_t *lf = py_lbm == 1u ? &FONT_B : &FONT_M;
@@ -17495,6 +21926,9 @@ static PY_F_ void py_sdraw(uint32_t i)   /* status line i: its label and figure 
     y -= py.oy;
     cv_rect(x, y, PY_SW - 4, PY_LP - 2, U_ROWOFF);
     a = py_stext(i, py.k[i], s);
+#ifdef APP_HOST_CMD
+    snprintf(host_pys[i], sizeof host_pys[0], "%s %s", PY_LB[i], s);
+#endif
     cv_text(x + 4, y + 13 - 7, PY_LF, PY_LB[i], a ? PY_LBA : PY_LBC);   /* (the ink's middles on the line's) */
     cv_text(x + PY_SW - 8 - text_w(PY_VF[i], s), y + 13 - (int32_t)PY_VFY[i], PY_VF[i], s, C_WHITE);
 }
@@ -17625,6 +22059,10 @@ static void draw(void)
 #endif
     fx_follow();
     ui_theme_follow();
+#ifdef HYB_MCOMP_VIEW
+    mf.mv = 0;                           /* (1.30.6: the level view's meters off; mcv_frame, at this pass's end, on again
+                                          * while it is shown) */
+#endif
     {   /* PLAY mode: the battery, a thin bar under the controls (0.63: the strip's icon went in 0.57), drawn again
          * only when its level changes; gone with PLAY mode */
         const int b = ui.view == V_PLAY ? plat_battery() : -9;
@@ -17650,7 +22088,7 @@ static void draw(void)
 #endif
             else {
                 p_name(ui.lastp, a);
-                strip_text(ui.lastp, shadow[p_byte(ui.lastp)], v);
+                strip_text(ui.lastp, MF_SH(ui.lastp), v);
             }
         } else if (m == 3) {             /* the block: its name, its place in the list */
             char t[6];
@@ -17827,8 +22265,896 @@ static void draw(void)
             home_sig[0] = home_sig[1] = 0;   /* HOME: both its parts below */
     }
     lfo_leds(now);
+#ifdef HYB_MCOMP_VIEW
+    mcv_frame(now);                      /* (1.30.6: MASTER COMP's level view) */
+#endif
     if (ui.view == V_QUICK && !ui.qpos)
         draw_home(now);
+}
+
+/* ------------------------------------------- the screen reader's words (1.26.4) --- */
+/* (1.26.4, the owner's: the whole interface spoken, stage 1) What the screen shows, for a screen reader on the computer
+ * (fm1-base announce.c: SysEx over USB, nothing built or sent while no reader listens). Up to 1.26.3 only the strip's
+ * messages (app_say) and CC SHOW's line (cs_run) were said. Now, looked at once a frame after draw() while a reader
+ * listens (app_frame: one test of the reader's flag a frame otherwise, nothing else; never the audio interrupt):
+ *   a page or a tab changed: its name (rd_title: the menu, GLO's page, the list's owner; a block page its block and
+ *     place, "FILTER 1 1 OF 4", rd_tab) and the line under a list's cursor, once the change rests (RD_LIST_MS);
+ *   a knob turned (ui.edit_t: param_turn and the others that put a parameter in the strip): the strip's words, the
+ *     parameter's name and value (p_name, strip_text: draw's m 1), once it rests (RD_KNOB_MS; a long turn at least
+ *     every 4 x that: announce.c ann_later, the platform's own rate limit);
+ *   a list's cursor moved: its line (the list's own item function, the screen's text; the value after its tab, an
+ *     empty slot, a dot, a star, a light in words); the value alone changed on the same line: the value (in GLO only
+ *     after a change the player made there, gnow_t: a tempo a clock moves or a figure ABOUT updates is not chattered);
+ *   SAVE's name editor: the letter under the cursor;
+ *   the reader asks for the whole screen (ann_where; also a reader's first HELLO): the page, its tab, every knob of the
+ *     lit block with its value and the next block's, or the list's line under the cursor, its place, the lines shown
+ *     and the foot's banks, in one SAY (ANN_MAX: cut at a word). The pages of stage 2 (HOME's tiles, PLAY mode, the
+ *     arp sequencer, the drums, the kit, the launcher) say their name and the patch (rd_more).
+ * The words are the screen's own (the tables and the functions that draw them); short labels are spoken in full by the
+ * reader's words file (words.tsv). While a message shows (ui.msg_until) the words go without the "cut off" flag, so the
+ * message that came with the action is heard first. RAM: rd (16 B, the pool); the texts on the stack (main loop).
+ * (1.26.5, stage 2) The pages stage 1 only named: what is in focus there is a line of its own (rd_focus: a label, then
+ * fields ", " apart): the arp sequencer's step its columns show ("STEP 5, NOTE, LENGTH 1/16, ALIGN 0, VEL 100, OFFSET
+ * 0" / "STEP 5, OFF"; CHORD ENTRY's notes), the drums' instrument and step ("BD STEP 5, ON, ACCENT ACC, ..."), the kit's
+ * instrument, block and its four knobs, the launcher's row ("ROW 1, A 2, B NONE, DRUMS 1, REP") or set ("SET 2, A ...,
+ * REC: LOAD"). Moved: all of it; a field changed alone (a knob, a key): that field (rd_kh, rd_field). A page's own
+ * turn (the sequencers' columns, TEMPO, the kit's BUS: the strip's words; PLAY mode's MASTER: its cell) is said as a
+ * knob (rd_turn). On the sequencers' pages a line that changes by itself (a pattern at the bar's line, the launcher's
+ * rows) is said only within RD_ACT_MS of the player's own key, button or turn (rd.it): the running step, the tempo of a
+ * clock, the load, the level and the voices are never said by themselves. "Say everything" (rd_more2): HOME's tiles
+ * and its three lines in words, PLAY mode's eight cells and its status, the sequencers' columns and their steps in the
+ * shortest form (cut with "AND n MORE" within one SAY), the kit's two rows, the launcher's rows shown or its sets. RAM:
+ * rd 32 B (the pool); nothing more on the path without a reader */
+#define RD_N 256u                        /* a text's room (one SAY holds ANN_MAX of it) */
+#define RD_KNOB_MS 250u                  /* a knob: said once it rests this long */
+#define RD_LIST_MS 120u                  /* a page, a tab, a list's line: said once it rests this long */
+#define RD_ACT_MS 1000u                  /* (1.26.5) the sequencers' pages: a line changed by itself said only this soon
+                                          * after the player's own key, button or turn */
+static struct { uint32_t pg, ln, lb, et, tt, in, it; uint8_t pp, kh[4]; } rd PLAT_POOL;   /* what was said last: the
+                                          * page's hash, the focus line's, its label's (with the cursor), ui.edit_t; pp:
+                                          * 1 a page's words wait (ann_later), so a line that moves on before they go
+                                          * keeps the page's name; 2 (1.26.5) a stage-2 line's label waits (its fields'
+                                          * change says all of it again). 1.26.5: tt the page's own turn (rd_turn), in /
+                                          * it the keys, buttons and turns as last seen and their change's time, kh the
+                                          * line's fields (rd_kh) */
+static UI_LATE UI_SMALL void rd_cat(char *s, const char *a)   /* a after s, within RD_N */
+{
+    uint32_t n = text_len(s);
+    while (*a && n < RD_N - 1u) s[n++] = *a++;
+    s[n] = 0;
+}
+static UI_LATE UI_SMALL void rd_num(char *s, uint32_t v)
+{
+    char t[12];
+    put_sint(t, (int32_t)v, 0);
+    rd_cat(s, t);
+}
+static UI_LATE UI_SMALL uint32_t rd_of(char *s, uint32_t k, uint32_t n)   /* ", 2 OF 5"; the length before " OF" */
+{
+    uint32_t e;
+    rd_cat(s, ", ");
+    rd_num(s, k);
+    e = text_len(s);
+    rd_cat(s, " OF ");
+    rd_num(s, n);
+    return e;
+}
+static UI_LATE UI_SMALL void rd_title(char *s)   /* the page's name */
+{
+    const uint32_t v = ui.view;
+    if (ui.plist_until) { rd_cat(s, fv.ed ? "EDIT FAVORITES" : "PRESETS"); return; }
+    if (v == V_SAVE) { rd_cat(s, "SAVE"); return; }
+    if (v == V_NAME) {
+        char t[8];
+        patch_tag(t, PU_0 + ui.scur);
+        rd_cat(s, "SAVE TO ");
+        rd_cat(s, t);
+        rd_cat(s, " NAME");
+        return;
+    }
+    if (ui.vl_until && p_list(ui.vl_p)) { char t[24]; t[0] = 0; p_name(ui.vl_p, t); rd_cat(s, t); return; }
+    switch (v) {
+    case V_QUICK: rd_cat(s, "HOME"); return;
+    case V_MENU: rd_cat(s, U_MENU[ui.menu].name); return;
+    case V_GLIST: case V_GROUP: rd_cat(s, U_MENU[ui.menu].name); rd_cat(s, " EDIT"); return;
+    case V_LIST:
+        if (ubv.ue) { rd_cat(s, "EDIT "); rd_cat(s, UB_TAG[ubv.ue - 1u]); return; }
+        if (ul.choosing) {
+            int ed;
+            const int32_t sl = ql_slot(ul.cur, &ed);
+            rd_cat(s, "SLOT ");
+            rd_num(s, (uint32_t)(sl + 1));
+            return;
+        }
+        rd_cat(s, "HOME SLOTS");
+        return;
+    case V_GLO:
+        if (ui.gch == G_SEARCH) rd_cat(s, "DEVICES");
+#ifdef HYB_MULTI
+        else if (ui.gch == G_CC) rd_cat(s, cm_ed == 2u ? "RESET ALL?" : cm_ed == 1u ? "LEARN: SEND CC" : G_CC_NAME);
+#endif
+        else rd_cat(s, ui.gch ? G_NAME[ui.gch] : GLO_TITLE[ui.gpage]);
+        return;
+    case V_PLAY: case V_PLAYED: rd_cat(s, "PLAY MODE"); if (v == V_PLAYED) rd_cat(s, " EDIT"); return;
+#ifdef HYB_MULTI
+    case V_SEQ: rd_cat(s, sq_mi ? "SEQ B" : "SEQ A"); break;
+#else
+    case V_SEQ: rd_cat(s, "SEQ"); break;
+#endif
+    case V_DRUM: rd_cat(s, "DRUMS"); break;
+    case V_KIT: rd_cat(s, "DRUM KIT"); return;
+#ifdef HYB_MULTI
+    case V_LNCH: rd_cat(s, lset.on ? "LAUNCHER SETS" : "LAUNCHER"); return;   /* (1.26.5: its sets' page, the head's
+                                          * text) */
+#endif
+    default: return;
+    }
+    if (se_on()) rd_cat(s, sqv.cp ? " COPY TO" : " EDIT");   /* (a sequencer's EDIT list) */
+}
+static UI_LATE UI_SMALL uint32_t rd_tab(char *s, int32_t r)   /* a block page's tab: the block, its place; the
+                                          * length before the count (a knob that changes the count, FX's MODE: no new tab) */
+{
+    const uint32_t q = ui.view == V_QUICK;
+    rd_cat(s, ", ");
+    rd_cat(s, row_tag((uint32_t)r));
+    return rd_of(s, q ? ui.qpos : ui.pos + 1u, q ? qa_count() : ui.view == V_GROUP ? U_GRP[ui.grp].nr : menu_nb(ui.menu, shadow));
+}
+static UI_LATE UI_SMALL void rd_knobs(char *s, int32_t r)   /* a row's knobs, "LABEL VALUE, ..." as drawn (its values
+                                          * in the strip's words) */
+{
+    uint32_t k, pa = 0;
+    for (k = 0; k < 4u; k++) {
+        const u_param_t *p = row_par((uint32_t)r, k);
+        char t[24];
+        if (!p->label) continue;
+        if (P_BTOFF(p)) { pa |= 2u; continue; }
+        if (p_parta(p)) { pa |= 1u; continue; }
+        rd_cat(s, " ");
+        rd_cat(s, p_label(p));
+        rd_cat(s, " ");
+        strip_text(p, P_VAL(p, shadow), t);
+        rd_cat(s, t);
+        rd_cat(s, ",");
+    }
+    if (pa & 1u) rd_cat(s, " CHANGE IN PART A, REC: GO TO PART A,");   /* (the row's words over those knobs) */
+    if (pa & 2u) rd_cat(s, " SHIMMER: BT OFF, GLO: BT OFF, RESTART,");
+}
+static UI_LATE UI_SMALL uint32_t rd_line(uint32_t i, char *s)   /* a list's line i in words (its value after a tab, as
+                                          * the item gives it); the label's length (before the tab) */
+{
+    char t[40], pre[6];
+    uint32_t fl = 0, n, k;
+    t[0] = pre[0] = 0;
+    ls.item(i, t, pre, &fl);
+    s[0] = 0;
+    if (pre[0] && pre[0] != ' ') { rd_cat(s, pre); if (t[0]) rd_cat(s, " "); }
+    rd_cat(s, t);
+    for (k = n = 0; s[k]; k++) if (s[k] == '\t') { s[k] = ' '; n = k; }
+    if (!n) n = text_len(s);
+    if (fl & LS_EMPTY) rd_cat(s, " EMPTY");
+    if (fl & LS_LED) rd_cat(s, fl & LS_LIT ? " ON" : " OFF");
+    if (fl & LS_DOT) rd_cat(s, " EDITED");
+    if (fl & LS_STAR) rd_cat(s, " FAVORITE");
+    return n;
+}
+/* (1.26.5) stage 2: the pages stage 1 only named. Their focus lines (rd_f2) and "say everything" (rd_more2); every
+ * text from the page's own functions (sq_cv, dr_cv, sq_tt_text, kit_lcd, kit_bus_text, py_val, py_stext, seq_state) or,
+ * where the screen draws a picture or draws its text inline, as that code draws it (the steps' notes as the roll's keys,
+ * the kit's columns, the launcher's cells and sets, HOME's tiles and lines). Read from the main loop only, as the
+ * drawing does */
+static UI_LATE UI_SMALL void rd_kv(char *s, const char *k, const char *v)   /* ", K V" after s (k 0: ", V") */
+{
+    rd_cat(s, ", ");
+    if (k) { rd_cat(s, k); rd_cat(s, " "); }
+    rd_cat(s, v);
+}
+static UI_LATE UI_SMALL void rd_notes(char *s, const sq_step_t *t)   /* a step's notes as the roll draws them and names
+                                          * its C keys (rl_notes: the base, + OFFSET; a CHORD step's each; CHORD ENTRY's
+                                          * chosen), " C4 E4"; none: " EMPTY" */
+{
+    int32_t p[SQ_CHV];
+    const uint32_t k = rl_notes(t, p);
+    uint32_t i;
+    char v[8];
+    if (!k) rd_cat(s, " EMPTY");
+    for (i = 0; i < k; i++) {
+        v[0] = 0;
+        if (p[i] >= 0 && p[i] < 128) note_text((uint32_t)p[i], v); else text_cat(v, "--");
+        rd_cat(s, " ");
+        rd_cat(s, v);
+    }
+}
+static UI_LATE UI_SMALL void rd_len(char *s, uint32_t l)   /* a step's LENGTH l as its column (sq_cv) */
+{
+    const uint32_t n = SQ_LEN(l) / 8u;
+    char v[12];
+    v[0] = 0;
+    if (l < 3u) { text_cat(v, "1/"); put_sint(v + 2, (int32_t)(64u >> l), 0); }
+    else if (n > SQ_N && !(n % SQ_N)) { put_sint(v, (int32_t)(n / SQ_N), 0); text_cat(v, " BARS"); }
+    else { put_sint(v, (int32_t)n, 0); text_cat(v, "/16"); }
+    rd_cat(s, v);
+}
+static UI_LATE UI_SMALL void rd_al(char *s, int32_t a)   /* " ALIGN +1/8" (0: nothing) */
+{
+    char v[8];
+    if (!a) return;
+    v[0] = 0;
+    put_align(v, a);
+    rd_cat(s, " ALIGN ");
+    rd_cat(s, v);
+}
+static UI_LATE UI_SMALL uint32_t rd_sqf(char *s)   /* the arp sequencer's page: the step its columns show (sqv.sel,
+                                          * held or held last), "STEP 5, NOTE, LENGTH 1/16, ALIGN 0, VEL 100, OFFSET 0"
+                                          * (the strip's names, the columns' values; OFFSET where it acts; a CHORD step's
+                                          * notes), "STEP 5, OFF", CHORD ENTRY's notes chosen; the label's length */
+{
+    const sq_step_t *t = &sqp.st[sqv.sel];
+    uint32_t w, n, mx, bi;
+    char v[16];
+    if (SQ_PATSH < 0) { rd_cat(s, "PATTERN NONE"); return text_len(s); }
+    rd_cat(s, pat_text(v, SQ_CE ? "CHORD STEP " : "STEP ", (int32_t)sqv.sel + 1));
+    n = text_len(s);
+    if (SQ_CE) { rd_cat(s, ","); rd_notes(s, t); return n; }
+    if (!(t->ev & SQ_ON)) { rd_kv(s, 0, "OFF"); return n; }
+    for (w = 1u; w <= 5u; w++) {
+        if (w == 5u && !SQ_OFS(t->ev & 15u)) break;
+        sq_cv(w, v, &mx, &bi);
+        rd_kv(s, w > 1u ? SQ_LB[w] : 0, v);
+        if (w == 1u && (t->ev & 15u) == SQ_CHORD) rd_notes(s, t);
+    }
+    return n;
+}
+static UI_LATE UI_SMALL uint32_t rd_drf(char *s)   /* the drums' page: the instrument chosen and the step the columns
+                                          * show, "BD STEP 5, ON, ACCENT ACC, LENGTH 100%, ALIGN 0", "BD STEP 5, OFF" */
+{
+    uint32_t w, n, mx, bi;
+    char v[12];
+    if (DR_PATSH < 0) { rd_cat(s, "PATTERN NONE"); return text_len(s); }
+    if (sqv.sdef) {                      /* (1.27.3) "STEP DEFAULTS, BD, ACCENT ACC, LENGTH 100%" */
+        rd_cat(s, "STEP DEFAULTS, ");
+        rd_cat(s, DR_NAME[sqv.ins]);
+        n = text_len(s);
+        for (w = 1u; w <= 2u; w++) { dr_cv(w, v, &mx, &bi); rd_kv(s, DR_LB[w], v); }
+        return n;
+    }
+    rd_cat(s, DR_NAME[sqv.ins]);
+    rd_cat(s, pat_text(v, " STEP ", (int32_t)sqv.sel + 1));
+    n = text_len(s);
+    dr_cv(4u, v, &mx, &bi);
+    rd_kv(s, 0, v);
+    if (DR_ON(sqv.ins, sqv.sel))
+        for (w = 1u; w <= 3u; w++) { dr_cv(w, v, &mx, &bi); rd_kv(s, DR_LB[w], v); }
+    return n;
+}
+static const char *const RD_KB[KB_N] = {"SOUND", "VOICE",
+#ifndef HYB_KITVS
+                                        "SENDS",
+#endif
+                                        "BUS",
+#ifdef HYB_DRCOMP
+                                        "BUS COMP"
+#endif
+};   /* (the kit's blocks: SELECT's, no tag drawn) */
+static UI_LATE UI_SMALL void rd_kitk(char *s, uint32_t b, uint32_t c)   /* ", LABEL VALUE": the kit's block b, knob c
+                                          * (1..4), as ui.c kit_col draws it */
+{
+    const dr_kp_t *q = &drk.k[sqv.ins];
+    const uint32_t sw = DR_SWEPT(sqv.ins);
+    const char *lb;
+    char v[12];
+    v[0] = 0;
+#ifdef HYB_KITVS
+    if ((b == KB_VOICE && c == 1u && sqv.ins == DR_BD) || (b == KB_BUS && c == 4u)) return;   /* (the BD's VOICE K1;
+                                          * 1.31.0 BUS's K4: empty) */
+    if (b == KB_VOICE && c == 4u) { put_sint(v, q->snd, 0); rd_cat(s, ", SEND "); rd_cat(s, v); return; }   /* (1.31.0) */
+#else
+    if ((b == KB_COMP && c > KB_SNK) || (b == KB_VOICE && (KIT_VK4E || (c == 1u && sqv.ins == DR_BD)))) return;   /* (1.27.2:
+                                          * empty; 1.27.4 the BD's VOICE K1) */
+#endif
+#if defined(HYB_KITFX) && !defined(HYB_KITVS)
+    if (b == KB_BUS && c == 4u) { put_sint(v, q->snd, 0); rd_cat(s, ", SEND "); rd_cat(s, v); return; }   /* (1.30.8) */
+    if (b == KB_VOICE && c == 4u) { rd_cat(s, kv.ask ? ", RESET REC?" : ", RESET --"); return; }
+#endif
+#ifdef HYB_DRCOMP
+    if (b == KB_COMP || (b == KB_SOUND && c == 1u)) {   /* (LEVEL; 1.27.2 SENDS: SEND, COMP SEND) */
+        lb = b == KB_SOUND ? "LEVEL" : c == 1u ? "SEND" : "COMP SEND";
+        put_sint(v, b == KB_SOUND ? q->lev : c == 1u ? q->snd : drcs[sqv.ins], 0);
+    } else if (b == KB_BUS || b == KB_BCOMP) {
+#elif defined(HYB_KITVS)
+    if (b == KB_SOUND && c == 1u) {      /* (LEVEL) */
+        lb = "LEVEL";
+        put_sint(v, q->lev, 0);
+    } else if (b == KB_BUS) {
+#else
+    if (b == KB_COMP || (b == KB_SOUND && c == 1u)) {   /* (LEVEL; SENDS: SEND) */
+        lb = b == KB_SOUND ? "LEVEL" : "SEND";
+        put_sint(v, b == KB_SOUND ? q->lev : q->snd, 0);
+    } else if (b == KB_BUS) {
+#endif
+        static const char *const W[KIT_NBUS] = {"LEVEL", "DRIVE", "AMOUNT",
+#ifdef HYB_DRCOMP
+                                                "COMP", "THRESHOLD", "RELEASE", "RETURN"
+#endif
+        };
+        const uint32_t x = b == KB_BUS ? c - 1u : c + 2u;
+#ifndef HYB_KITVS
+        if (b == KB_BUS && c == 4u) { lb = "RESET"; text_cat(v, kv.ask ? "REC?" : "--"); }
+        else
+#endif
+        { lb = W[x]; kit_bus_text(x, v); }
+    } else if (c == 2u - (b == KB_VOICE) || (b == KB_SOUND && c == 4u && sqv.ins == DR_BD)) {   /* (1.27.4: the BD's
+                                          * SWEEP on SOUND K4) */
+        const uint32_t x = b == KB_SOUND && c == 2u ? q->tune : q->tone;
+        lb = b == KB_SOUND && c == 2u ? "TUNE" : sw ? "SWEEP" : "TONE";
+        if (x != DR_K0) put_sint(v, (int32_t)x - (int32_t)DR_K0, 1); else text_cat(v, "0");
+    } else if (b == KB_SOUND && c == 3u) {
+        lb = "DECAY";
+        put_sint(v, (int32_t)(100.f * dr_decf(sqv.ins, q->dec) + 0.5f), 0);
+        text_cat(v, "%");
+    } else if (b == KB_SOUND) {
+        lb = sw ? "CLICK" : "ATTACK";
+        put_sint(v, (int32_t)(q->att * (sw ? 4u : 2u)), 0);
+        if (!sw && q->att) text_cat(v, "ms");
+    } else if (c == 2u) {
+        lb = "MODEL";
+        text_cat(v, kit_mname(sqv.ins));
+    } else {
+        lb = "PAN";
+        text_cat(v, !q->pan ? "C" : q->pan < 0 ? "L" : "R");
+        if (q->pan) put_sint(v + 1, q->pan < 0 ? -q->pan : q->pan, 0);
+    }
+    rd_kv(s, lb, v);
+}
+static UI_LATE UI_SMALL uint32_t rd_kitf(char *s)  /* the kit's page: the instrument as the strip names it, the block
+                                          * lit and its knobs, "BD 909, SOUND, LEVEL 100, TUNE 0, ..." (BUS's RESET: its
+                                          * question is a message, its end no change said by itself) */
+{
+    uint32_t c, n;
+    rd_cat(s, DR_NAME[sqv.ins]);
+    if (KIT_MODEL(sqv.ins)) {
+        rd_cat(s, " ");
+        rd_cat(s, kit_mname(sqv.ins));
+    }
+    rd_kv(s, 0, RD_KB[kv.blk < KB_N ? kv.blk : 0u]);
+    n = text_len(s);
+    for (c = 1u; c <= (kv.blk == KIT_RSTB ? 3u : 4u); c++) rd_kitk(s, kv.blk, c);   /* (RESET's knob left out: BUS's,
+                                          * 1.30.8 VOICE's; 1.31.0 none) */
+    return n;
+}
+#ifdef HYB_MULTI
+static UI_LATE UI_SMALL void rd_lnrow(char *s, uint32_t r, uint32_t full)   /* the launcher's row r as its cells:
+                                          * ", A 2, B NONE, DRUMS 1, REP" (full: every part, a muted one "MUTED"; else
+                                          * the parts set) */
+{
+    static const char *const P[3] = {"A", "B", "DRUMS"};
+    uint32_t q;
+    for (q = 0; q < 3u; q++) {
+        const uint32_t c = set.ln[r][q];
+        if (!full && !c) continue;
+        rd_cat(s, ", ");
+        rd_cat(s, P[q]);
+        rd_cat(s, " ");
+        if (c) rd_num(s, c); else rd_cat(s, "NONE");
+        if (full && (ln_mute >> q & 1u)) rd_cat(s, " MUTED");
+    }
+    rd_kv(s, 0, LN_MNAME[set.ln[r][3] < LN_NMODE ? set.ln[r][3] : 0u]);
+}
+static UI_LATE UI_SMALL void rd_set(char *s, uint32_t k)   /* set k as its row shows it (ui.c ls_slot): ", A A001
+                                          * NAME, B A002 NAME, 4 ROWS" or ", EMPTY" */
+{
+    ls_rec_t b;
+    uint32_t q, i, n = 0;
+    char t[20];
+    if (!(lset.full >> k & 1u) || !ls_read(k, &b)) { rd_kv(s, 0, "EMPTY"); return; }
+    for (q = 0; q < 2u; q++) {
+        const uint32_t p = (uint32_t)b.pt[q][0] | (uint32_t)b.pt[q][1] << 8;
+        uint32_t j, m;
+        t[0] = q ? 'B' : 'A'; t[1] = ' ';
+        patch_tag(t + 2, p < PATCH_N ? p : PATCH_INIT);
+        t[6] = ' ';
+        for (j = 0, m = 7; j < 10u; j++) { const char c = b.nm[q][j]; t[m++] = c >= 32 && c < 127 ? c : ' '; }
+        while (m > 7 && t[m - 1] == ' ') m--;
+        t[m] = 0;
+        rd_kv(s, 0, t);
+    }
+    for (i = 0; i < LN_ROWS; i++) n += b.ln[i][3] != 0u || (b.ln[i][0] | b.ln[i][1] | b.ln[i][2]);
+    rd_cat(s, ", ");
+    rd_num(s, n);
+    rd_cat(s, n == 1u ? " ROW" : " ROWS");
+}
+static UI_LATE UI_SMALL uint32_t rd_lnf(char *s, uint32_t deep)   /* the launcher: the row selected ("ROW 1, A 2,
+                                          * ..."), or on its sets' page the set, what REC does and what it holds ("SET
+                                          * 2, REC: LOAD, A ..., B ..., 4 ROWS"; a question: its message, its end no
+                                          * change said by itself). The set's contents are read from the store (ls_read:
+                                          * the object read whole) only when said (deep); else a mark of them (filled
+                                          * or empty: lset.full, no store read) stands in for the hashes, each frame. A
+                                          * set saved over: its message alone (its new contents on "say everything") */
+{
+    uint32_t n;
+    if (lset.on) {
+        rd_cat(s, "SET ");
+        rd_num(s, lset.slot + 1u);
+        n = text_len(s);
+        rd_cat(s, ", REC: ");
+        rd_cat(s, LS_ACT[lset.act < LS_NACT ? lset.act : 0]);
+        if (deep) rd_set(s, lset.slot);
+        else rd_cat(s, lset.full >> lset.slot & 1u ? ", F" : ", E");
+        return n;
+    }
+    rd_cat(s, "ROW ");
+    rd_num(s, ln.sel + 1u);
+    n = text_len(s);
+    rd_lnrow(s, ln.sel, 1u);
+    return n;
+}
+#endif
+static UI_LATE UI_SMALL uint32_t rd_f2(char *s, uint32_t *k2)   /* a stage-2 page's focus line (its label's length;
+                                          * *k2 1, 2 on the sequencers' pages, 3 the launcher's sets (rd_lnf: *k2 4 on
+                                          * entry, deep)); 0: none here */
+{
+    const uint32_t v = ui.view, deep = *k2;
+    *k2 = 2u;
+    if (v == V_SEQ) return rd_sqf(s);
+    if (v == V_DRUM) return rd_drf(s);
+    *k2 = 1u;
+    if (v == V_KIT) return rd_kitf(s);
+#ifdef HYB_MULTI
+    if (v == V_LNCH) { *k2 = lset.on ? 3u + (deep == 4u) : 1u; return rd_lnf(s, deep); }
+#endif
+    *k2 = 0;
+    return 0;
+}
+static UI_LATE UI_SMALL void rd_kh(const char *v, uint8_t *kh)   /* a focus line's fields after its label (v: from
+                                          * ", "): an 8-bit hash each of the first three, the fourth's with the rest's */
+{
+    uint32_t i = 0, h = 2166136261u;
+    kh[0] = kh[1] = kh[2] = kh[3] = 0;
+    for (v += *v == ','; *v; v++) {
+        if (v[0] == ',' && v[1] == ' ' && i < 3u) { kh[i++] = (uint8_t)((h ^ h >> 8 ^ h >> 16 ^ h >> 24) | 1u); h = 2166136261u; continue; }
+        h = (h ^ (uint8_t)*v) * 16777619u;
+    }
+    kh[i] = (uint8_t)((h ^ h >> 8 ^ h >> 16 ^ h >> 24) | 1u);
+}
+static UI_LATE UI_SMALL void rd_field(char *d, const char *v, const uint8_t *kh, uint32_t all)   /* into d: the one
+                                          * field of v that changed against rd.kh (the fourth: with the rest), else (or
+                                          * all) all of v's fields */
+{
+    uint32_t i, k = 0, c = all ? 2u : 0u, n;
+    for (i = 0; i < 4u; i++) if (kh[i] != rd.kh[i]) { k = i; c++; }
+    v += 2;                              /* (", ") */
+    if (c == 1u)
+        for (i = 0; i < k && *v; v++) if (v[0] == ',' && v[1] == ' ') { i++; v++; }
+    if (*v == ' ') v++;
+    for (n = 0; v[n] && n < RD_N / 2u - 1u && !(c == 1u && k < 3u && v[n] == ',' && v[n + 1] == ' '); n++) d[n] = v[n];
+    d[n] = 0;
+}
+static UI_LATE UI_SMALL int rd_turn(char *s)   /* a stage-2 page's own turn, as the strip shows it (the sequencers'
+                                          * columns and TEMPO: sq_tt_text; the kit's BUS: kit_lcd) or PLAY mode's MASTER
+                                          * cell (py_val): 1 = there */
+{
+    char a[24], v[24];
+    a[0] = v[0] = 0;
+    s[0] = 0;
+    if (ui.view == V_PLAY) {
+        py_cell_t k;
+        if (!py_val(PC_N, &k)) return 0;
+        rd_cat(s, k.lb);
+        rd_cat(s, " ");
+        rd_cat(s, k.s);
+        return 1;
+    }
+    if (ui.view == V_KIT) { if (!kit_tt_on()) return 0; kit_lcd(a, v); }
+    else if (!sq_tt_text(a, v)) return 0;
+    rd_cat(s, a);
+    rd_cat(s, " ");
+    rd_cat(s, v);
+    return 1;
+}
+static UI_LATE UI_SMALL void rd_state(char *s)   /* a sequencer's page or the launcher: its run as the strip shows it
+                                          * (seq_state: "P1 STOP 1x"; RECORD on), the launcher's row playing and waiting */
+{
+    const uint32_t v = ui.view, d = v == V_DRUM;
+    char t[24];
+    t[0] = 0;
+    if (v == V_SEQ || v == V_DRUM) {
+        seq_state(t, d ? DR_PATSH : SQ_PATSH, (d ? dr.run : sq.run) | 2u, d ? drp.div : sqp.div);
+        rd_kv(s, 0, t);
+        if (d ? sqv.rec : sqv.arec) rd_cat(s, ", RECORD ON");
+    }
+#ifdef HYB_MULTI
+    else if (v == V_LNCH && !lset.on) {
+        if (!ln.play && !ln.next) rd_cat(s, ", STOP");
+        if (ln.play) { rd_cat(s, ", PLAYING ROW "); rd_num(s, ln.play); }
+        if (ln.next && ln.next != ln.play) { rd_cat(s, ", NEXT ROW "); rd_num(s, ln.next); }
+    }
+#endif
+}
+static UI_LATE UI_SMALL int rd_room(char *s, const char *l, uint32_t left)   /* item l after s if it fits one SAY with
+                                          * room for " AND n MORE"; else that end (left: the items not said yet): 0 */
+{
+    if (text_len(s) + text_len(l) + 14u <= ANN_MAX) { rd_cat(s, l); return 1; }
+    if (!left) return 0;
+    rd_cat(s, " AND ");
+    rd_num(s, left);
+    rd_cat(s, " MORE");
+    return 0;
+}
+static UI_LATE UI_SMALL void rd_steps(char *s, uint32_t d)   /* "say everything"'s steps: the arp sequencer's steps on
+                                          * within LENGTH in the shortest form ("4 STEPS ON: 1 C4, 5 E4 2/16, 9 CHORD C4
+                                          * E4 G4,"), the drums' instrument's ("BD, 4 STEPS ON: 1, 5 ACC, 9,") */
+{
+    const uint32_t nst = SQ_STEPS(d ? drp.lc : sqp.lc);
+    uint32_t i, n = 0, k = 0;
+    char l[96], v[16];
+    for (i = 0; i < nst; i++) n += d ? DR_ON(sqv.ins, i) : (sqp.st[i].ev & SQ_ON) != 0u;
+    rd_cat(s, ". ");
+    if (d) { rd_cat(s, DR_NAME[sqv.ins]); rd_cat(s, ", "); }
+    if (!n) { rd_cat(s, "NO STEPS ON"); return; }
+    rd_num(s, n);
+    rd_cat(s, " STEPS ON:");
+    for (i = 0; i < nst; i++) {
+        l[0] = 0;
+        if (d) {
+            const uint32_t b = DR_ST(sqv.ins, i);
+            if (!DR_ON(sqv.ins, i)) continue;
+            rd_cat(l, " ");
+            rd_num(l, i + 1u);
+            if (b & 3u) rd_cat(l, (b & 3u) > 1u ? " ACC+" : " ACC");
+            if ((b >> 2 & 7u) != DR_LEN1) { rd_cat(l, " "); rd_cat(l, DR_LENT[b >> 2 & 7u]); }
+            rd_al(l, DR_AL(sqv.ins, i));
+        } else {
+            const sq_step_t *t = &sqp.st[i];
+            const uint32_t ev = SQ_EVN(t->ev & 15u);   /* (1.27.35: FING 1 read as NOTE) */
+            if (!(t->ev & SQ_ON)) continue;
+            rd_cat(l, " ");
+            rd_num(l, i + 1u);
+            if (ev != SQ_NOTE) { sq_ev_text(ev, v); rd_cat(l, " "); rd_cat(l, v); }
+            if (ev == SQ_NOTE || ev == SQ_CHORD) rd_notes(l, t);
+            else if (SQ_OFS(ev) && t->off) { v[0] = 0; put_sint(v, t->off, 1); rd_cat(l, " "); rd_cat(l, v); }
+            if ((t->la & 31u) != 2u) { rd_cat(l, " "); rd_len(l, t->la & 31u); }
+            rd_al(l, SQ_AL(t));
+            if (t->vel != 100u) { rd_cat(l, " VEL "); rd_num(l, t->vel); }
+        }
+        rd_cat(l, ",");
+        if (!rd_room(s, l, n - k)) return;
+        k++;
+    }
+}
+static const int8_t RD_MTDB[8] = {-40, -30, -24, -18, -12, -9, -6, -3};   /* (HOME's meter: its segments' thresholds,
+                                          * ui.c MT_T, in dB) */
+static UI_LATE UI_SMALL void rd_home(char *s)   /* HOME's tiles in reading order and its three lines in words (ui.c
+                                          * home_tiles, home_conn; the figures as last drawn, hm) */
+{
+    static const char *const P[NPORTS] = {"USB", "BT", "TRS"};   /* (PORT_*) */
+    static const uint8_t ORDER[NPORTS] = {PORT_USB, PORT_TRS, PORT_BLE};
+    char v[24];
+    uint32_t i, n = 0;
+    v[0] = 0;
+    put_sint(v, (int32_t)tp_show(), 0);
+    rd_cat(s, ". BPM ");
+    rd_cat(s, v);
+#ifdef HYB_MULTI
+    rd_kv(s, "HOLD", hm.hold & 1u ? "ON" : hm.hold ? (ed_part ? "A ON" : "B ON") : "OFF");
+#else
+    rd_kv(s, "HOLD", hm.hold ? "ON" : "OFF");
+#endif
+    put_sint(v, hm.oct, 1);
+    rd_kv(s, "OCTAVE", v);
+    put_sint(v, hm.tr, 1);
+    rd_kv(s, "TRANSP", v);
+    i = hm_mt & 15u;
+    rd_cat(s, ", LEVEL ");
+    if (!i) rd_cat(s, "BELOW ");
+    put_sint(v, RD_MTDB[i ? i - 1u : 0u], 0);
+    rd_cat(s, v);
+    rd_cat(s, " dB");
+    if (hm_mt >> 4) rd_cat(s, " CLIP");
+    put_sint(v, hm.cpu, 0);
+    text_cat(v, "%");
+    rd_kv(s, "CPU", v);
+    if (hm.xr) rd_cat(s, " DROPOUT");
+    if (!hm.maxv) rd_kv(s, "ENGINE", hm.voices == 1u ? "DRUMS" : "MIDI");
+    else {
+        int32_t k = hm.voices;
+#ifdef HYB_MULTI
+        if (hm.vb) k += hm.vb - 1;
+#endif
+        put_sint(v, k, 0);
+        text_cat(v, "/");
+        put_sint(v + text_len(v), hm.maxv, 0);
+        rd_kv(s, "VOICES", v);
+    }
+    rd_kv(s, "LAT", hm.lat == 3u ? "HIGH" : hm.lat == 2u ? "MED" : "LOW");
+    rd_cat(s, ". MIDI IN");
+    for (i = 0; i < NPORTS; i++) {
+#if !FM1B_BLE
+        if (ORDER[i] == PORT_BLE) continue;
+#endif
+        if (hm.act >> ORDER[i] & 1u) { rd_cat(s, " "); rd_cat(s, P[ORDER[i]]); n++; }
+    }
+    if (!n) rd_cat(s, " NONE");
+    rd_cat(s, ". LINK USB ");
+    rd_cat(s, hm.usb >= 2u ? (hm.usb == 3u ? "HOST ON" : "HOST") : hm.usb ? "ON" : "OFF");
+#if FM1B_BLE
+    {
+        const int bt = !hm.bt_off && hm.bt == BLE_READY;
+        rd_kv(s, "BT", hm.bt_off ? "OFF" : hm.bt == BLE_STARTING ? "START" : hm.bt == BLE_FAILED ? "FAILED"
+              : !bt ? "OFF" : hm.bt_host == 2u ? "CONN" : hm.bt_host ? "LINKED" : "WAIT");
+    }
+#endif
+#if defined(HYB_MULTI)
+    v[0] = 0;
+    if (hm.mx_mode == 3u) {
+        text_cat(v, "CH ");
+        if (hm.mx_ch > 16u) text_cat(v, "OMNI"); else if (hm.mx_ch) put_sint(v + 3, hm.mx_ch, 0); else text_cat(v, "OFF");
+    } else
+        text_cat(v, hm.mx_mode == 1u ? "LAYER" : hm.mx_mode == 2u ? "SPLIT" : HYB_MIDIPART && hm.mx_mode == 4u ? "MIDI" : "OFF");
+    rd_cat(s, ". PART A, PART B ");
+    rd_cat(s, v);
+#elif FM1B_BLE
+    rd_cat(s, ". DEV ");
+    rd_cat(s, hm.bt_off ? "OFF" : hm.bt_dev == BLE_DEV_READY ? hm.dev : hm.bt_dev == BLE_DEV_SCANNING ? "SCANNING"
+           : hm.bt_dev != BLE_DEV_OFF ? "CONNECTING" : "NONE");
+#endif
+    rd_cat(s, ". BATTERY ");
+    if (hm.batt < 0) rd_cat(s, "--");
+    else { rd_num(s, hm.batt > 3 ? 3u : (uint32_t)hm.batt); rd_cat(s, " OF 3"); }
+}
+static const uint8_t RD_PYO[PC_N + 1u] = {0, 1, 2, 3, PC_N, 4, 5, 6};   /* (PLAY mode's cells in reading order: K1..K4,
+                                          * MASTER, SELECT, PRESET, ALGO) */
+static UI_LATE UI_SMALL int rd_more2(char *s, const char *f)   /* "say everything" on a stage-2 page, after its name: 1 =
+                                          * said here */
+{
+    const uint32_t v = ui.view, d = v == V_DRUM;
+    uint32_t i, j, mx, bi;
+    char t[24];
+    if (v == V_QUICK && !ui.qpos) {      /* (HOME's first page: the patch, the tiles, the lines) */
+        rd_cat(s, ". ");
+        rd_cat(s, f);
+        rd_home(s);
+        return 1;
+    }
+    if (v == V_PLAY) {                   /* (PLAY mode: the patch, the eight cells as drawn, the status) */
+        py_cell_t k;
+        rd_cat(s, ". ");
+        rd_cat(s, f);
+        rd_cat(s, ".");
+        for (i = 0; i <= PC_N; i++)
+            if (py_val(RD_PYO[i], &k)) {
+                rd_cat(s, " ");
+                rd_cat(s, k.lb);
+                rd_cat(s, " ");
+                rd_cat(s, k.s);
+                if (k.pre && k.nm[0]) { rd_cat(s, " "); rd_cat(s, k.nm); }
+                rd_cat(s, ",");
+            }
+        for (i = 0; i < PY_NK; i++) {
+            py_stext(i, py.k[i], t);
+            rd_cat(s, " ");
+            rd_cat(s, PY_LB[i]);
+            rd_cat(s, " ");
+            rd_cat(s, t);
+            rd_cat(s, ",");
+        }
+        return 1;
+    }
+    if (v == V_SEQ || v == V_DRUM) {     /* (the run, the sequencer's columns, the step, its steps) */
+        rd_state(s);
+        rd_cat(s, ". ");
+        for (j = 0; j < 4u; j++) {       /* (LENGTH, DIV, PATTERN and SELECT's: KEY, the drums' INST, 1.26.7; their
+                                          * LEVEL up to 1.26.6. CLEAR: a picture, its question a message) */
+            static const uint8_t RW[2][4] = {{7, 8, 9, 11}, {6, 7, 8, 5}};
+            i = RW[d][j];
+            if (d) dr_cv(i, t, &mx, &bi); else sq_cv(i, t, &mx, &bi);
+            rd_cat(s, d ? (i == 5u && DR_SELST ? "STEP" : DR_LB[i]) : SQ_LB[i]);   /* (1.30.8: SELECT STEP's) */
+            rd_cat(s, " ");
+            rd_cat(s, t);
+            rd_cat(s, j == 3u ? "" : ", ");
+        }
+        if (sqv.clr) rd_cat(s, sqv.clr == 2u ? ", UNDO? REC" : ", CLEAR? REC");
+        rd_cat(s, ". ");
+        rd_cat(s, f);
+        if (d) {                         /* (the instruments with steps: grey on the screen) */
+            rd_cat(s, ". WITH STEPS:");
+            for (i = 0; i < DR_NI; i++) if (dr_has(i)) { rd_cat(s, " "); rd_cat(s, DR_NAME[i]); }
+        }
+        if ((d ? DR_PATSH : SQ_PATSH) >= 0) rd_steps(s, d);
+        return 1;
+    }
+    if (v == V_KIT) {                    /* (the focus, RESET asked, the other row shown) */
+        rd_cat(s, ". ");
+        rd_cat(s, f);
+        if (KV_ASK) rd_cat(s, ", RESET REC?");
+        i = kv.blk + 1u;                 /* (1.27.4: the next block of the group, STACK's below, TABS' next tab) */
+        if (i <= (kv.grp ? KB_N - 1u : KB_VOICE)) {
+            uint32_t c;
+            rd_cat(s, ". ");
+            rd_cat(s, RD_KB[i]);
+            for (c = 1u; c <= 4u; c++) rd_kitk(s, i, c);
+        }
+        return 1;
+    }
+#ifdef HYB_MULTI
+    if (v == V_LNCH) {
+        char l[96];
+        rd_state(s);
+        rd_cat(s, ". ");
+        rd_cat(s, f);
+        rd_cat(s, ".");
+        if (lset.on) {                   /* (the question, the sets shown, top down) */
+            const uint32_t top = lsd_top();
+            if (lset.ask) {
+                rd_cat(s, " ");
+                rd_cat(s, lset.ask == LS_SAVE + 1u ? "OVERWRITE?" : lset.ask == LS_DEL + 1u ? "DELETE?" : "CLEAR ROWS?");
+                rd_cat(s, " REC: YES.");
+            }
+            for (i = 0; i < LS_SHOW; i++) {
+                const uint32_t k = LS_SLOTS - 1u - (top + i);
+                l[0] = 0;
+                rd_cat(l, " SET ");
+                rd_num(l, k + 1u);
+                rd_set(l, k);
+                rd_cat(l, ".");
+                if (!rd_room(s, l, LS_SHOW - i)) return 1;
+            }
+            rd_room(s, " SELECT DOWN: ROWS", 0);
+            return 1;
+        }
+        for (i = ln.sel + 1u; i < ln.sel + LN_SHOW && i < LN_ROWS; i++) {   /* (the rows shown under it) */
+            l[0] = 0;
+            rd_cat(l, " ROW ");
+            rd_num(l, i + 1u);
+            rd_lnrow(l, i, 0);
+            rd_cat(l, ".");
+            if (!rd_room(s, l, ln.sel + LN_SHOW - i)) return 1;
+        }
+        for (i = 0; i < 3u; i++) {       /* (the knobs: the parts' volumes, the tempo) */
+            static const char *const VN[3] = {" VOL A ", " VOL B ", " DRUMS "};
+            rd_cat(s, VN[i]);
+            if (i == 1u && SQ_BMO) rd_cat(s, "MIDI");
+            else rd_num(s, i == 2u ? set.dr_lev : pv_vol[i]);
+            if (ln_mute >> i & 1u) rd_cat(s, " MUTED");
+            rd_cat(s, ",");
+        }
+        rd_cat(s, " TEMPO ");
+        rd_num(s, ln_bpm());
+        return 1;
+    }
+#endif
+    return 0;
+}
+static UI_LATE UI_SMALL uint32_t rd_focus(char *s, int32_t r, uint32_t *k2)   /* what is in focus (a list's cursor, the name
+                                          * editor's letter; a stage-2 page's own line, rd_f2; on a page with no knobs
+                                          * nor list the patch up, as HOME's strip): its text, the label's length; s ""
+                                          * none (a block page) */
+{
+    uint32_t n;
+    s[0] = 0;
+    if (ls.item) { *k2 = 0; return rd_line(ls.cur, s); }
+    if (r >= 0) { *k2 = 0; return 0; }
+    if (ui.view == V_NAME) {
+        char c[2] = {ui.nm[ui.ncur < 10u ? ui.ncur : 0u], 0};
+        *k2 = 0;
+        rd_cat(s, "LETTER ");
+        rd_num(s, ui.ncur + 1u);
+        rd_cat(s, " ");
+        rd_cat(s, c[0] == ' ' ? "SPACE" : c);
+        return 8u + (ui.ncur >= 9u);   /* ("LETTER 10": the label) */
+    }
+    if ((n = rd_f2(s, k2)) != 0u) return n;   /* (*k2 4: the sets' contents read, rd_lnf) */
+    patch_line(s);
+    return text_len(s);
+}
+static UI_LATE UI_SMALL void rd_more(char *s, int32_t r, const char *f)   /* the whole screen after its name and tab */
+{
+    uint32_t i, n;
+    char l[RD_N / 2u];                   /* (a line: at most ~70, rd_line) */
+    if (r < 0 && !ls.item && rd_more2(s, f)) return;   /* (1.26.5: stage 2's pages) */
+    if (r >= 0) {                        /* a block page: the lit block's knobs, then the next one's (STACK) */
+        int32_t nx = ui.view == V_QUICK ? (ui.qpos < qa_count() ? qa_nth(ui.qpos) : RL_EDIT) : rl_item(ui.pos + 1u);
+        rd_cat(s, ".");
+        rd_knobs(s, r);
+        if (bv_tabs() || (ui.view == V_GROUP && ui.menu == M_MTX)) return;
+        if (nx == RL_EDIT) rd_cat(s, " NEXT EDIT");
+        else if (nx >= 0) { rd_cat(s, " NEXT "); rd_cat(s, row_tag((uint32_t)nx)); rd_cat(s, ":"); rd_knobs(s, nx); }
+        return;
+    }
+    if (ls.item) {                       /* a list: the cursor's line, its place, the lines shown, the banks */
+        const uint32_t m = ls_foot ? LS_N - 1u : LS_N, top = ls_top();
+        rd_cat(s, ". ");
+        rd_cat(s, f);
+        rd_of(s, ls.cur + 1u, ls.n);
+        rd_cat(s, ".");
+        for (i = top; i < ls.n && i < top + m; i++) { rd_line(i, l); rd_cat(s, " "); rd_cat(s, l); rd_cat(s, ","); }
+        if (ls_foot) {
+            char a[4], b[4];
+            a[0] = b[0] = 0;
+            ls_foot(a, b);
+            if (a[0]) { rd_cat(s, " OCT- "); rd_cat(s, a); }
+            if (b[0]) { rd_cat(s, " OCT+ "); rd_cat(s, b); }
+        }
+        return;
+    }
+    rd_cat(s, ". ");
+    if (ui.view == V_NAME) {             /* the name, the letter, the keys' help as drawn (nm_body) */
+        for (i = n = 0; i < 10u; i++) if (ui.nm[i] != ' ') n = i + 1u;
+        for (i = 0; i < n; i++) { char c[2] = {ui.nm[i], 0}; rd_cat(s, c); }
+        rd_cat(s, ". ");
+        rd_cat(s, f);
+        rd_cat(s, ". SELECT LETTER, K1 MOVE, K2 CASE, REC SAVE, HOME BACK");
+        return;
+    }
+    rd_cat(s, f);                        /* (HOME's block pages' EDIT, a page of none: the patch up, rd_focus) */
+}
+static UI_LATE UI_SMALL void rd_frame(uint32_t now)   /* app_frame, after draw(), while a reader listens */
+{
+    char s[RD_N], f[RD_N / 2u];
+    const uint32_t fl = now < ui.msg_until ? 0u : ANN_NOW;   /* (a message showing: heard first) */
+    const int32_t r = ls.item ? -1 : row_on();   /* (a list over a block page: the list's) */
+    const uint32_t v = ui.view, in = ui.keys ^ ui.btn * 0x9E3779B1u ^ sqv.tt_t * 0x85EBCA6Bu,   /* (1.26.5: the player's
+                                          * keys, buttons, the sequencers' turns) */
+                   tt = v == V_SEQ || v == V_DRUM ? sqv.tt_t : v == V_KIT ? kv.tt_t : v == V_PLAY ? 1u << 31 | py.pot : 0u;
+    uint32_t h, n, lb, ln, k2 = 0, ms = RD_LIST_MS;
+    const char *x = 0;                   /* (what is said, once it rests ms: ann_later) */
+    uint8_t kh[4];
+    s[0] = 0;
+    rd_title(s);
+    h = fnv(s, r >= 0 ? rd_tab(s, r) : text_len(s));
+    n = rd_focus(f, r, &k2);
+    lb = fnv(f, n) + ls.cur * 0x9E3779B1u + (uint32_t)(uintptr_t)ls.item;
+    ln = fnv(f, text_len(f)) ^ lb;
+    rd_kh(f + n, kh);
+    if (in != rd.in) { rd.in = in; rd.it = now; }
+    if (k2 == 3u && (ann.where || h != rd.pg || ln != rd.ln)) { k2 = 4u; n = rd_focus(f, r, &k2); }   /* (1.26.5: the
+                                          * launcher's set, to be said: its contents read; ann.where: as ann_where's) */
+    if (ann_where()) {                   /* the reader asks: everything */
+        rd_more(s, r, f);
+        ann_say(s, 0, ANN_NOW);
+        rd.pp = 0;
+    } else if (ui.edit_t != rd.et && ui.edit_t && ui.lastp) {   /* a knob: the strip's name and value (first: a list of
+                                          * values it opens, ui.vl_until, is its own) */
+        s[0] = 0;
+        p_name(ui.lastp, s);
+        rd_cat(s, " ");
+        strip_text(ui.lastp, MF_SH(ui.lastp), f);
+        rd_cat(s, f);
+        x = s;
+        ms = RD_KNOB_MS;
+        rd.pp = 0;
+    } else if (h != rd.pg || (ln != rd.ln && rd.pp == 1u && ann.later_set)) {   /* a page or a tab: its name, the line in
+                                          * focus (again while they wait: the line moved on before they were said) */
+        rd_state(s);
+        if (f[0]) { rd_cat(s, ". "); rd_cat(s, f); }
+        x = s;
+        rd.pp = 1;
+    } else if (tt != rd.tt && rd_turn(s)) {   /* (1.26.5) a stage-2 page's own turn: as a knob */
+        x = s;
+        ms = RD_KNOB_MS;
+        rd.pp = 0;
+    } else if (ln != rd.ln && !k2) {
+        rd.pp = 0;            /* the line in focus: all of it, or its value alone */
+        if (lb != rd.lb) x = f;
+        else if (f[n] && (ui.view != V_GLO || ui.gch || (int32_t)(now - gnow_t) < 1000)) x = f + n + 1u;
+    } else if (ln != rd.ln) {            /* (1.26.5) a stage-2 page's line: moved, all of it; a field changed alone, that
+                                          * field (its label still waiting: all of it); on the sequencers' pages only
+                                          * after the player's own action */
+        if (lb != rd.lb) { x = f; rd.pp = 2; }
+        else if (k2 != 2u || now - rd.it < RD_ACT_MS) {
+            x = f;
+            if (rd.pp != 2u || !ann.later_set) {   /* (the launcher's set: its contents changed, all of them) */
+                rd_field(s, f + n, kh, k2 == 4u && kh[0] == rd.kh[0]);
+                x = s;
+                rd.pp = 0;
+            }
+        }
+    }
+    if (x) ann_later(x, fl, ms, now);
+    rd.pg = h;
+    rd.ln = ln;
+    rd.lb = lb;
+    rd.et = ui.edit_t;
+    rd.tt = tt;
+    rd.kh[0] = kh[0]; rd.kh[1] = kh[1]; rd.kh[2] = kh[2]; rd.kh[3] = kh[3];
 }
 
 #if FM1B_MIRROR
@@ -18068,7 +23394,7 @@ static UI_LATE void sx_single(const uint8_t *p, uint32_t n)   /* p: 00 20 33 01 
     }
     bu_send(0x50, pp, st, where, 3);
 }
-static UI_LATE void px_dump(uint32_t bank, uint32_t slot);
+static UI_LATE void px_dump(uint32_t bank, uint32_t slot, uint32_t std);
 static UI_LATE void px_clear(uint32_t pp);
 static UI_LATE void px_names(uint32_t bank);
 static UI_LATE void bu_cmd(const uint8_t *a, uint32_t n)   /* the page's: a[0] the command */
@@ -18097,7 +23423,7 @@ static UI_LATE void bu_cmd(const uint8_t *a, uint32_t n)   /* the page's: a[0] t
     } else if (a[0] == 0x03u || a[0] == 0x04u)
         bu_end(a[0] == 0x04u);
     else if (a[0] == 0x05u && n >= 3u)
-        px_dump(a[1], a[2]);             /* (a patch out: patchx.c) */
+        px_dump(a[1], a[2], 0);          /* (a patch out: patchx.c) */
     else if (a[0] == 0x06u && n >= 2u)
         px_clear(a[1]);                  /* (armed: a slot emptied; patchx.c) */
     else if (a[0] == 0x07u && n >= 2u)
@@ -18107,6 +23433,113 @@ static UI_LATE void bu_cmd(const uint8_t *a, uint32_t n)   /* the page's: a[0] t
 #include "splash.c"                      /* the boot image (0.99; 1.19.63 the built-in logo only): bi_*, app_splash */
 #include "remote.c"                      /* the remote editor (0.98): re_*, its SysEx F0 7D 52 45 */
 #include "patchx.c"                      /* patches out and the extension frame (1.05): px_*, F0 7D 42 55 05, F0 7D 49 58 */
+#ifdef HYB_DUMP
+static UI_LATE uint32_t dmp_vb(void)     /* the bank of the patch up (the part edited's; not a user slot: A) */
+{
+    const uint32_t p = ed_part ? patch_o : set.patch;
+    return p >= PU_0 && p < PU_0 + UB_N ? (p - PU_0) / UB_SLOTS : 0u;
+}
+static UI_LATE void dmp_title(char *t)   /* "DUMP BANK A", "DUMP ALL" */
+{
+    t[0] = 0;
+    text_cat(t, dmp.b < UB_BANKS ? "DUMP BANK A" : "DUMP ALL");
+    if (dmp.b < UB_BANKS) t[10] = (char)(UB_L0 + dmp.b);
+}
+static UI_LATE void dmp_show(void)       /* the progress line (the strip, not read out: the end is) */
+{
+    dmp_title(ui.msg[0]);
+    ui.msg[1][0] = 0;
+    bu_num(ui.msg[1], dmp.sent);
+    text_cat(ui.msg[1], "/");
+    bu_num(ui.msg[1], dmp.n);
+    ui.msg_until = plat_ms() + 3000u;
+    ui.d_lcd = 1;
+}
+static UI_LATE void dmp_end(uint32_t cancel)
+{
+    char a[16], v[16];
+    dmp.on = 0;
+    dmp_title(a);
+    v[0] = 0;
+    if (cancel) text_cat(v, "CANCELLED");
+    else { bu_num(v, dmp.sent); text_cat(v, " SENT"); }
+    app_say(a, v);
+    ui.msg_until = plat_ms() + 3000u;
+    ui.d_rows = 1;                       /* (GLO > MIDI's DUMP line) */
+}
+static UI_LATE void dmp_go(uint32_t b, uint32_t req)   /* b: a bank 0 .. 5, UB_BANKS all, DMP_PATCH the edit buffer;
+                                          * req: the format's bank request (a dump running: replaced, not cancelled) */
+{
+    uint32_t u, n = 0;
+    if (dmp.on && !req) { dmp_end(1); return; }
+    if (b == DMP_PATCH) {                /* (one frame: at once, as the 1.27.13 request's answer) */
+        px_dump(PX_EDIT, 0, 1);
+        app_say("DUMP PATCH", "SENT");
+        return;
+    }
+    dmp.b = (uint8_t)b;
+    dmp.u = (uint16_t)(b < UB_BANKS ? b * UB_SLOTS : 0u);
+    dmp.e = (uint16_t)(b < UB_BANKS ? dmp.u + UB_SLOTS : UB_N);
+    for (u = dmp.u; u < dmp.e; u++) n += ub_filled(u) != 0;
+    dmp.n = (uint16_t)n;
+    dmp.sent = 0;
+    if (!n) {
+        char a[16];
+        dmp.on = 0;
+        dmp_title(a);
+        app_say(a, "EMPTY");
+        return;
+    }
+    dmp.on = 1;
+    dmp.t = plat_ms() - DMP_MS;          /* (the first at the next pass) */
+    dmp.btn = plat_buttons();
+    dmp_show();
+    ui.d_rows = 1;
+}
+static UI_LATE void dmp_rx_ask(void)     /* RECEIVE BANK: the bank chosen, the question */
+{
+    char a[16];
+    a[0] = 0;
+    text_cat(a, "RECEIVE TO A?");
+    a[11] = (char)(UB_L0 + dmp.rxb);
+    app_say(a, "REC: YES");
+    ui.msg_until = plat_ms() + DMP_ASK_MS;
+    dmp.ask = 1;
+    dmp.t0 = plat_ms();
+}
+static UI_LATE void dmp_rx_arm(void)     /* REC again: the upload armed for the bank, as the page's 02 (its 42 answer
+                                          * out too): singles into its slots by their program number (sx_single) */
+{
+    const uint8_t a[4] = {0x02, dmp.rxb, 1, 0};   /* (n 128: the strip's count "got/128") */
+    bu_cmd(a, sizeof a);
+    dmp.rx = 1;
+    dmp.ask = 0;
+    dmp.t0 = plat_ms();
+    dmp.btn = plat_buttons();
+    bu_show("RECEIVING", DMP_RX_WAIT);
+    ui.d_rows = 1;
+}
+static UI_LATE void dmp_tick(uint32_t now)   /* the main loop, while a dump runs or RECEIVE BANK is armed */
+{
+    const uint32_t b = plat_buttons(), nw = b & ~dmp.btn;
+    dmp.btn = b;
+    if (dmp.rx) {
+        if (!bu.on) { dmp.rx = 0; ui.d_rows = 1; }   /* (ended: its timeout, the page's end) */
+        else if (nw) { dmp.rx = 0; bu_end(1u); }   /* (a button: what came is written) */
+        else if (!bu.got && now - dmp.t0 < DMP_RX_WAIT) bu.t = now;   /* (the first single awaited longer) */
+    }
+    if (!dmp.on) return;
+    if (nw) { dmp_end(1); return; }
+    if (now - dmp.t < DMP_MS) return;
+    while (dmp.u < dmp.e && !ub_filled(dmp.u)) dmp.u++;
+    if (dmp.u >= dmp.e) { dmp_end(0); return; }
+    px_dump(dmp.u / UB_SLOTS, dmp.u % UB_SLOTS, 1);   /* (the standard single alone, as the 1.27.13 request's) */
+    dmp.u++;
+    dmp.sent++;
+    dmp.t = now;
+    dmp_show();
+}
+#endif
 UI_LATE int app_sysex(const uint8_t *p, uint32_t n)
 {
     const uint32_t xp = bu.on ? 0u : bu.n;   /* (not armed: the edit buffer's single right before this frame, its
@@ -18132,6 +23565,20 @@ UI_LATE int app_sysex(const uint8_t *p, uint32_t n)
         sx_single(p, n);
         return 1;
     }
+    if (n == 8u && p[0] == 0x00u && p[1] == 0x20u && p[2] == 0x33u && p[3] == 0x01u && p[5] == 0x30u) {
+        const uint32_t b = p[6] - 1u;    /* (a librarian's single request: the dump alone, or nothing; patchx.c) */
+        if (b < UB_BANKS) px_dump(b, p[7], 1);
+        else if (!p[6] && p[7] == 0x40u) px_dump(PX_EDIT, 0, 1);
+        return 1;
+    }
+#ifdef HYB_DUMP
+    if (n == 7u && p[0] == 0x00u && p[1] == 0x20u && p[2] == 0x33u && p[3] == 0x01u && p[5] == 0x32u) {
+        const uint32_t b = p[6] - 1u;    /* (the format's bank request, bb 1 .. 6: its filled slots as standard singles,
+                                          * paced, dmp_tick; empty ones skipped; another bank: nothing) */
+        if (b < UB_BANKS) dmp_go(b, 1);
+        return 1;
+    }
+#endif
     return 0;                            /* (not ours: the platform's, or dropped) */
 }
 
@@ -18327,14 +23774,35 @@ static UI_LATE void hl_tick(uint32_t now)   /* app_frame */
 }
 #endif
 
+#ifdef HYB_BOOTANIM
+static UI_LATE void home_all(void)      /* (1.27.23, the boot animation) HOME drawn again, all of it, at the next
+                                          * draw: app_redraw's way, the background too */
+{
+    lcd_fill(0, 0, 240, 240, U_BG);
+    ui.d_lcd = ui.d_rows = 1;
+    lcd_la[0] = 0;
+    home_sig[0] = home_sig[1] = 0;
+}
+
+#endif
 void app_ui_init(void)
 {
     static uint8_t lb_done PLAT_POOL;    /* (1.18C43: the power-on show at the first only: not after an update that did
                                           * not take, a restore) */
+#ifdef HYB_BOOTANIM
+    bi_in_t bh;
+    int an = 0;
+#endif
     if (!lb_done) {
         lb_done = 1;
         lb_st = LED_BOOT_ANIM ? 1u : 0u;
+#ifdef HYB_BOOTANIM
+        an = !bi_hold(&bh) && BA_ON() && bi_t0 != ~0u && !bi_anim(&bh);   /* (1.19.63: the boot logo's least time,
+                                          * what is left of it, splash.c; 1.27.23: the boot animation, a logo drawn:
+                                          * power-on; GLO > BOOT ANIM) */
+#else
         bi_hold();                       /* (1.19.63: the boot logo's least time, what is left of it; splash.c) */
+#endif
     }
 #ifdef HYB_TEST_NIGHT
     set.key_dark = KL_NIGHT;             /* (a test build: KEY LIGHTS NIGHT from the start, for the emulator) */
@@ -18351,6 +23819,17 @@ void app_ui_init(void)
     ui.last = -1;
     ui.d_lcd = ui.d_tabs = ui.d_rows = 1;
     qa_go(0);                            /* (HOME) */
+#ifdef HYB_BOOTANIM
+    if (an) {                            /* (1.27.23: the animation's end: HOME flashes up, black with the noise,
+                                          * HOME again, the noise over it; then HOME drawn again, all of it) */
+        draw();
+        an = !bi_wait(&bh, plat_ticks24(), BA_FLASH_MS);
+        if (an) { lcd_fill(0, 0, 240, 240, 0); an = !bi_noise(&bh, BA_NOISE3, BN_BLACK); }
+        if (an) { home_all(); draw(); an = !bi_wait(&bh, plat_ticks24(), BA_FLASH_MS); }
+        if (an) bi_noise(&bh, BA_NOISE2, BN_HOME);
+        home_all();
+    }
+#endif
 #if defined(HYB_HAT_EXT) && HAT_HAVE
     if (!HAT_OK) hx_say(3000u);          /* (1.19.58: the hat's data missing: said once after power-on) */
 #endif
@@ -18375,8 +23854,11 @@ static uint32_t host_csn;                /* (the host: CC SHOW's updates, hostcm
 #endif
 static UI_LATE int cs_shut(void)         /* a question or SAVE's lists own the strip */
 {
-    return sv_on() || pk.ask || kv.ask || fv.ask || sqv.sp_ask || sqv.cp_ask || lset.ask || cm_ed || rp_on()
-           || (ui.view == V_GLO && ui.gpage == GP_VCAL);
+    return sv_on() || pk.ask || KV_ASK || fv.ask || sqv.sp_ask || sqv.cp_ask || lset.ask || cm_ed || rp_on()
+#ifdef VE_CAL
+           || (ui.view == V_GLO && ui.gpage == GP_VCAL)
+#endif
+           ;
 }
 static UI_LATE void cs_run(uint32_t now)
 {
@@ -18450,6 +23932,26 @@ static UI_LATE void tp_watch(void)
 #endif
     if (ui.view == V_GLO || ui.view == V_PLAY) ui.d_rows = 1;   /* (GLO > TEMPO's line; PLAY mode's TEMPO cell) */
 }
+#ifdef HYB_VELO
+static uint8_t ve_pq PLAT_POOL;          /* (1.27.35) 1 + the top row's probe state set last (plat_probe); 0 none yet */
+static UI_LATE void ve_probe(void)       /* (1.27.35, the owner: the top row's LEDs glowed faintly, the probe's pull-up
+                                          * on their line) the probe quiet while nothing needs the top row's sensed
+                                          * velocity: VELOCITY OFF, unless the drums' pages take their accents RAW
+                                          * (DRUM ACC RAW, as shipped: the sensed velocity) or CALIBRATE is open. Its
+                                          * frame stays (the other rows' cadence as before); the top row's wait for its
+                                          * peak (touch_top_wait) off with it, no reading to wait for */
+{
+    const uint32_t on = !(set.ve_fl & VE_OFF) || (!(set.ve_fl & VE_DRUM) && (ui.view == V_DRUM || ui.view == V_KIT))
+#ifdef VE_CAL
+                        || (ui.view == V_GLO && ui.gpage == GP_VCAL)
+#endif
+                        ;
+    if (ve_pq == on + 1u) return;
+    ve_pq = (uint8_t)(on + 1u);
+    plat_probe((int)on);
+    touch_top_wait(on ? 2u : 0u);        /* (lib/touch.c's TOUCH_TOP_WAIT) */
+}
+#endif
 UI_SMALL void app_frame(void)
 {
     static uint32_t t_status, last_ble;
@@ -18461,6 +23963,9 @@ UI_SMALL void app_frame(void)
     ln_pre();                            /* (1.18C10: the launcher's buttons and knobs, before input's) */
 #endif
     input();
+#ifdef HYB_VELO
+    ve_probe();                          /* (1.27.35: the top row's probe quiet when nothing needs it) */
+#endif
     tp_watch();                          /* (1.19.59: the tempo shown, an external clock's) */
 #ifdef HYB_MULTI
     cm_run();                            /* (1.19.6: the MIDI CC map's learn) */
@@ -18499,6 +24004,9 @@ UI_SMALL void app_frame(void)
             ui.msg_until = 0;
         ui.d_lcd = 1;
     }
+#ifdef HYB_DUMP
+    if (dmp.on | dmp.rx) dmp_tick(now);  /* (a dump's next single; RECEIVE BANK's wait, its end by a button) */
+#endif
     if (bu.on && now - bu.t >= BU_IDLE_MS)
         bu_end(2u);                      /* (an upload that stopped: what came is written) */
     re_tick(now);                        /* (the remote editor: what changed told, one there) */
@@ -18508,7 +24016,13 @@ UI_SMALL void app_frame(void)
     sq_idle(now);                        /* (the sequencer's pattern saved once it rests) */
     sq_busy_say(now);                    /* (a key that only fed a silent sequencer: the strip says so) */
 #ifdef HYB_MULTI
-    mute_hint_run();                     /* (a sequencer started by hand with its part muted: the strip says so) */
+    if (!TR_ON()) xh_frame();            /* (1.26.3: the clock's last tempo held, TRANSPORT OFF. Up to 1.27.13 in
+                                          * mute_hint_run, with a hint when a sequencer started with its part muted
+                                          * (PLAY, a page, the launcher; not a MIDI START). 1.27.14, the owner's
+                                          * finding: the launcher's row starts named a muted part again and again,
+                                          * whatever page was edited: no hint at a start any more. The mute is the
+                                          * launcher's, shown on its page; a key played on a muted part still names
+                                          * it, mute_hint) */
 #endif
     dr_idle(now);                        /* (the drums' too, the drum kit's) */
     kit_idle(now);
@@ -18520,6 +24034,11 @@ UI_SMALL void app_frame(void)
         if (glo_flush() != 0) app_say("Save", "FAILED");
     }
     glo_idle();                          /* (1.19.46: GLO's own, without SAVE) */
+#ifdef HYB_TEST_SW
+    sy_swo = HYB_TEST_SW;                /* (1.27.5 load test: SWING SRC SEQ's byte fixed) */
+#else
+    sy_swo = SET_SW;                     /* (1.27.5: SWING SRC SEQ's value to the engines' arpeggiators, as loaded) */
+#endif
     if (ui.view == V_GLO && ui.gpage == GP_ABOUT) {   /* (ABOUT: the battery's numbers once a second; draw_lcd
                                           * draws the strip only when they change) */
         static uint32_t t_batt;
@@ -18531,6 +24050,8 @@ UI_SMALL void app_frame(void)
         if (m != last_m) { last_m = m; ui.d_lcd = 1; }
     }
     draw();
+    if (ann.on) rd_frame(now);           /* (1.26.4: a screen reader listening: what changed on the screen, said;
+                                          * announce.c's flag read here as ann_on() does: -Oz calls ann_on, not inlined) */
 #ifdef HYB_BENCH
     {   /* HOME held 3 s with no key down: the chip's microbenchmark (bench.c), its numbers over the rows until they
          * are drawn again (the audio goes on: each test keeps its least time, a run not interrupted) */
@@ -18549,16 +24070,16 @@ UI_SMALL void app_frame(void)
     {   /* HOME held 0.4 s: the profile line (a press alone: nothing drawn); let go: the view drawn again */
         static uint32_t home_t;
         if (!(plat_buttons() >> B_HOME & 1u)) {
-            if (prof_shown) { ui.d_rows = 1; home_sig[0] = home_sig[1] = 0; led[0].st = led[1].st = 2u; }
+            if (prof_shown & 1u) { ui.d_rows = 1; home_sig[0] = home_sig[1] = 0; led[0].st = led[1].st = 2u; }
             home_t = now;
-            prof_shown = 0;
+            prof_shown = PROF_MB;
         } else
-            prof_shown = (uint8_t)(now - home_t >= 400u);
+            prof_shown = (uint8_t)((now - home_t >= 400u) | PROF_MB);
     }
 #if HYB_HEALTH_LOG
     hl_tick(now);                        /* (the debug log's health lines) */
 #endif
-    if (prof_shown && now - t_status >= 250u) {   /* HOME held: the block's parts, % of its time */
+    if ((prof_shown & 1u) && now - t_status >= 250u) {   /* HOME held: the block's parts, % of its time */
         t_status = now;
         draw_prof(prof_avg, plat_cpu_pct(), sy_split[0], sy_split[1]);
     }                                    /* (no status line: sound before the GUI; its rows are the views') */

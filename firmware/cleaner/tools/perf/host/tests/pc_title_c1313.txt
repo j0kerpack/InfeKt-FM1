@@ -1,0 +1,64 @@
+# requires: multi
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.3 (the owner: "the precount display is a little too small", HYB_PCTITLE): while PRECOUNT counts in, the strip
+# reads "PRECOUNT" and the count ("1.1") alone, both in FONT_L (stripfit: no smaller font named), on the arp page and
+# the drums' page; after the count the page's own title as before ("LIVE REC  P1", "DRUM REC  P1 BD"). 140 BPM.
+gl47
+wait 1500
+listen
+bpm 140
+tap GLO
+wait 200
+glopos SEQ
+tap REC
+wait 200
+glopos PRECOUNT
+tap REC
+wait 200
+turn SELECT 1
+wait 100
+tap REC
+wait 200
+glolcdis SEQ 1_BAR
+echo == the arp page, RECORD armed, PLAY: PRECOUNT 1.1 .. 1.4 in FONT_L, then LIVE REC P1
+tap SEQ
+wait 300
+viewis 10
+tap REC
+wait 300
+press PLAY
+release PLAY
+wait 100
+lcdis PRECOUNT 1.1
+stripfit seq
+wait 500
+lcdis PRECOUNT 1.2
+wait 900
+lcdis PRECOUNT 1.4
+stripfit seq
+wait 600
+lcdis LIVE_REC P1
+press PLAY
+release PLAY
+wait 300
+tap REC
+wait 300
+echo == the drums' page, RECORD armed, PLAY: the same, then DRUM REC P1 BD
+tap SEQ
+wait 300
+viewis 11
+tap REC
+wait 300
+press PLAY
+release PLAY
+wait 100
+lcdis PRECOUNT 1.1
+stripfit seq
+wait 1400
+lcdis PRECOUNT 1.4
+wait 600
+lcdis DRUM_REC P1_BD
+press PLAY
+release PLAY
+wait 300

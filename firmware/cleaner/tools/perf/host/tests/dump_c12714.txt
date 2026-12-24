@@ -1,0 +1,181 @@
+# requires: nofactory dump
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.14 (HYB_DUMP; on by default since 1.27.27, so in tests/ since then: a build with HOST_CFLAGS=--cflag=-DHYB_DUMP=0
+# fails it): the device's dumps (app.c dmp_*, docs/dump-switch.md). GLO > MIDI > DUMP's PATCH
+# (one standard single at once), BANK (the patch up's bank), ALL (the six user banks): the filled slots alone, each the
+# page's dump of the same patch byte for byte, nothing else out; a button cancels a dump; SHIFT + SAVE sends the patch
+# up; the format's bank request (type 32) answered by the same paced sender; RECEIVE BANK: the bank chosen, asked,
+# armed only by REC again, the singles then written into exactly that bank by their program number, nothing before
+# (singles into the edit buffer, as today); a button or the timeout ends it
+wait 1500
+listen
+ubfill 7 40 3
+echo == 1: the DUMP page under GLO > MIDI
+tap GLO
+wait 200
+glopos MIDI
+tap REC
+wait 200
+glopos DUMP
+tap REC
+wait 200
+glopageis PATCH,BANK,ALL,RECEIVE_BANK,BACK
+echo == 2: PATCH: the edit buffer, one standard single at once
+dmpcap
+glopos PATCH
+tap REC
+wait 100
+dmpis edit all 1
+said DUMP PATCH
+echo == 3: BANK (the patch up: A001, bank C here), then ALL: the filled slots, paced
+dmpcap
+glopos BANK
+tap REC
+wait 50
+dmpstate 1 0
+wait 2500
+dmpstate 0 0
+dmpis C all
+said SENT
+dmpcap
+glopos ALL
+tap REC
+wait 4000
+dmpis ALL all
+said DUMP ALL
+echo == 4: a button cancels: ALL started, HOME after 0.3 s (the first singles out, not all)
+dmpcap
+tap REC
+wait 300
+tap HOME
+wait 300
+dmpstate 0 0
+dmpis ALL part
+said CANCELLED
+wait 1000
+dmpcap
+wait 500
+dmpis ALL none
+echo == 5: SHIFT + SAVE: the patch up at once, no SAVE page
+tap HOME
+wait 200
+dmpcap
+press OCT-
+wait 700
+tap SAVE
+release OCT-
+wait 100
+dmpis edit all 1
+said DUMP PATCH
+echo == 6: the format's bank request (32): bank 1 (C) and 2 (D), device id 16; bank 7 and 0: nothing
+dmpcap
+wsx F000203301003201F7
+wait 2500
+dmpis C all
+dmpcap
+wsx F000203301103202F7
+wait 2500
+dmpis D all
+dmpcap
+wsx F000203301003207F7
+wsx F000203301003200F7
+wsx F00020330100320100F7
+wait 1000
+dmpis ALL none
+echo == 7: RECEIVE BANK: not armed, a single goes into the edit buffer, no slot written
+tap GLO
+wait 200
+glopos MIDI
+tap REC
+wait 200
+glopos DUMP
+tap REC
+wait 200
+dmpsend 5
+wait 100
+dmpedit 5
+dmpslot F 5 0
+echo == 8: the bank chosen (D on the screen, F here) and asked: still not armed; REC again: armed
+glopos RECEIVE_BANK
+tap REC
+wait 100
+turn SELECT 3
+wait 100
+tap REC
+wait 100
+said RECEIVE TO D?
+dmpstate 0 0
+dmpsend 7
+wait 100
+dmpedit 7
+dmpslot F 7 0
+tap REC
+wait 100
+dmpstate 0 1
+dmpsend 9
+wait 50
+dmpsend 10
+wait 50
+dmpsend 127
+wait 50
+dmpedit 7
+echo == 9: a button ends it: the singles in bank F's slots 9, 10, 127; the other banks untouched
+tap HOME
+wait 300
+dmpstate 0 0
+said 3 saved
+dmpslot F 9 1
+dmpslot F 10 1
+dmpslot F 127 1
+dmpslot F 5 0
+dmpslot F 7 0
+dmpslot G 9 0
+dmpslot H 9 0
+dmpslot G 10 0
+dmpslot H 127 0
+glopos DUMP
+tap REC
+wait 200
+echo == 10: asked but REC too late (6 s): the list again, not armed
+glopos RECEIVE_BANK
+tap REC
+wait 100
+turn SELECT 1
+wait 100
+tap REC
+wait 6000
+tap REC
+wait 100
+dmpstate 0 0
+tap HOME
+wait 100
+echo == 11: armed (G) and nothing comes: ended after the first single's wait (60 s) and BU_IDLE_MS
+glopos RECEIVE_BANK
+tap REC
+wait 100
+tap REC
+wait 100
+tap REC
+wait 100
+dmpstate 0 1
+wait 65000
+dmpstate 0 1
+wait 6000
+dmpstate 0 0
+said 0 saved
+echo == 12: armed (G), one single, then BU_IDLE_MS (10 s) without one: ended, written
+tap REC
+wait 100
+tap REC
+wait 100
+tap REC
+wait 100
+dmpstate 0 1
+dmpsend 3
+wait 11000
+dmpstate 0 0
+said 1 saved
+dmpslot G 3 1
+dmpslot G 9 0
+dmpslot F 3 0

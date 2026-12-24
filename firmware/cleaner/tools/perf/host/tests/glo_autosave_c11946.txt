@@ -38,10 +38,9 @@ edzero
 reboot
 wait 1500
 usblis 1
-echo == 2: five settings in one visit (TRANSPOSE turned over 10 steps, KEY LIGHTS, BLOCK VIEW, TEMPO, MIDI > THRU):
+echo == 2: five settings in one visit (TRANSPOSE turned over 10 steps, KEY LIGHTS, KEY NOTES (1.31.6; BLOCK VIEW before), TEMPO, MIDI > THRU):
 echo == 1.19.70 five writes, one at each REC (the list's 10 detents 0.1 s apart: none before its REC)
 keydarkis 0
-bvis 0 TABS -
 tpis 120
 wrmark
 tap GLO
@@ -74,9 +73,10 @@ wait 200
 glopos KEY_LIGHTS
 tap REC
 wait 200
-glopos BLOCK_VIEW
+glopos KEY_NOTES
 tap REC
 wait 200
+glolcdis LOOK_&_FEEL OFF
 glopos TEMPO
 tap REC
 wait 100
@@ -104,13 +104,16 @@ edzero
 reboot
 wait 1500
 keydarkis 2
-bvis 1 STACK 1
 tpis 123
 tpsaved 123
 tap GLO
 wait 200
 glopos TRANSPOSE
 glolcdis GLOBAL +10
+glopos KEY_NOTES
+glolcdis LOOK_&_FEEL OFF
+tap HOME
+wait 200
 tap HOME
 wait 300
 echo == 3: a list turned fast and HOME back to the value before within 0.3 s: no write; KEY LIGHTS round to where it

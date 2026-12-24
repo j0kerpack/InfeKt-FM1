@@ -1,0 +1,98 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.5 (the owner's device finding on 1.27.4): the kit's pages reached from the drums' page keep the drums' keys:
+# ENV the drums' page in STEP DEFAULTS, LFO the launcher (its SEQ: the drums' page), EDIT the drums' page with its EDIT
+# list (until 1.27.4 the part's ENV, LFO and MATRIX menus); SEL / FX from STEP DEFAULTS the kit's pages. SINGLE: LFO on
+# SEQ B's MIDI-only page the launcher, its SEQ back to that page; SEQ A's page, and SEQ B's with part B on: the part's
+# LFO menu as before (V_SEQ 10, V_DRUM 11, V_KIT 12, V_LNCH 13)
+wait 1500
+listen
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+echo == the kit's pages: ENV STEP DEFAULTS on the drums' page
+tap FX
+wait 300
+viewis 12
+tap ENV
+wait 300
+viewis 11
+sdefis 1
+tap SEL
+wait 300
+viewis 12
+sdefis 0
+tap ENV
+wait 300
+sdefis 1
+tap FX
+wait 300
+viewis 12
+echo == LFO: the launcher, its SEQ the drums' page
+tap LFO
+wait 300
+viewis 13
+tap SEQ
+wait 300
+viewis 11
+echo == EDIT on the kit's page: the drums' page and its EDIT list
+tap SEL
+wait 300
+viewis 12
+tap EDIT
+wait 300
+viewis 11
+selcdis DRUM_EDIT SAVE_PATTERN
+tap EDIT
+wait 300
+echo == SINGLE (HYB_MIDIPART 0; else SINGLE+MIDI): SEQ B's MIDI-only page, LFO the launcher, SEQ back there
+# (1.27.11: SEQ B's MIDI-only page in SINGLE+MIDI alone; plain SINGLE hides it; 1.32.0, HYB_MIDIPART 0: in SINGLE again: "mxmode seqb")
+mxmode seqb
+wait 200
+tap HOME
+wait 300
+sqshow 1
+wait 300
+pageis 10 0 1
+tap LFO
+wait 300
+viewis 13
+tap SEQ
+wait 300
+pageis 10 0 1
+echo == SEQ A's page: LFO the part's LFO menu (not the launcher)
+sqshow 0
+wait 300
+pageis 10 0 0
+tap LFO
+wait 300
+viewnot 13
+echo == part B on (LAYER): SEQ B's page, LFO the part's menu
+mxmode 1
+wait 200
+sqshow 1
+wait 300
+pageis 10 0 1
+tap LFO
+wait 300
+viewnot 13
+echo == the launcher's MUTE (1.27.5): SYNTH 1's part key tapped, part A's gain 0 at once (the engine's ramp over one
+echo block), again: 1 at once (until 1.27.4 a glide of ~10 ms a step, -60 dB after ~70 ms)
+mxmode 0
+wait 200
+seqlast 2
+tap SEQ
+wait 300
+tap LFO
+wait 300
+viewis 13
+rtgis 0 1
+tapkey w0 100
+wait 6
+rtgis 0 0
+wait 300
+tapkey w0 100
+wait 6
+rtgis 0 1

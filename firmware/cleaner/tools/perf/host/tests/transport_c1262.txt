@@ -1,0 +1,251 @@
+# requires: nofactory noclklock noarpout
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.2: GLO > MIDI > CLOCK > TRANSPORT (ON as shipped). ON: with CLOCK EXTERNAL a MIDI START / CONTINUE starts the
+# sequencers with a pattern and STOP stops them (as 1.18 .. 1.26.1). OFF: START / CONTINUE / STOP start and stop no
+# sequencer (input drops seq_req); the tempo is still the clock's, a note in plays the synth (no sequencer runs, so
+# none takes it as its input), PLAY by hand starts them and they run on the clock's tempo, CLK LOCK steering them onto
+# the master's beat (xk_rt still counts from START); an outside STOP does not stop them (CLK LOCK lets go until the
+# next START / CONTINUE, the tempo stays the clock's while ticks come), PLAY stops them. Stored in settings_t mig
+# (TR_OFF 0x40): REC on the line written at once (a power cut right after keeps it), K4 0.3 s after it rests; an
+# older object (no bit) and the defaults load as ON. Host commands: tris, xklkis (hostcmd.c)
+# (1.27.27: the MIDI page holds DUMP, HYB_DUMP on by default in the two-part builds)
+# (1.30.7: no LOCK line on CLOCK, HYB_CLKLOCK_OPT 0: CLK LOCK always on)
+wait 1500
+listen
+gvx uauto 0
+echo == 1. as shipped: ON (no object stored yet; the defaults), the CLOCK page's lines
+tris ON -
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopageis CHANNELS,IN_PORTS,OUT,CLOCK,THRU,MIDI_CC,PROG_CHG,DUMP,PANIC,BACK
+glopos CLOCK
+tap REC
+wait 300
+glopageis MODE,SOURCE,TRANSPORT,OFFSET,BACK
+glopos TRANSPORT
+tris ON - ON
+glolcdis CLOCK ON
+shot transport-on.png
+tap HOME
+wait 300
+tap HOME
+wait 300
+echo == 2. ON: START starts (no PRECOUNT: M), the clock's tempo; STOP stops; CONTINUE starts
+rtoclr
+xm 100
+wait 1500
+qrun 0 1
+qrun 2 1
+ckis 1 -
+rtois M
+xbpmis 99.5 100.5
+xklkis 2 1 5
+xm stop
+wait 300
+qrun 0 0
+qrun 2 0
+ckis 0 -
+rtois MP
+midi FB 00 00
+wait 300
+qrun 0 1
+rtois MPM
+midi FC 00 00
+wait 300
+qrun 0 0
+rtois MPMP
+wait 1500
+echo == 3. OFF by REC on the line: written at once (power cut 50 ms after the press)
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopos CLOCK
+tap REC
+wait 300
+glopos TRANSPORT
+wrmark
+tap REC
+wait 50
+wris 1
+tris OFF OFF OFF
+glolcdis CLOCK OFF
+shot transport-off.png
+pwrcut
+reboot
+wait 1500
+tris OFF OFF
+echo == 4. OFF: START with the clock at 100 BPM: nothing starts, the tempo is the clock's
+rtoclr
+xm 100
+wait 2000
+qrun 0 0
+qrun 2 0
+ckis 0 -
+rtois -
+xbpmis 99.5 100.5
+xklkis 2 0
+echo a note in plays the synth (no sequencer takes it)
+midi 90 3C 64
+wait 50
+gated 60
+midi 80 3C 00
+wait 300
+gated -1
+echo CONTINUE, STOP, START again: nothing
+midi FB 00 00
+wait 300
+midi FC 00 00
+wait 300
+midi FA 00 00
+wait 300
+qrun 0 0
+qrun 2 0
+ckis 0 -
+rtois -
+echo == 5. OFF: PLAY by hand (a beat's fraction after a tick): runs on the clock's tempo, CLK LOCK onto the master's beat
+wait 137
+press PLAY
+release PLAY
+wait 3000
+qrun 0 1
+qrun 2 1
+rtois S
+xbpmis 99.5 100.5
+xklkis 2 1 5
+echo an outside STOP (the clock going on): they keep running, the tempo the clock's, CLK LOCK let go
+midi FC 00 00
+wait 1000
+qrun 0 1
+qrun 2 1
+rtois S
+xklkis 0 0
+xbpmis 99 101
+echo CONTINUE and START: nothing restarted (no M), CLK LOCK counting again
+midi FB 00 00
+wait 1000
+midi FA 00 00
+wait 1000
+qrun 0 1
+rtois S
+xklkis 2 1
+echo the master gone (STOP, no ticks): still running (the patch's tempo after 1 s, as without a clock)
+xm stop
+wait 2000
+qrun 0 1
+qrun 2 1
+rtois S
+echo PLAY stops them
+press PLAY
+release PLAY
+wait 300
+qrun 0 0
+qrun 2 0
+rtois SP
+echo == 6. K4 on the line: ON again, written 0.3 s after it rests (a power cut at 50 ms loses it, at 500 ms keeps it)
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopos CLOCK
+tap REC
+wait 300
+glopos TRANSPORT
+spin K4 1
+wait 50
+tris ON OFF ON
+pwrcut
+reboot
+wait 1500
+tris OFF OFF
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopos CLOCK
+tap REC
+wait 300
+glopos TRANSPORT
+spin K4 1
+wait 500
+tris ON ON ON
+pwrcut
+reboot
+wait 1500
+tris ON ON
+echo ON again: START starts
+rtoclr
+xm 120
+wait 1000
+qrun 0 1
+rtois M
+xm stop
+wait 300
+qrun 0 0
+rtois MP
+echo == 7. OFF kept over other writes (another GLO change, SAVE's settings) and a reboot
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopos CLOCK
+tap REC
+wait 300
+glopos TRANSPORT
+tap REC
+wait 300
+tris OFF OFF OFF
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap GLO
+wait 300
+glopos KEY_NOTES
+tap REC
+wait 300
+tris OFF OFF
+tap SAVE
+wait 500
+tris OFF OFF
+tap HOME
+wait 300
+pwrcut
+reboot
+wait 1500
+tris OFF OFF
+echo == 8. objects without the bit load as ON: 1.26.1's (mig 0x07, the migrations done), an older one (before VOL A / B,
+echo 1.19.6's length: mig 0), a damaged one (the defaults); an object with the bit and the migrations as 1.26.2's (0x47)
+setpoke 347 7
+reboot
+wait 1500
+tris ON ON
+setpoke 347 71
+reboot
+wait 1500
+tris OFF OFF
+settrunc 344
+reboot
+wait 1500
+tris ON -
+settrunc 3
+reboot
+wait 1500
+tris ON -
+rtoclr
+xm 120
+wait 1000
+qrun 0 1
+rtois M
+xm stop
+wait 300

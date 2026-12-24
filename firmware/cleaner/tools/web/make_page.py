@@ -14,7 +14,7 @@ into #wsdata, and its dock, keyboard and worklet (websynth.inc.html). The templa
 <!--WS+--> .. <!--WS.--> and /*WS+*/ .. /*WS.*/ (kept with --synth, else dropped), /*WS+*/ A /*WS-*/ B /*WS.*/ (A with
 --synth, else B); without --synth the page is the template's text without the synth's lines.
 
-    make_page.py OUT.html --fwsc FIRMWARE.fwsc [--version 0.96] [--boot m-bootloader-1.2.fwsc --boot-license LICENSE.txt]
+    make_page.py OUT.html --fwsc FIRMWARE.fwsc [--version 0.96] [--boot m-bootloader/fm1-uboot-3.1.fwsc --boot-license m-bootloader/LICENSE]
     make_page.py OUT.html                  (no firmware: the page asks for a .fwsc file on the Installation tab)
     make_page.py OUT.html ... --synth [--wasm ws_engine.wasm]   (with the sound in the browser)
     make_page.py OUT.html ... --factory A.syx B.syx              (the factory banks: the install's option, banks A, B)
@@ -32,11 +32,13 @@ by the web synth.
 The package's identity is read from it (one marker byte after each of the first 20 blocks, as the page's productOf)
 and must be this firmware's (FM-1_49..., before 1.19.5 FM-1_13...); the version, when not given, comes from the identity
 (FM-1_49011905: 1.19.5, FM-1_13009600: 0.96).
-m-bootloader is offered on the page only when its package is the one embedded here (its SHA-256 is checked there).
+m-bootloader is offered on the page only when its package is the one embedded here (its SHA-256 is checked there). Only
+the version the page's texts are about is embedded (BOOT_SHA256; m-bootloader/SOURCE.txt).
 """
 import argparse, base64, gzip, hashlib, json, os, pathlib, re, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
+BOOT_SHA256 = '7918dd5a7df215232884c4a6afcc32ea48f0779fc4198520f02ca89da0916ded'   # m-bootloader 3.1, fm1-uboot.fwsc
 SLOT = '<script id="fwdata" type="application/json">null</script>'
 EDSLOT = '<script id="eddata" type="application/json">null</script>'
 FACTSLOT = '<script id="factdata" type="application/json">null</script>'
@@ -137,6 +139,8 @@ def main():
             braw = pathlib.Path(a.boot).read_bytes()
             if product_of(braw) != 'FM-1_099':
                 raise SystemExit(f'{a.boot}: not an m-bootloader package (FM-1_099)')
+            if hashlib.sha256(braw).hexdigest() != BOOT_SHA256:
+                raise SystemExit(f'{a.boot}: not m-bootloader 3.1 as released (m-bootloader/SOURCE.txt)')
             data['boot'] = {'sha256': hashlib.sha256(braw).hexdigest(), 'pkg': base64.b64encode(braw).decode('ascii')}
             if a.boot_license:
                 data['boot']['license'] = pathlib.Path(a.boot_license).read_text(encoding='utf-8')

@@ -1,6 +1,6 @@
 # InfeKt-FM1: source code
 
-The source of the InfeKt-FM1 firmware for the M-VAVE FM-1, version 1.26.0: the synthesizer engine, the FM-1 app around
+The source of the InfeKt-FM1 firmware for the M-VAVE FM-1, version 1.32.2: the synthesizer engine, the FM-1 app around
 it (pages, sequencer, drum machine, launcher, bank store, Bluetooth build), the host renderer and test programs, and
 the scripts that measured and fitted the engine's numbers.
 
@@ -8,7 +8,8 @@ Copyright (C) 2026 J0KERPACK. Licensed under the GNU General Public License vers
 file's `SPDX-License-Identifier` says. Files that say otherwise keep their own licence: the web page
 `firmware/cleaner/tools/web/infekt-fm1.html` and its tests are MPL-2.0 (they contain parts of fm1-base's installer;
 `LICENSES/MPL-2.0.txt`); `firmware/cleaner/tools/perf/fm1-emu-pc-limit.patch` is a change to the MIT-licensed FM-1
-emulator (`LICENSES/MIT-fm1-emu.txt`).
+emulator (`LICENSES/MIT-fm1-emu.txt`); `firmware/cleaner/tools/web/m-bootloader/` is m-bootloader 3.1 by Julius Vitkauskas,
+unchanged, under the MIT licence (its `LICENSE` beside it).
 
 The GPL-licensed files come with an additional permission under GPLv3 section 7 for linking the JieLi AC79 SDK's
 binary libraries (as used through fm1-base): `LICENSE-ADDITIONAL-PERMISSION.md`.
@@ -44,12 +45,12 @@ PROVENANCE.md says so.
 ## Building
 
 You need: `make`, a C compiler and Python 3 with numpy (host renderer); for the firmware also the JieLi pi32v2
-toolchain, the JieLi AC79 SDK files (Apache-2.0) and fm1-base with felucca-bsp (MPL-2.0) as used for 1.26.0, published
-beside the binary as `infekt-fm1-1.26.0-fm1-base-src.tar.gz`. Unpack it as `firmware/fm1-base` (or set `FM1_BASE`); set
+toolchain, the JieLi AC79 SDK files (Apache-2.0) and fm1-base with felucca-bsp (MPL-2.0) as used for 1.32.2, published
+beside the binary as `infekt-fm1-1.32.2-fm1-base-src.tar.gz`. Unpack it as `firmware/fm1-base` (or set `FM1_BASE`); set
 `JIELI_TOOLCHAIN` and `AC79_SDK` (fm1-base's `bsp/tools/get_sdk.sh` and its README say where they come from).
 
     make -C firmware/cleaner                                   # build/engine: the host renderer
-    cd firmware/cleaner/fm1 && sh build_multi_ble.sh --release 1.26.0   # the public build: two parts, Bluetooth
+    cd firmware/cleaner/fm1 && sh build_multi_ble.sh --release 1.32.2   # the public build: two parts, Bluetooth
     cd firmware/cleaner/fm1 && sh build_usb.sh                 # the USB build (two parts, no Bluetooth)
 
 `unifdef` is not needed to build; the host-simulator tests (`tools/perf/host/mk.sh`, `tests/run.sh`) need fm1-base's

@@ -2,14 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # (1.19.34) film.py HOST_BINARY OUTDIR: HOME's SELECT stepped from HOME through the pages into the slots' list (no
 # EDIT place) and back (app.c qa_select, ql_enter), one shot a detent, as OUTDIR/edit_film.png (2x, in rows) and the
-# native frames in OUTDIR/raw/edit_NN.png; BLOCK VIEW TABS switched on first (the row under the lit block)
+# native frames in OUTDIR/raw/edit_NN.png; the row under the lit block: BLOCK VIEW TABS, the default
 import sys, os, subprocess
 from PIL import Image, ImageDraw, ImageFont
 H, O = sys.argv[1], os.path.abspath(sys.argv[2])
 os.makedirs(O + '/raw', exist_ok=True)
 steps = [0] + [1] * 8 + [-1] * 4      # HOME, 5 pages, 3 list lines; back up to the last pages
-sc = ['wait 1500', 'listen', 'tap GLO', 'wait 200', 'glopos BLOCK_VIEW', 'tap REC', 'wait 200', 'tap REC', 'wait 200',
-      'tap HOME', 'wait 200', 'tap HOME', 'wait 3000']
+sc = ['wait 1500', 'listen', 'wait 3000']
 caps = []
 pos = 0
 for i, e in enumerate(steps):

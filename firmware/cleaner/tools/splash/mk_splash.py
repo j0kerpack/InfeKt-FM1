@@ -20,7 +20,13 @@ the canvas holds them), the runs in raster order (a byte r << k | index; r = rma
 next byte, else r + 1), then the CRC-32 (zlib) of all before it. No byte pair "AT" at 0xF06 of a 4 KiB sector of the
 stream (the update loader's record): a run that would put one there is split (the uploader of 1.19.62 and before
 refused such a chunk; kept so that an --out file is one an old firmware took).
-Deterministic: the same picture and options give the same bytes (Pillow's median cut, no dithering)."""
+Deterministic: the same picture and options give the same bytes (Pillow's median cut, no dithering).
+
+(1.27.24) --reds N (1 or 2, the owner's 8-colour logo with --reds 2 --colors 8): the palette made in parts instead of
+the median cut: red pixels (r > 70 and r > 1.7 max(g, b)) -> N colours (2: the per-channel median of those with
+r > 150 and of those with r <= 150; 1: the median of all), the background (not red, within a summed absolute
+difference of 24 of --bg) -> the background colour, every other pixel -> the colours left (--colors - N - 1) by a
+deterministic k-means (no random seed: its start the pixels at even quantiles of their brightness, 30 rounds)."""
 import argparse
 import base64
 import io
@@ -58,7 +64,7 @@ def app_bg(app_h):
     return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
 
 
-def compose(src, bg, width, y, colors):
+def compose(src, bg, width, y, colors, reds=0):
     """-> (palette as RGB565 values, a 240 x 240 list of indices)"""
     src = src.convert("RGBA")
     h = max(1, round(src.height * width / src.width))
@@ -71,6 +77,9 @@ def compose(src, bg, width, y, colors):
     # RGB565 first (what the panel can show), then the palette from it: no colour the panel would merge twice
     raw = rgb.tobytes()
     rgb = Image.frombytes("RGB", rgb.size, bytes(b for i in range(0, len(raw), 3) for b in from565(rgb565(raw[i:i + 3]))))
+    if reds:
+        pal565, idx = parts(rgb, bg, reds, colors)
+        return pal565, idx, (x0, y0, width, h)
     q = rgb.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     pal = q.getpalette()[:3 * colors]
     qi = q.tobytes()
@@ -82,6 +91,55 @@ def compose(src, bg, width, y, colors):
     pal565[bgi] = rgb565(bg)
     idx = [remap[v] for v in qi]
     return pal565, idx, (x0, y0, width, h)
+
+
+def kmeans(px, n, rounds=30):
+    """-> n centres (RGB) of px (a list of RGB tuples), deterministic"""
+    order = sorted(set(px), key=lambda c: (c[0] * 299 + c[1] * 587 + c[2] * 114, c))
+    cen = [order[min(len(order) - 1, (2 * i + 1) * len(order) // (2 * n))] for i in range(n)]
+    cnt = {}
+    for c in px:
+        cnt[c] = cnt.get(c, 0) + 1
+    for _ in range(rounds):
+        acc = [[0, 0, 0, 0] for _ in range(n)]
+        for c, m in cnt.items():
+            j = min(range(n), key=lambda i: sum((c[t] - cen[i][t]) ** 2 for t in range(3)))
+            a = acc[j]
+            a[0] += c[0] * m; a[1] += c[1] * m; a[2] += c[2] * m; a[3] += m
+        new = [tuple(round(a[t] / a[3]) for t in range(3)) if a[3] else cen[i] for i, a in enumerate(acc)]
+        if new == cen:
+            break
+        cen = new
+    return cen
+
+
+def median(px):
+    return tuple(sorted(c[t] for c in px)[len(px) // 2] for t in range(3))
+
+
+def parts(rgb, bg, reds, colors):
+    """(1.27.24) --reds: -> (palette as RGB565 values, indices); the background index 0, the reds 1.., the rest after"""
+    raw = rgb.tobytes()
+    px = [tuple(raw[i:i + 3]) for i in range(0, len(raw), 3)]
+    red = lambda c: c[0] > 70 and c[0] > 1.7 * max(c[1], c[2])
+    near = lambda c: sum(abs(c[t] - bg[t]) for t in range(3)) <= 24
+    rp = [c for c in px if red(c)]
+    groups = [[c for c in rp if c[0] > 150], [c for c in rp if c[0] <= 150]] if reds == 2 else [rp]
+    rcol = [median(g) for g in groups if g]
+    other = [c for c in px if not red(c) and not near(c)]
+    gcol = kmeans(other, colors - 1 - len(rcol))
+    pal = [tuple(bg)] + rcol + gcol
+    def pick(c):
+        if red(c):
+            if len(rcol) == 2:
+                return 1 if c[0] > 150 else 2
+            return 1
+        if near(c):
+            return 0
+        return 1 + len(rcol) + min(range(len(gcol)), key=lambda i: sum((c[t] - gcol[i][t]) ** 2 for t in range(3)))
+    memo = {}
+    idx = [memo[c] if c in memo else memo.setdefault(c, pick(c)) for c in px]
+    return [rgb565(c) for c in pal], idx
 
 
 def runs(idx, k, splits=()):
@@ -178,6 +236,8 @@ def main():
     ap.add_argument("--width", type=int, default=W)
     ap.add_argument("--y", type=int, default=None, help="the picture's top row (default: centred)")
     ap.add_argument("--colors", type=int, default=16)
+    ap.add_argument("--reds", type=int, default=0, help="(1.27.24) 1 or 2: the palette in parts (the reds, the "
+                    "background, k-means for the rest) instead of the median cut")
     ap.add_argument("--out"); ap.add_argument("--header"); ap.add_argument("--png")
     ap.add_argument("--name", default="BI_LOGO", help="the C array's name (--header)")
     a = ap.parse_args()
@@ -187,7 +247,9 @@ def main():
         ap.error("--colors 2..64")
     src = page_logo(a.page) if a.page else Image.open(a.picture)
     bg = tuple(int(x) for x in a.bg.split(",")) if a.bg else app_bg(a.app_h)
-    pal, idx, box = compose(src, bg, min(a.width, W), a.y, a.colors)
+    if a.reds and not (1 <= a.reds <= 2 and a.colors >= a.reds + 2):
+        ap.error("--reds 1..2, --colors at least --reds + 2")
+    pal, idx, box = compose(src, bg, min(a.width, W), a.y, a.colors, a.reds)
     s, k = make(pal, idx)
     px = decode(s)
     what = Path(a.page or a.picture).name
@@ -198,7 +260,7 @@ def main():
     if a.header:
         args = " ".join(x for x in sys.argv[1:] if not x.startswith("--header") and x != a.header and
                         not (a.png and x in ("--png", a.png)))
-        note = (f"generated by python3 cleaner/tools/splash/mk_splash.py {args} --header {a.header} (1.19.70: the whole command) from {what} ({src.width}x"
+        note = (f"generated by python3 cleaner/tools/splash/mk_splash.py {args} --header {a.header} (the whole command) from {what} ({src.width}x"
                 f"{src.height}, scaled to {box[2]}x{box[3]} at {box[0]},{box[1]}), {len(pal)} colours, on RGB{bg}: the "
                 f"IKSP stream (splash.c), {len(s)} B. Do not edit; make it again")
         Path(a.header).write_text(header_c(s, a.name, note))

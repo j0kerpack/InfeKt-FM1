@@ -563,6 +563,7 @@
   .tipt li::marker { color: var(--mute); }
   .tipt ul.people { list-style: none; padding: 0; }
   .tipt ul.people li { margin: 0 0 3px; }
+  .tipt ul.people + .tl { margin-top: 8px; }
   .tipt .tw, .tipt .tp.warn { color: #e8b04a; }
   .tipt a { white-space: nowrap; }
   .tipt .tp > a:last-child:not(:first-child) { display: inline-block; margin-top: 5px; }   /* (a closing link on its own line) */
@@ -1318,9 +1319,8 @@ function flashOf(pkt) {
   return t !== null && t.length < 24 ? ((d[30] << 16) | (d[31] << 8) | d[32]) >>> 0 : 0;
 }
 // the flash chips fm1-base's storage (and InfeKt 1.12) takes: the Puya of the first FM-1s, the UC25HQ80 of newer ones.
-// m-bootloader's boot area only on the Puya (m-bootloader 1.1 / 1.2 left one UC25HQ80 unit that did not start)
+// m-bootloader (3.1, m-bootloader/SOURCE.txt) goes on both; on any other chip nothing is written
 const FLASH_PARTS = { 0x856014: "Puya P25Q80", 0xB36014: "UC25HQ80" };
-const FLASH_PUYA = 0x856014;
 // InfeKt and its earlier builds 1.11 and older (the former identity FM-1_13 and six digits below 011200): their update session ran only on the Puya
 // (flash_ok accepted 856014 alone; 1.12 takes the UC25HQ80 too). On a newer FM-1 with the UC25HQ80 they never ask for
 // the package: the first stage stops after 0 requests, and only the rescue tools (the installer's rescue/) help
@@ -1596,7 +1596,7 @@ class Updater {
   async bootStages(image, product, step) {
     const dev = await this.waitFor((id) => !IS_OTA(id) && id.text === product, 40000);
     if (!dev) throw fail("noreturn", "the device did not come back: power-cycle it");
-    if (dev.id.flash && dev.id.flash !== FLASH_PUYA) {   /* (InfeKt 1.12 refuses it there itself: bootrefused) */
+    if (dev.id.flash && !FLASH_PARTS[dev.id.flash]) {   /* (a firmware whose platform refuses it on the UC25HQ80, InfeKt from 1.12: bootrefused) */
       dev.link.close(); throw fail("bootflash", `m-bootloader: not on the flash chip ${flashName(dev.id.flash)}: nothing was written`, flashName(dev.id.flash));
     }
     step("bootstart");
@@ -2244,9 +2244,9 @@ const TEXT = {
     // ---- the installer
     i_h: "Firmware installieren",
     hwshort: "Läuft auf beiden FM-1-Hardwareversionen, auch auf der neueren",
-    hwwhy: "<b class=\"th\">Beide Hardware-Versionen</b><ul><li>Neuere FM-1 haben einen anderen Flash-Chip: UC25HQ80 (GLO › ABOUT zeigt FLASH B36014).</li><li>Seit 1.12 installiert sich " + NAME + " dort, läuft und speichert wie auf den ersten Geräten.</li><li class=\"tw\">Nur der optionale m-bootloader wird dort nicht installiert: " + NAME + " lehnt ihn ab (ein solches Gerät startete danach nicht mehr).</li></ul>",
+    hwwhy: "<b class=\"th\">Beide Hardware-Versionen</b><ul><li>Neuere FM-1 haben einen anderen Flash-Chip: UC25HQ80 (GLO › ABOUT zeigt FLASH B36014).</li><li>Seit 1.12 installiert sich " + NAME + " dort, läuft und speichert wie auf den ersten Geräten.</li></ul>",
     introshort: "USB-Datenkabel direkt · Chrome/Edge/Brave · beim Schreiben nicht abziehen",
-    mbootshort: "Auch m-bootloader installieren (Rettungsmenü, nur Puya-Flash)",
+    mbootshort: "Auch m-bootloader installieren (Rettungsmenü)",
     stockshort: "Per USB · Gespeichertes kann verloren gehen.",
     reportshort: "Nach einem Absturz nicht ausschalten, dann hier lesen.",
     kofih: "Unterstützen", kofiwhy: "Du möchtest dieses Projekt unterstützen? Mehr Synths?",
@@ -2288,16 +2288,16 @@ const TEXT = {
     reportread: "Absturzbericht lesen", reportcopy: "Kopieren", reportlabel: "Absturzbericht",
     reportwait: "Lese …", reportnone: "Keine Antwort. Läuft " + NAME + "?",
     reportok: "Gelesen: kopieren und schicken.", reportcopied: "Kopiert.",
-    mboot: "<b class=\"th\">Auch m-bootloader installieren</b><span class=\"tl\">Offener Bootloader von Julius Vitkauskas (MIT), ersetzt den des Herstellers.</span><ul><li>Beim Einschalten PLAY: Rettungsmenü · REC: Update-Modus</li><li>Bleibt bei Updates; „Zurück zur Original-Firmware“ stellt den originalen wieder her</li><li class=\"tw\">WIPE USER DATA löscht alle gespeicherten Daten</li><li>Nur FM-1 mit dem ursprünglichen Flash-Chip (Puya)</li></ul>",
-    mbootwhy: "<span class=\"tw\">Neuere FM-1 mit UC25HQ80-Flash (GLO > ABOUT: FLASH B36014): " + NAME + " lehnt m-bootloader dort ab (ein solches Gerät startete danach nicht mehr).</span> <a href=\"https://github.com/jvitkauskas/m-bootloader\" target=\"_blank\" rel=\"noopener\">m-bootloader auf GitHub<span class=\"sr\"> (öffnet in einem neuen Tab)</span></a>",
+    mboot: "<b class=\"th\">Auch m-bootloader installieren</b><span class=\"tl\">Offener Bootloader 3.1 von Julius Vitkauskas (MIT), ersetzt den des Herstellers.</span><ul><li>Beim Einschalten PLAY halten: Rettungsmenü · REC halten: USB-Download-Modus des Chips (für M-Flasher und die Rettungs-Tools)</li><li>Prüft die Firmware vor jedem Start; ist sie beschädigt, öffnet sich der MIDI-Modus: dann hier „Installieren“</li><li>Bleibt bei Updates; „Zurück zur Original-Firmware“ stellt den originalen wieder her</li><li class=\"tw\">Dabei nicht ausschalten: einen halb geschriebenen Bootloader rettet nur noch ein USB_KEY-Dongle</li></ul>",
+    mbootwhy: "Tipp: vorher den ganzen Flash mit M-Flasher sichern. <a href=\"https://github.com/jvitkauskas/m-bootloader\" target=\"_blank\" rel=\"noopener\">m-bootloader auf GitHub<span class=\"sr\"> (öffnet in einem neuen Tab)</span></a>",
     confirmh: "Vor dem Installieren",
     confirm1: "Anzeige: UPDATING mit Balken oder dunkel. Bis „Fertig“: USB nicht abziehen, nicht ausschalten (einige Minuten).",
-    confirmboot: "Danach m-bootloader: ein weiterer Neustart.",
+    confirmboot: "Danach m-bootloader: ein weiterer Neustart. Bis zum Ende nicht ausschalten.",
     bakh: "Zuerst sichern.", confirmbak: "Gespeichertes von " + NAME + " kann verloren gehen (Patches in Bank A–F, Wellen, Einstellungen).",
     bakok: "Ich habe gesichert oder nichts zu behalten.",
     factshort: "Werkbänke installieren (in Bank A und B)",
     factwhy: "<b class=\"th\">Werkbänke</b><ul><li>Nach der Firmware werden die beiden Werkbänke in die Bänke A und B des FM-1 geschrieben.</li><li class=\"tw\">Das überschreibt, was in A und B gespeichert ist. Haken entfernen, um eigene Patches dort zu behalten.</li><li>Die Bänke C–F bleiben unberührt.</li><li>Auch später möglich: „Werkbänke installieren“ in der Patch-Verwaltung (Tab Patches).</li></ul>",
-    factthanks: "<b class=\"th2\">Dank</b><span class=\"tl\">Besonderer Dank geht an drei Sounddesigner. Mit ihren Sounds macht ein Synth wie dieser besonders viel Spaß:</span><ul class=\"people\"><li><b>Manuel Schleis</b> – <a href=\"https://www.vengeance-sound.com/\" target=\"_blank\" rel=\"noopener\">Vengeance Sound<span class=\"sr\"> (öffnet in einem neuen Tab)</span></a>, weltweit bekannt für seine legendären Soundsets, Producer-Soundpacks und VST-Plug-ins</li><li><b>Alan Marcero</b> – Sounddesigner und Trance-Produzent, <a href=\"https://alanmarcero.com/\" target=\"_blank\" rel=\"noopener\">alanmarcero.com<span class=\"sr\"> (öffnet in einem neuen Tab)</span></a></li><li><b>Sete</b> – Sounddesigner, <a href=\"https://www.ownsound.space/setednb\" target=\"_blank\" rel=\"noopener\">ownsound.space/setednb<span class=\"sr\"> (öffnet in einem neuen Tab)</span></a></li></ul>",
+    factthanks: "<b class=\"th2\">Dank</b><span class=\"tl\">Besonderer Dank geht an drei Sounddesigner. Mit ihren Sounds macht ein Synth wie dieser besonders viel Spaß:</span><ul class=\"people\"><li><b>Manuel Schleis</b> – <a href=\"https://www.vengeance-sound.com/\" target=\"_blank\" rel=\"noopener\">Vengeance Sound<span class=\"sr\"> (öffnet in einem neuen Tab)</span></a>, weltweit bekannt für seine legendären Soundsets, Producer-Soundpacks und VST-Plug-ins</li><li><b>Alan Marcero</b> – Sounddesigner und Trance-Produzent, <a href=\"https://alanmarcero.com/\" target=\"_blank\" rel=\"noopener\">alanmarcero.com<span class=\"sr\"> (öffnet in einem neuen Tab)</span></a></li><li><b>Sete</b> – Sounddesigner, <a href=\"https://www.ownsound.space/setednb\" target=\"_blank\" rel=\"noopener\">ownsound.space/setednb<span class=\"sr\"> (öffnet in einem neuen Tab)</span></a></li></ul><span class=\"tl\">Weiterer Dank geht an:</span><span class=\"tl\">WAVERAZER, der Messungen für mich angefertigt und bereitgestellt hat · Tom (Synth Anatomy) · Subtronik · DJTheDarksider · fxj · rextatic · BassFatCat · synthtweak · romandesign · fenderberg · efthymik · TheSynthMaster · und alle, die mich unterstützt haben</span>",
     factwarn: "Die Werkbänke ersetzen Bank A und B.", facthas: " (Dort liegen jetzt {n} Patches.)",
     factgo: "Werkbänke installieren", factask: "Die Bänke A und B des FM-1 mit den Werkbänken überschreiben? Die Bänke C–F bleiben unberührt.",
     fact_wait: "Warte auf das FM-1 …", fact_prog: "Werkbänke: Bank {bank} {k}/{n}", fact_done: "Fertig, mit Werkbänken (A und B)",
@@ -2320,8 +2320,8 @@ const TEXT = {
     confirmgo: "Infect it", confirmcancel: "Abbrechen",
     bootstart: "m-bootloader wird installiert", bootwrite: "m-bootloader wird installiert: das FM-1 startet von selbst neu",
     bootdone: "Fertig, mit m-bootloader",
-    bootrefused: NAME + " installiert, m-bootloader aber nicht geschrieben (sonst nichts verändert). Auf neueren FM-1 mit UC25HQ80-Flash wird m-bootloader nicht installiert.",
-    bootflash: NAME + " installiert, m-bootloader aber nicht: nicht auf diesem Flash-Chip ({d}). Sonst nichts verändert.",
+    bootrefused: NAME + " installiert, m-bootloader aber nicht: die Firmware hat ihn abgelehnt, sonst nichts verändert. Ältere Versionen lassen ihn auf FM-1 mit UC25HQ80-Flash nicht zu.",
+    bootflash: NAME + " installiert, m-bootloader aber nicht: unbekannter Flash-Chip ({d}). Sonst nichts verändert.",
     flash: "Das FM-1 meldet einen unbekannten Flash-Chip ({d}): nicht installiert, nichts geschrieben.",
     oldflash: "Das FM-1 hat das Update nicht angenommen (0 Anfragen), nichts geschrieben. Hier läuft " + NAME + " {d}: wahrscheinlich ein neueres FM-1 mit dem Flash-Chip UC25HQ80 – Versionen bis 1.11 können sich darauf nicht selbst aktualisieren. Abhilfe: die Rettungs-Tools im Ordner rescue/ des Installers (siehe LIESMICH-RESCUE.txt).",
     stockdamaged: "Datei beschädigt: neu herunterladen.",
@@ -2537,9 +2537,9 @@ const TEXT = {
     d_updhint: "Continue under Install",
     i_h: "Install the firmware",
     hwshort: "Runs on both FM-1 hardware versions, including the newer one",
-    hwwhy: "<b class=\"th\">Both hardware versions</b><ul><li>Newer FM-1s have another flash chip: UC25HQ80 (GLO › ABOUT shows FLASH B36014).</li><li>Since 1.12 " + NAME + " installs, runs and saves there as on the first units.</li><li class=\"tw\">Only the optional m-bootloader is not installed there: " + NAME + " refuses it (one such unit did not start after it).</li></ul>",
+    hwwhy: "<b class=\"th\">Both hardware versions</b><ul><li>Newer FM-1s have another flash chip: UC25HQ80 (GLO › ABOUT shows FLASH B36014).</li><li>Since 1.12 " + NAME + " installs, runs and saves there as on the first units.</li></ul>",
     introshort: "USB data cable, direct · Chrome/Edge/Brave · keep it plugged in while writing",
-    mbootshort: "Also install m-bootloader (recovery menu, Puya flash only)",
+    mbootshort: "Also install m-bootloader (recovery menu)",
     stockshort: "Over USB · saved data may be lost.",
     reportshort: "After a crash don't switch off, then read it here.",
     kofih: "Support", kofiwhy: "Want to support this project? Want more synths?",
@@ -2581,16 +2581,16 @@ const TEXT = {
     reportread: "Read the crash report", reportcopy: "Copy", reportlabel: "Crash report",
     reportwait: "Reading…", reportnone: "No answer. Is the FM-1 running " + NAME + "?",
     reportok: "Read: copy it and send it.", reportcopied: "Copied.",
-    mboot: "<b class=\"th\">Also install m-bootloader</b><span class=\"tl\">Open bootloader by Julius Vitkauskas (MIT), replaces the maker's.</span><ul><li>At power-on PLAY: recovery menu · REC: update mode</li><li>Stays through updates; \"Back to the stock firmware\" restores the original</li><li class=\"tw\">WIPE USER DATA erases all saved data</li><li>Only FM-1s with the original flash chip (Puya)</li></ul>",
-    mbootwhy: "<span class=\"tw\">Newer FM-1s with the UC25HQ80 flash (GLO > ABOUT: FLASH B36014): " + NAME + " refuses m-bootloader there (one such unit did not start after it).</span> <a href=\"https://github.com/jvitkauskas/m-bootloader\" target=\"_blank\" rel=\"noopener\">m-bootloader on GitHub<span class=\"sr\"> (opens in a new tab)</span></a>",
+    mboot: "<b class=\"th\">Also install m-bootloader</b><span class=\"tl\">Open bootloader 3.1 by Julius Vitkauskas (MIT), replaces the maker's.</span><ul><li>Hold PLAY at power-on: recovery menu · hold REC: the chip's USB download mode (for M-Flasher and the rescue tools)</li><li>Checks the firmware before every start; if it is damaged, MIDI mode opens: then press Install here</li><li>Stays through updates; \"Back to the stock firmware\" restores the original</li><li class=\"tw\">Do not switch off meanwhile: only a USB_KEY dongle rescues a half-written bootloader</li></ul>",
+    mbootwhy: "Tip: back up the whole flash with M-Flasher first. <a href=\"https://github.com/jvitkauskas/m-bootloader\" target=\"_blank\" rel=\"noopener\">m-bootloader on GitHub<span class=\"sr\"> (opens in a new tab)</span></a>",
     confirmh: "Before you install",
     confirm1: "Screen: UPDATING with a bar, or dark. Until Done: don't unplug USB, don't switch off (several minutes).",
-    confirmboot: "Then m-bootloader: one more restart.",
+    confirmboot: "Then m-bootloader: one more restart. Do not switch off until it is done.",
     bakh: "Back up first.", confirmbak: "What " + NAME + " saved may be lost (patches in banks A–F, waves, settings).",
     bakok: "I've backed up, or have nothing to keep.",
     factshort: "Install factory banks (into banks A and B)",
     factwhy: "<b class=\"th\">Factory banks</b><ul><li>After the firmware, the two factory banks are written to the FM-1's banks A and B.</li><li class=\"tw\">This overwrites what is stored in A and B. Untick to keep your own patches there.</li><li>Banks C–F stay untouched.</li><li>Also possible later: \"Install factory banks\" in the patch manager (Patches tab).</li></ul>",
-    factthanks: "<b class=\"th2\">Thanks</b><span class=\"tl\">Special thanks go to three sound designers. With their sound designs a synth like this is particularly great fun:</span><ul class=\"people\"><li><b>Manuel Schleis</b> – <a href=\"https://www.vengeance-sound.com/\" target=\"_blank\" rel=\"noopener\">Vengeance Sound<span class=\"sr\"> (opens in a new tab)</span></a>, known worldwide for his legendary soundsets, producer sound packs and VST plug-ins</li><li><b>Alan Marcero</b> – sound designer and trance producer, <a href=\"https://alanmarcero.com/\" target=\"_blank\" rel=\"noopener\">alanmarcero.com<span class=\"sr\"> (opens in a new tab)</span></a></li><li><b>Sete</b> – sound designer, <a href=\"https://www.ownsound.space/setednb\" target=\"_blank\" rel=\"noopener\">ownsound.space/setednb<span class=\"sr\"> (opens in a new tab)</span></a></li></ul>",
+    factthanks: "<b class=\"th2\">Thanks</b><span class=\"tl\">Special thanks go to three sound designers. With their sound designs a synth like this is particularly great fun:</span><ul class=\"people\"><li><b>Manuel Schleis</b> – <a href=\"https://www.vengeance-sound.com/\" target=\"_blank\" rel=\"noopener\">Vengeance Sound<span class=\"sr\"> (opens in a new tab)</span></a>, known worldwide for his legendary soundsets, producer sound packs and VST plug-ins</li><li><b>Alan Marcero</b> – sound designer and trance producer, <a href=\"https://alanmarcero.com/\" target=\"_blank\" rel=\"noopener\">alanmarcero.com<span class=\"sr\"> (opens in a new tab)</span></a></li><li><b>Sete</b> – sound designer, <a href=\"https://www.ownsound.space/setednb\" target=\"_blank\" rel=\"noopener\">ownsound.space/setednb<span class=\"sr\"> (opens in a new tab)</span></a></li></ul><span class=\"tl\">Further thanks go to:</span><span class=\"tl\">WAVERAZER, who made and provided measurements for me · Tom (Synth Anatomy) · Subtronik · DJTheDarksider · fxj · rextatic · BassFatCat · synthtweak · romandesign · fenderberg · efthymik · TheSynthMaster · and all people who supported me</span>",
     factwarn: "Factory banks replace banks A and B.", facthas: " (They hold {n} patches now.)",
     factgo: "Install factory banks", factask: "Overwrite the FM-1's banks A and B with the factory banks? Banks C–F stay untouched.",
     fact_wait: "Waiting for the FM-1 …", fact_prog: "Factory banks: bank {bank} {k}/{n}", fact_done: "Done, with the factory banks (A and B)",
@@ -2613,8 +2613,8 @@ const TEXT = {
     confirmgo: "Infect it", confirmcancel: "Cancel",
     bootstart: "Installing m-bootloader", bootwrite: "Installing m-bootloader: the FM-1 restarts by itself",
     bootdone: "Done, with m-bootloader",
-    bootrefused: NAME + " installed, but m-bootloader not written (nothing else changed). On newer FM-1s with the UC25HQ80 flash m-bootloader is not installed.",
-    bootflash: NAME + " installed, but not m-bootloader: not on this flash chip ({d}). Nothing else changed.",
+    bootrefused: NAME + " installed, but not m-bootloader: the firmware refused it, nothing else changed. Older versions do not allow it on FM-1s with the UC25HQ80 flash.",
+    bootflash: NAME + " installed, but not m-bootloader: unknown flash chip ({d}). Nothing else changed.",
     flash: "The FM-1 reports an unknown flash chip ({d}): not installed, nothing written.",
     oldflash: "The FM-1 did not accept the update (0 requests), nothing written. It runs " + NAME + " {d}: probably a newer FM-1 with the UC25HQ80 flash chip – versions up to 1.11 cannot update themselves there. Fix: the rescue tools in the installer's rescue/ folder (see LIESMICH-RESCUE.txt).",
     stockdamaged: "File damaged: download it again.",

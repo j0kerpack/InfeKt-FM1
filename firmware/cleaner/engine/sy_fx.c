@@ -23,6 +23,42 @@
  * full scale) and only where the loop is quiet; above it the rounding is the nearest, as before */
 #define DL_DEADBAND 64.f
 #define DL_ISCALE (1.f / 8192.f)
+/* (1.27.28) SY_DL_FINE 1 (sy_int.h): the loop's finer rounding, in three parts (the band and the gate once a block; the
+ * low pass moved, not added: one more section only for a second or a modulated tap):
+ * - the band by the feedback (dl_band): floor(0.5 / (1 - |g|)) + 2 steps (the smallest k above the held one, + 1 of
+ *   margin for the filter's and the read interpolation's memory), at least DL_DB_MIN, at most DL_DEADBAND; g = feedback
+ *   / 128. Feedback 90: 3 steps (-69 dBFS) instead of 64 (-42 dBFS). MEASURED (1.27.27's trial, feedback 90, colour 64,
+ *   against the reference): the repeats decay at its 3.06 dB a repeat within 0.1 dB down to about -68 dBFS instead of
+ *   -55. Alone it made three factory patches worse (the int16 loop's rounding noise, broadband, in their last half
+ *   second): hence the next two;
+ * - the colour's low pass on the read side (colour < 64): what is heard at both taps and what is fed back has passed
+ *   it after the int16 store, so each pass's rounding products are low passed before they are heard. The store holds
+ *   S' with S = C(S'); every tap reads C(S') = S: the same linear response per pass, the first echo filtered once, the
+ *   times unchanged (with a modulated tap only nearly: a moving read and the filter do not commute exactly). The second
+ *   tap has a section of its own (dl_lp[1]). The high pass stays before the write: on the read side its store would
+ *   keep the input's bass, whose rounding noise stays broadband. MEASURED (run5): colour 0, one pass, on the reference
+ *   above 900 Hz (894 Hz -17.1 against -17.7 dB, 2.8 kHz -25.5 against -27.6; before -16 rising to -5);
+ * - the end gate (dl_gate): when no sampled write reached DL_G_LVL steps for the longer tap's time and a block, the
+ *   band goes back to DL_DEADBAND: the tail ends in exact zeros and the chain rests (SY_FX_REST) as before;
+ * and while the colour is a high pass (colour > 64) the band stays DL_DEADBAND and the loop is 1.27.27's (MEASURED,
+ * run5: the finer band there made B050 worse; no gate, no band work either).
+ * The low pass's state lives in the read's scale (x DL_SCALE, a power of two) inside the dark loops and in the store's
+ * outside them (the other loops and the rest's checks see the same units as before). ASSUMPTION (not measured against
+ * the reference): a colour moved while echoes sound changes the stored echoes' colour at once (they are filtered on the
+ * read), where before only the new ones changed. delay_rmp's near loop (a tap under DL_FAR, the first second) reads in
+ * the read's scale too. 0: 1.27.27's loop to the bit (MEASURED: the bank 256 / 256 and the null test bit-identical;
+ * the target's code of every function the same) */
+#if SY_DL_FINE
+#define DL_DB_MIN 2.f                   /* (the band's least height, steps) */
+#define DL_G_LVL 16                     /* (the gate's level, steps: 2^-9, -54 dBFS of the loop's full scale; MEASURED,
+                                         * run5: 32 already costs most of the decay's gain, 64 is 1.27.27's) */
+#define DL_G_STEP 8                     /* (every 8th written value looked at: 16 a block. ASSUMPTION: a tone locked to
+                                         * fs / 8 could pass unseen; then the band goes back early, 1.27.27's tail) */
+#define DL_GQ_TOP 0x40000000u           /* (the quiet count's ceiling) */
+#define DL_B64 0x42800000u              /* (DL_DEADBAND's bits) */
+static uint32_t dl_gq;                  /* (the frames the loop's writes have stayed below DL_G_LVL; part A's delay
+                                         * only: part B never runs one) */
+#endif
 #define DL_MASK (SY_DELAY_FRAMES - 1)
 /* the chorus's and the delay's write positions (ch_w, dl_w): their reads take the position in float ((float)w - d,
  * rd_frac, rd16), so a position that only grows loses the fraction as it grows: 1/128 of a frame after 1.4 s, none at
@@ -184,6 +220,7 @@ SY_FXR static inline __attribute__((always_inline)) float cos2pi_u(float t)
 }
 
 #ifdef HYB_FAST_FX
+/* (cost, measured 1.27.14, the Bluetooth two-part build with it: flash +144 B, RAM code +280 B, pool +512 B) */
 /* INAUDIBLE (off by default): the chorus's and the delay's sine modulator for the block in a pass of its own, by a
  * coupled-form oscillator instead of the polynomial per frame (rc -= e rs; rs += e rc: rc is cos(t + n d) after n
  * steps when rs starts at sin(t + d / 2), e = 2 sin(pi d)), re-seeded from the phase every FX_RN frames. The phase
@@ -279,6 +316,42 @@ SY_FXR static inline __attribute__((always_inline)) int16_t to16(float x)
     if (x > -DL_DEADBAND && x < DL_DEADBAND) return (int16_t)x;   /* (small: toward zero, see DL_DEADBAND) */
     return (int16_t)(x + (x >= 0.f ? 0.5f : -0.5f));
 }
+#if SY_DL_FINE
+SY_FXR static inline __attribute__((always_inline)) int16_t to16b(float x, uint32_t dbb)   /* to16 with the band's bits */
+{
+    sy_fu u;
+    x *= DL_SCALE;
+    if (x > 32767.f) x = 32767.f;
+    if (x < -32767.f) x = -32767.f;
+    u.f = x;                            /* (|x| < band as the bits: one compare against a word set once a block) */
+    if ((u.u & 0x7FFFFFFFu) < dbb) return (int16_t)x;   /* (small: toward zero) */
+    return (int16_t)(x + (x >= 0.f ? 0.5f : -0.5f));
+}
+/* the band's bits for a block (the loop's gain g, the taps DL, DR): DL_DEADBAND's once the loop has been quiet for the
+ * longer tap and a block.
+ * dl_band and dl_gate in the flash (once a block each, not at a high-pass colour; the RAM code has no room for them) */
+static __attribute__((noinline)) uint32_t dl_band(float g, float DL, float DR)
+{
+    sy_fu b;
+    if ((float)dl_gq >= sy_maxf(DL, DR) + (float)SY_BLOCK) return DL_B64;
+    g = sy_minf(sy_absf(g), 0.999f);
+    {
+        const float k = 0.5f / (1.f - g);
+        b.f = k >= DL_DEADBAND - 2.f ? DL_DEADBAND : sy_maxf(DL_DB_MIN, (float)(int)k + 2.f);
+    }
+    return b.u;                         /* (a positive float: its bits order as its value) */
+}
+static __attribute__((noinline)) void dl_gate(const int16_t *buf, uint32_t w0)   /* after a block's writes from w0: did one reach DL_G_LVL */
+{
+    int i, o = 0;
+    for (i = 0; i < SY_BLOCK; i += DL_G_STEP) {
+        const int v = buf[(w0 + (uint32_t)i) & DL_MASK];
+        o |= (v >= DL_G_LVL) | (v <= -DL_G_LVL);
+    }
+    if (o) dl_gq = 0u;
+    else if (dl_gq < DL_GQ_TOP) dl_gq += SY_BLOCK;
+}
+#endif
 
 #ifndef PH_HOLD
 #define PH_HOLD 1                       /* the chorus and phaser LFOs hold while the part is silent (the
@@ -431,8 +504,11 @@ SY_FXR static void chorus(sy_synth *s, float *l, float *r)
 
 /* the delay's colour filter (inside the loop): 64 flat, below a low pass, above a high pass, first order each.
  * MEASURED (a repeat over the one before, fitted within 0.3 dB): bilinear sections (the low pass
- * a zero at fs/2, the high pass unity there), the corner 1797.5 Hz x 2^(0.12138 (c - 32)) (low pass) and 269.1 Hz x
- * 2^(0.12208 (c - 96)) (high pass). The loop runs them as a state-variable one pole: v = g (x - z), y = v + z, z = y
+ * a zero at fs/2, the high pass unity there), the corner 1797.5 Hz x 2^(0.12138 (c - 32)) (low pass) and 279.37 Hz x
+ * 2^(0.12295 (c - 96)) (high pass; 1.27.29: refitted by the per-pass method to the reference's corners at colours 88-127
+ * in the delay and 96 / 112 / 127 in the reverb (modes 2, 3): the earlier fit, 269.1 Hz x 2^(0.12208 (c - 96)), was
+ * taken through the loop's old rounding floor and lay 3-5 % low; the section's -3 dB point is at hz exactly).
+ * The reverb's colour has the same high-pass law (sy_cln_rv.c, COL_HP0 / COL_HP1). The loop runs them as a state-variable one pole: v = g (x - z), y = v + z, z = y
  * + v, g = K / (1 + K), K = tan(pi fc / fs) (the high pass x - y). Returned: g (lpa, hpa: 1 / 0 when off) */
 static __attribute__((noinline)) float tpt_g(const sy_synth *s, float hz)   /* (flash) a bilinear one pole's g = K / (1 +
                                          * K), K = tan(pi hz / fs), hz below 0.49 fs: the colour's, the distortion's 10 and 11 */
@@ -446,7 +522,7 @@ SY_FXCOLD void colour_coef(const sy_synth *s, float c, float *lpa, float *hpa)
     *lpa = 1.f;
     *hpa = 0.f;
     if (c > 63.5f && c < 64.5f) return;
-    k = SY_FAR(tpt_g)(s, c < 64.f ? 1797.5f * sy_exp2(0.121379f * (c - 32.f)) : 269.1f * sy_exp2(0.122083f * (c - 96.f)));
+    k = SY_FAR(tpt_g)(s, c < 64.f ? 1797.5f * sy_exp2(0.121379f * (c - 32.f)) : 279.37f * sy_exp2(0.12295f * (c - 96.f)));
     if (c < 64.f) *lpa = k; else *hpa = k;
 }
 
@@ -569,7 +645,22 @@ static __attribute__((noinline)) void delay_rmp(sy_synth *s, float *l, float *r,
      * alone: the same sums to the bit). Else the near loop, as before */
     far = sy_minf(sy_minf(a.DL, b.DL), sy_minf(a.DR, b.DR)) - 1.01f * sy_maxf(a.depth, b.depth) >= DL_FAR
           && (float)w >= sy_maxf(sy_maxf(a.DL, b.DL), sy_maxf(a.DR, b.DR)) + 2.f;
-#define RMP_LOOP(FAR) \
+#if SY_DL_FINE
+    {   /* (1.27.28, DL_DEADBAND's note) the band of the higher feedback of the two blocks, the gate over the longer tap;
+         * a high pass: DL_DEADBAND, no gate. The low pass (rlp) on the read: its states in the read's scale */
+    uint32_t dbb = DL_B64;
+    const uint32_t w0 = w;
+    const int rlp = lpa < 1.f;
+    float lp1 = s->dl_lp[1] * DL_SCALE;
+    if (!hpon) dbb = SY_FAR(dl_band)(sy_maxf(sy_absf(a.fb), sy_absf(b.fb)), sy_maxf(a.DL, b.DL), sy_maxf(a.DR, b.DR));
+    if (rlp) lp0 *= DL_SCALE;
+#define DL_LPR(Y, LP) { float v_ = lpa * ((Y) - LP); Y = v_ + LP; LP = Y + v_; }   /* (lpa < 1: lpz 1) */
+#define DL_TO16(Q) to16b(Q, dbb)
+#else
+#define DL_LPR(Y, LP) { }
+#define DL_TO16(Q) to16(Q)
+#endif
+#define RMP_LOOP(FAR, RLP) \
     for (i = 0; i < SY_BLOCK; i++) { \
         const float t = (float)(i + 1); \
         float u, yl, yr, xl, xr, q, dep = a.depth + kdep * t; \
@@ -587,22 +678,26 @@ static __attribute__((noinline)) void delay_rmp(sy_synth *s, float *l, float *r,
         if (FAR) { \
             yl = rd16p(buf, pf - (a.DL + kDL * t - dep * u)); \
             yr = one ? yl : rd16p(buf, pf - (a.DR + kDR * t - dep * (1.f - u))); \
+        } else if (RLP) {               /* (x 8192, a power of two: rd16p's scale, the same bits) */ \
+            yl = rd16(buf, w, sy_maxf(1.f, a.DL + kDL * t - dep * u)) * DL_SCALE; \
+            yr = one ? yl : rd16(buf, w, sy_maxf(1.f, a.DR + kDR * t - dep * (1.f - u))) * DL_SCALE; \
         } else { \
             yl = rd16(buf, w, sy_maxf(1.f, a.DL + kDL * t - dep * u)); \
             yr = one ? yl : rd16(buf, w, sy_maxf(1.f, a.DR + kDR * t - dep * (1.f - u))); \
         } \
+        if (RLP) { DL_LPR(yl, lp0) if (one) yr = yl; else DL_LPR(yr, lp1) }   /* (the low pass on the read) */ \
         xl = l[i]; xr = r[i]; \
-        q = 0.5f * (xl + xr) * (a.gin + kgin * t) + (FAR ? fbS + kfbS * t : a.fb + kfb * t) * yl; \
-        {   /* (delay()'s colour) */ \
+        q = 0.5f * (xl + xr) * (a.gin + kgin * t) + (FAR || RLP ? fbS + kfbS * t : a.fb + kfb * t) * yl; \
+        if (!RLP) {   /* (delay()'s colour) */ \
             float v = lpa * (q - lp0); \
             q = v + lp0; lp0 = q + lpz * v; \
             if (hpon) { float y; v = hpa * (q - hp0); y = v + hp0; hp0 = y + v; q -= y; } \
         } \
-        buf[w & DL_MASK] = to16(q); \
+        buf[w & DL_MASK] = DL_TO16(q); \
         w++; \
         pf += 1.f; \
         { \
-            const float dry = a.dry + kdry * t, wet = FAR ? wetS + kwetS * t : a.wet + kwet * t; \
+            const float dry = a.dry + kdry * t, wet = FAR || RLP ? wetS + kwetS * t : a.wet + kwet * t; \
             l[i] = (dry * xl + wet * yl) * ROUTE_G; \
             r[i] = (dry * xr + wet * yr) * ROUTE_G; \
         } \
@@ -610,10 +705,25 @@ static __attribute__((noinline)) void delay_rmp(sy_synth *s, float *l, float *r,
     {
         const float fbS = a.fb * DL_ISCALE, kfbS = kfb * DL_ISCALE, wetS = a.wet * DL_ISCALE, kwetS = kwet * DL_ISCALE;
         float pf = (float)w;
-        if (far) RMP_LOOP(1)
-        else RMP_LOOP(0)
+#if SY_DL_FINE
+        if (rlp) { if (far) RMP_LOOP(1, 1) else RMP_LOOP(0, 1) }
+        else
+#endif
+        if (far) RMP_LOOP(1, 0)
+        else RMP_LOOP(0, 0)
     }
 #undef RMP_LOOP
+#undef DL_TO16
+#undef DL_LPR
+#if SY_DL_FINE
+    if (rlp) {                          /* (the states back in the store's scale; one tap: the right's follows) */
+        if (one) lp1 = lp0;
+        s->dl_lp[1] = lp1 * DL_ISCALE;
+        lp0 *= DL_ISCALE;
+    }
+    if (!hpon) SY_FAR(dl_gate)(buf, w0);
+    }
+#endif
     s->dl_lp[0] = lp0; s->dl_hp[0] = hp0; s->ch_sh_from = shf; s->ch_sh_to = sht;
     s->dl_w = w;
     s->dl_ph = ph;
@@ -682,18 +792,44 @@ SY_FXR static void delay(sy_synth *s, float *l, float *r, int mode)
         if (hpa == 0.f) hp0 = 0.f;      /* (no high pass: its state goes. Kept, it was subtracted from every sample as a
                                          * constant: a DC in the loop and on the output, after the colour went above 64
                                          * and back while a sound passed, through patch loads until the next power-on) */
-#define DL_LOOP(HP) \
+#define DL_LOOP(HP, TO16) \
         for (i = 0; i < SY_BLOCK; i++) { \
             const float xl = l[i], xr = r[i], yl = rd16p(buf, pl[i]), yr = one ? yl : rd16p(buf, pr[i]); \
             float q = 0.5f * (xl + xr) * gin + fbs * yl; \
             { float v = lpa * (q - lp0); q = v + lp0; lp0 = q + lpz * v; }   /* (colour_coef's section; lpz 0: lp0 = q) */ \
             HP \
-            buf[(w + (uint32_t)i) & DL_MASK] = to16(q); \
+            buf[(w + (uint32_t)i) & DL_MASK] = TO16; \
             l[i] = (dry * xl + wets * yl) * ROUTE_G;   /* (the part's route here: one pass less) */ \
             r[i] = (dry * xr + wets * yr) * ROUTE_G; \
         }
-        if (hpa != 0.f) DL_LOOP({ float v = hpa * (q - hp0); float y = v + hp0; hp0 = y + v; q -= y; })
-        else DL_LOOP(;)
+#if SY_DL_FINE
+        if (hpa != 0.f) DL_LOOP({ float v = hpa * (q - hp0); float y = v + hp0; hp0 = y + v; q -= y; }, to16(q))
+        else {                          /* (1.27.28, DL_DEADBAND's note: the band by the feedback with the end gate;
+                                         * below 64 the low pass on the read, each tap its own) */
+            const uint32_t dbb = SY_FAR(dl_band)(fb, DL, DR);
+            if (lpa < 1.f) {
+                float lp1 = s->dl_lp[1] * DL_SCALE;   /* (the states in the read's scale) */
+                lp0 *= DL_SCALE;
+                for (i = 0; i < SY_BLOCK; i++) {   /* (one loop for one and two taps, as DL_LOOP: the RAM code's room) */
+                    const float xl = l[i], xr = r[i];
+                    float yl = rd16p(buf, pl[i]), yr;
+                    { float v = lpa * (yl - lp0); yl = v + lp0; lp0 = yl + v; }
+                    if (one) yr = yl;
+                    else { float v; yr = rd16p(buf, pr[i]); v = lpa * (yr - lp1); yr = v + lp1; lp1 = yr + v; }
+                    buf[(w + (uint32_t)i) & DL_MASK] = to16b(0.5f * (xl + xr) * gin + fbs * yl, dbb);
+                    l[i] = (dry * xl + wets * yl) * ROUTE_G;
+                    r[i] = (dry * xr + wets * yr) * ROUTE_G;
+                }
+                if (one) lp1 = lp0;     /* (one tap: the right's state follows) */
+                s->dl_lp[1] = lp1 * DL_ISCALE;
+                lp0 *= DL_ISCALE;
+            } else DL_LOOP(;, to16b(q, dbb))
+            SY_FAR(dl_gate)(buf, w);
+        }
+#else
+        if (hpa != 0.f) DL_LOOP({ float v = hpa * (q - hp0); float y = v + hp0; hp0 = y + v; q -= y; }, to16(q))
+        else DL_LOOP(;, to16(q))
+#endif
 #undef DL_LOOP
         s->dl_lp[0] = lp0; s->dl_hp[0] = hp0;
     }
@@ -924,6 +1060,9 @@ EQ_COLD void eq_coefs(sy_synth *s)     /* (flash: when a value changed) the band
 #else
 #define EQG_ATTR __attribute__((noinline))
 #endif
+#ifndef EQ_LR
+#define EQ_LR 1                         /* (1.27.33) eq: both sides of a band in one loop (bit-identical; 0: one each) */
+#endif
 static EQG_ATTR int eq_glide(sy_synth *s)
 {
     static const uint8_t K[9] = {PB + 92, PB + 93, PB + 94, PB + 95, PB + 96, PB + 45, PB + 46, PB + 97, PB + 98};
@@ -945,6 +1084,25 @@ SY_FXR static void eq(sy_synth *s, float *l, float *r)
         static const uint8_t BIT[4] = {1, 2, 4, 8};
         const float *q = s->eq_c[k];
         if (!(s->eq_on & BIT[k])) continue;
+#if EQ_LR
+        {   /* (1.27.33) both sides in one pass: each side's operations as before, in its own order (the same bits);
+             * the coefficients loaded once, one loop's overhead */
+            float a0 = s->eq_z[0][k][0], a1 = s->eq_z[0][k][1], b0 = s->eq_z[1][k][0], b1 = s->eq_z[1][k][1];
+            const float q0 = q[0], q1 = q[1], q2 = q[2], q3 = q[3], q4 = q[4];
+            (void)c;
+            for (i = 0; i < SY_BLOCK; i++) {    /* transposed direct form II */
+                float xi = l[i], y = q0 * xi + a0;
+                a0 = q1 * xi - q3 * y + a1;
+                a1 = q2 * xi - q4 * y;
+                l[i] = y;
+                xi = r[i]; y = q0 * xi + b0;
+                b0 = q1 * xi - q3 * y + b1;
+                b1 = q2 * xi - q4 * y;
+                r[i] = y;
+            }
+            s->eq_z[0][k][0] = a0; s->eq_z[0][k][1] = a1; s->eq_z[1][k][0] = b0; s->eq_z[1][k][1] = b1;
+        }
+#else
         for (c = 0; c < 2; c++) {
             float *x = c ? r : l, z0 = s->eq_z[c][k][0], z1 = s->eq_z[c][k][1];   /* (the states in registers) */
             float q0 = q[0], q1 = q[1], q2 = q[2], q3 = q[3], q4 = q[4];
@@ -956,6 +1114,7 @@ SY_FXR static void eq(sy_synth *s, float *l, float *r)
             }
             s->eq_z[c][k][0] = z0; s->eq_z[c][k][1] = z1;
         }
+#endif
     }
 }
 
@@ -1148,6 +1307,9 @@ SY_FXR void sy_fx_render(sy_synth *s, float *l, float *r, const float *ml, const
         int c, k;
         for (k = 0; k < SY_DELAY_FRAMES; k++) s->dl_buf[k] = 0;
         (void)c;
+#if SY_DL_FINE
+        dl_gq = 0u;
+#endif
         for (k = 0; k < 16; k++) s->rv_state[k] = 0.f;
         SY_FAR(hyb_rv_reset)();         /* (its ring is this memory) */
         s->fx_mode_last = (uint8_t)mode;
@@ -1496,6 +1658,10 @@ void sy_fx_rest_step(sy_synth *s, float *l, float *r)
         s->ch_sh_from = shf; s->ch_sh_to = sht;
         s->dl_ph = ph;
         s->dl_w += SY_BLOCK;
+#if SY_DL_FINE
+        if (FXV(s, 119) < 64.5f && dl_gq < DL_GQ_TOP) dl_gq += SY_BLOCK;   /* (the gate's count, as delay() at rest:
+                                         * its writes are zeros; not while the colour is a high pass) */
+#endif
     }
 }
 #endif

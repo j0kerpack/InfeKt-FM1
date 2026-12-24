@@ -65,7 +65,9 @@ typedef struct {
     float ring_g, noise_g, n_lpa, n_lpb, n_hpa, n_gain, nf_gain;
     float ring_s, sub_gb;               /* the sub's part in the ring's first factor and its balance gain with the ring
                                          * on (RING_SUB, synth.c); ring_s 0: none */
-    int n_mode;                         /* 0 white, 1 low pass, 2 high pass */
+    int n_mode;                         /* 0 white, 1 low pass, 2 high pass (HYB_NCOL2: 0 white, 1 coloured:
+                                         * y = b0 n + z, z = c n + p z; b0, c, p = n_lpa, n_hpa, n_lpb for the mix,
+                                         * n_gain, nf_gain, n_lpb for osc 2's noise FM, white too) */
     float olp_a, olp_b;                 /* the oscillators' top roll-off: a bilinear one-pole */
     float fm_i;                         /* modulation index */
     int fm_mode, sync, fm_saw;
@@ -85,8 +87,6 @@ typedef struct {
     float in_g;
     /* filters */
     int m1, m2, route;
-    float m4_g;                         /* filter 1 mode 4: the static path's level */
-    float f1x;                          /* filter 1 mode 4 / 6: the coloured noise's level there (F1_STALE), 0 none */
     float g1e, h1e, k1, pg1;            /* filter 1 at the block's end */
     float g2e, h2e, k2, pg2;
     float clk_g, clk_rate;              /* the start transient's size and speed */
@@ -166,6 +166,10 @@ void sy_voice_render(sy_synth *s, sy_voice_t *v, const sy_vblk_t *b, float *out_
 extern uint32_t (*sy_prof_clock)(void);
 extern uint32_t sy_prof_v[3];           /* the first core's voices' stages this block: oscillators, filters, amp (ticks) */
 #endif
+#include "sy_partc.h"                 /* (1.26.6: Part C, HYB_MULTI and SY_PROF builds; nothing without) */
+#ifdef PARTC
+void sy_pc_run2(const sy_osc_t *o, uint32_t ph, sy_pc2_t *p, float *out);   /* (sy_voice.c) Part C's block, mono */
+#endif
 #define XCLK_DB 0.01f                   /* (1.19.10) the delay's tempo follows the MIDI clock's by more than this (sy_fx.c) */
 #ifndef XCLK_DL_GLIDE
 #define XCLK_DL_GLIDE 1                 /* (1.19.58, the owner's decision; docs/extclock-tempo.md) 1: under an external
@@ -241,6 +245,24 @@ void sy_sat_build(sy_synth *s, int type, float drive);
 void sy_waves_build(sy_wtab_t *w, int id);
 void sy_fx_render(sy_synth *s, float *l, float *r, const float *ml, const float *mr);
 void sy_fx_reset(sy_synth *s);
+#ifndef SY_DL_FINE
+#define SY_DL_FINE 1                    /* (1.27.28) the delay loop's finer rounding (sy_fx.c, DL_DEADBAND's note): the band
+                                         * by the feedback, the colour's low pass on the read side, the end gate; 0:
+                                         * 1.27.27's loop to the bit */
+#endif
+#ifndef HYB_NCOL2
+#define HYB_NCOL2 1                     /* (1.31.8) the noise colour as one pole and one zero from a measured table: a low
+                                         * pass with a floor below 64, a low shelf above it (synth.c ncol, PROVENANCE.md);
+                                         * 0: 1.31.7's low pass / high pass to the bit */
+#endif
+#ifndef LAD_S1
+#define LAD_S1 1                        /* (1.27.32) filter 1's analog modes (4-7): the loop with one limit after stage 1
+                                         * (sy_voice.c vr_filt, synth.c lad_set); 0: 1.27.31's loop to the bit */
+#endif
+#ifndef LAD_S2
+#define LAD_S2 1                        /* (1.27.32, with LAD_S1) its feedback law over the resonance (synth.c lad_set);
+                                         * 0: the first model's hold (host only, not a release set-up) */
+#endif
 #ifndef SY_FX_REST
 #define SY_FX_REST 1                    /* the effects at rest skipped, exactly (sy_fx.c); 0: they always run */
 #endif

@@ -1,0 +1,14 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# part e of drum_c1274.sh (1.27.4: the TEK plays the 909, LIGHT plays HARD)
+wait 1500
+stload c1274_up.bin
+reboot
+wait 1500
+kmis 0 1 5
+hit 0 2
+wait 30
+peakreset
+wait 100
+expect peak_db_min -40

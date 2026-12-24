@@ -175,6 +175,8 @@ wait 200
 glolcdhas OFF -
 csis 1 -
 tap HOME
+wait 100
+tap HOME
 wait 200
 tap HOME
 wait 200
@@ -195,6 +197,8 @@ tap REC
 wait 200
 csis 0 -
 tap HOME
+wait 100
+tap HOME
 wait 200
 tap HOME
 wait 200
@@ -204,7 +208,7 @@ wait 200
 glopos MIDI
 tap REC
 wait 200
-glopos MIDI_CC
+glopos CC_LIST
 tap REC
 wait 200
 ccpos 40
@@ -216,6 +220,8 @@ midi B0 15 40
 wait 200
 csmsg 0
 cmis 40 21 0
+tap HOME
+wait 100
 tap HOME
 wait 200
 tap HOME
@@ -231,8 +237,10 @@ csmsg 1
 echo == 11: undo: the learned line's edit is an undo step as before
 undois 1
 wait 10100
-echo == 12: the reader: a learned line's sweep is said once it settles (CC 21 now Cutoff's)
+echo == 12: the reader: a learned line's sweep is said once it settles (CC 21 now Cutoff's; 1.26.4: a new reader
+echo == first hears the screen, HOME)
 listen
+said HOME
 said_none
 midi B0 15 10
 wait 100
@@ -276,7 +284,7 @@ wait 200
 glopos MIDI
 tap REC
 wait 200
-glopos MIDI_CC
+glopos CC_LIST
 tap REC
 wait 200
 ccpos reset
@@ -303,6 +311,8 @@ ccis 74 --__LFO1>Osc1*
 ccpos 74
 wait 300
 shot learn_lost_line.png
+tap HOME
+wait 100
 tap HOME
 wait 200
 tap HOME

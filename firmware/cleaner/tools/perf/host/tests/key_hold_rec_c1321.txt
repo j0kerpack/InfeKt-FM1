@@ -1,0 +1,288 @@
+# requires: nofactory multi keyhold
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.32.1: REC held 1 s switches HOLD on the menus' blocks, HOME's pages and the arp sequencer's page (not while it records);
+# HOME and PLAY mode's page: PLAY OVER as before (HOLD is REC tapped there); the drums' page, the launcher, GLO, the lists,
+# SAVE: no HOLD. Every short press as 1.32.0's. And the sequencer, its KEY LATCH and RECORD with HOLD
+wait 1500
+listen
+arpa 0
+echo == HOME: tapped HOLD, held PLAY OVER
+press REC
+wait 1200
+said PLAY OVER
+release REC
+wait 200
+unsaid Hold
+holdis 0
+press REC
+wait 1200
+release REC
+wait 200
+tap REC
+wait 200
+said Hold ON
+tap REC
+wait 200
+said Hold OFF
+echo == FX, SEL, ENV, LFO, EDIT, ARP: held 1 s on and off (once a press, at the mark), nothing at the release
+tap FX
+wait 300
+press REC
+wait 900
+holdis 0
+wait 250
+said Hold ON
+holdis 1
+btnis REC 1
+wait 1500
+holdis 1
+release REC
+wait 200
+holdis 1
+press REC
+wait 1100
+release REC
+wait 200
+said Hold OFF
+holdis 0
+tap REC
+wait 200
+said Hold HOLD REC
+holdis 0
+tap SEL
+wait 300
+press REC
+wait 1100
+release REC
+wait 100
+holdis 1
+tap ENV
+wait 300
+press REC
+wait 1100
+release REC
+wait 100
+holdis 0
+tap LFO
+wait 300
+press REC
+wait 1100
+release REC
+wait 100
+holdis 1
+tap ARP
+wait 300
+press REC
+wait 1100
+release REC
+wait 100
+holdis 0
+tap REC
+wait 200
+holdis 1
+tap REC
+wait 200
+holdis 0
+tap HOME
+wait 300
+echo == the arp sequencer's page: tapped RECORD, held HOLD; not while RECORD is armed
+tap SEQ
+wait 300
+viewis 10
+press REC
+wait 1100
+release REC
+wait 200
+said Hold ON
+unsaid Record
+holdis 1
+tap REC
+wait 200
+said Record ON
+holdis 0
+press REC
+wait 1100
+release REC
+wait 200
+holdis 0
+midi B0 40 7F
+wait 100
+midi B0 40 00
+wait 100
+holdis 0
+tap REC
+wait 200
+said Record OFF
+echo == the drums' page: held: nothing; tapped: RECORD
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+viewis 11
+press REC
+wait 1200
+release REC
+wait 200
+holdis 0
+unsaid Record ON
+tap REC
+wait 200
+said Record ON
+tap REC
+wait 200
+said Record OFF
+tap HOME
+wait 300
+echo == the launcher and the kit's pages: held nothing, tapped where HOLD is
+lnopen
+wait 300
+press REC
+wait 1200
+release REC
+wait 200
+holdis 0
+tap REC
+wait 200
+unsaid HOLD REC
+holdis 0
+tap SEQ
+wait 300
+viewis 11
+tap SEL
+wait 300
+press REC
+wait 1200
+release REC
+wait 200
+holdis 0
+tap REC
+wait 200
+unsaid HOLD REC
+holdis 0
+tap HOME
+wait 300
+tap HOME
+wait 300
+echo == GLO: REC acts at its press alone
+tap GLO
+wait 300
+press REC
+wait 1200
+release REC
+wait 200
+holdis 0
+tap GLO
+wait 200
+tap HOME
+wait 200
+tap HOME
+wait 300
+echo == HOLD on, notes kept (a key, then a chord by MIDI), the sequencer started: they end as notes and are its input
+arpset 0
+tap REC
+wait 200
+midi 90 39 64
+midi 90 3C 64
+midi 80 39 00
+midi 80 3C 00
+wait 200
+gset 57,60
+tap PLAY
+wait 600
+khis 0 -
+latis 0 57
+sqlast 0 57
+echo (a key: under HOLD its input, LATCH: the next in its place)
+key w0 down 100
+wait 100
+key w0 up
+wait 1500
+sqlast 0 53
+sqkeysis 0 53
+key w4 down 100
+wait 100
+key w4 up
+wait 1500
+sqkeysis 0 60
+sqlast 0 60
+echo (HOLD off: KEY LATCH ON keeps the last one)
+tap REC
+wait 1500
+sqkeysis 0 -
+latis 0 60
+sqlast 0 60
+echo (MIDI notes: the pattern's KEY LATCH alone, HOLD off or on)
+midi 90 37 64
+midi 80 37 00
+wait 1500
+latis 0 55
+sqlast 0 55
+khis 0 -
+tap REC
+wait 200
+midi 90 39 64
+midi 80 39 00
+wait 1500
+khis 0 -
+latis 0 57
+tap PLAY
+wait 500
+gated -1
+khis 0 -
+echo (stopped: a MIDI note is a note again, held)
+midi 90 3C 64
+midi 80 3C 00
+wait 200
+gset 60
+khis 0 60
+echo == RECORD armed: HOLD off, what it held ends; a MIDI note recorded ends with its key
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+viewis 10
+tap REC
+wait 200
+said Record ON
+holdis 0
+gset -
+khis 0 -
+midi 90 3C 64
+wait 100
+midi 80 3C 00
+wait 200
+gated -1
+tap REC
+wait 200
+echo == STEP REC (SHIFT + REC) the same
+tap HOME
+wait 200
+tap REC
+wait 200
+midi 90 3C 64
+midi 80 3C 00
+wait 100
+gset 60
+tap SEQ
+wait 300
+press OCT-
+wait 400
+tap REC
+wait 200
+release OCT-
+wait 200
+said Step REC ON
+holdis 0
+gset -
+press REC
+wait 1200
+release REC
+wait 200
+holdis 0
+tap HOME
+wait 300
+gated -1
+bal rec

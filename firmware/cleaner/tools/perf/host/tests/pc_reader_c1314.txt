@@ -1,0 +1,73 @@
+# requires: multi
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.4 (the owner accepts it: the reader says what the strip shows): the count while PRECOUNT counts in is built in
+# one place (seq_state, HYB_PCTITLE): the screen reader's run says "PRECOUNT 1.1" (up to 1.31.3 "P1 COUNT 1.1"), the
+# strip splits the same text into "PRECOUNT" and "1.1" (as 1.31.3). Stopped and running as before ("P1 STOP 1x", "P1
+# PLAY 1x"). Both sequencer pages, RECORD armed, PRECOUNT 1 BAR, 140 BPM; "where": the reader asks for the whole page.
+gl47
+wait 1500
+listen
+bpm 140
+tap GLO
+wait 200
+glopos SEQ
+tap REC
+wait 200
+glopos PRECOUNT
+tap REC
+wait 200
+turn SELECT 1
+wait 100
+tap REC
+wait 200
+echo == page 10: stopped, counting, running
+tap SEQ
+wait 300
+viewis 10
+tap REC
+wait 300
+where
+wait 300
+said P1 STOP 1x, RECORD ON
+press PLAY
+release PLAY
+wait 100
+lcdis PRECOUNT 1.1
+where
+wait 100
+said PRECOUNT 1.1, RECORD ON
+wait 1900
+where
+wait 100
+said P1 PLAY 1x, RECORD ON
+press PLAY
+release PLAY
+wait 300
+tap REC
+wait 300
+echo == page 11: stopped, counting, running
+tap SEQ
+wait 300
+viewis 11
+tap REC
+wait 300
+where
+wait 300
+said P1 STOP 1x, RECORD ON
+press PLAY
+release PLAY
+wait 100
+lcdis PRECOUNT 1.1
+where
+wait 100
+said PRECOUNT 1.1, RECORD ON
+wait 1900
+where
+wait 100
+said P1 PLAY 1x, RECORD ON
+press PLAY
+release PLAY
+wait 300
+tap REC
+wait 300

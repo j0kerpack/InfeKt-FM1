@@ -1,0 +1,95 @@
+# requires: nofactory multi v1308 drcur v1312
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.4 (the owner's decision: "SHIFT at 0.3 s"): SHIFT_HOLD_MS 300 (was 500). What a press of OCT- means now:
+# - let go before 300 ms, nothing else used: the octave down (HOME) / the 16-step block back (a sequencer's page), as
+#   before; between 300 and 500 ms it is SHIFT now and changes nothing (up to 1.31.3 it was still the octave / block);
+# - OCT+ pressed within OC_PAIR_MS (300 ms) of OCT-: the pair (never SHIFT, HOME not lit); from 300 ms on: SHIFT, OCT+
+#   alone does its own on its release (the octave up), OCT- none (no gap and no overlap between the pair and SHIFT).
+# The block shown is read from a step key held past the hold time (EDIT STEP n): w8 is step 9 in block 1, 25 in block 2.
+# The lights: the button string FX SEL ENV LFO EDIT GLO HOME SAVE ARP SEQ PLAY REC OCT- OCT+, HOME the 7th.
+gl47
+wait 1500
+autosave 0
+echo == HOME: a 250 ms press the octave down, a 400 ms press nothing (1.31.3: the octave down)
+octis 0
+press OCT-
+wait 250
+release OCT-
+wait 300
+octis -1
+tap OCT+
+wait 300
+octis 0
+press OCT-
+wait 400
+release OCT-
+wait 300
+octis 0
+echo == the pair: OCT+ 200 ms after OCT-, both held to 400 ms: no SHIFT (HOME not lit), no octave either way
+press OCT-
+wait 200
+press OCT+
+wait 200
+ltis --------------------------- ------m-------
+release OCT+
+release OCT-
+wait 300
+octis 0
+echo == OCT+ 350 ms after OCT- (SHIFT already): no pair; OCT+ let go the octave up, OCT- let go nothing
+press OCT-
+wait 350
+ltis --------------------------- ------#-------
+press OCT+
+wait 100
+release OCT+
+wait 100
+release OCT-
+wait 300
+octis 1
+tap OCT-
+wait 300
+octis 0
+echo == arp page, LENGTH 32: OCT+ block 2; a 250 ms OCT- press back to block 1
+tap SEQ
+wait 300
+viewis 10
+spin K1 1
+wait 1700
+sqcis 0 7 32
+tap OCT+
+wait 300
+key w8 down 100
+wait 400
+lcdis EDIT_STEP 25
+key w8 up
+wait 300
+press OCT-
+wait 250
+release OCT-
+wait 300
+key w8 down 100
+wait 400
+lcdis EDIT_STEP 9
+key w8 up
+wait 300
+echo == a 400 ms OCT- press on block 2 leaves block 2 (1.31.3: back to block 1)
+tap OCT+
+wait 300
+press OCT-
+wait 400
+release OCT-
+wait 300
+key w8 down 100
+wait 400
+lcdis EDIT_STEP 25
+key w8 up
+wait 300
+echo == SHIFT + PLAY after 350 ms: PLAY mode's message (no transport start)
+press OCT-
+wait 350
+tap PLAY
+wait 100
+release OCT-
+wait 300
+sqrunis 0 0

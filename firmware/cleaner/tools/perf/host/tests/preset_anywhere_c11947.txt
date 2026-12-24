@@ -1,4 +1,4 @@
-# requires: nofactory
+# requires: nofactory kitfx
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 J0KERPACK
 # 1.19.47 (the owner's decision): PRESET works wherever "Preset HOME ONLY" was said up to 1.19.46 (app.c ps_away,
@@ -179,11 +179,11 @@ viewis 1
 placeis
 tap HOME
 wait 300
-echo == GLO > DRUM KIT
-tap GLO
+echo == the drum kit's page (1.27.2: the drums' page's SEL)
+seqlast 2
+tap SEQ
 wait 300
-glopos DRUM_KIT
-tap REC
+tap SEL
 wait 300
 viewis 12
 placemark
@@ -196,8 +196,10 @@ patchis A002 0 1
 wait 3200
 viewis 12
 placeis
-echo == kept: a question up (the kit's RESET, BUS's K4)
-turn SELECT 2
+echo == kept: a question up (the kit's RESET, BUS's K4 up to 1.30.7; 1.30.8: VOICE's K4, the SEL group)
+turn SELECT -5
+wait 300
+turn SELECT 1
 wait 200
 turn K4 1
 wait 200
@@ -211,8 +213,7 @@ placeis
 patchis A002 0 0
 tap HOME
 wait 300
-tap HOME
-wait 300
+seqlast 0
 tap HOME
 wait 300
 echo == PLAY mode's assignment editor (PLAY mode on)
@@ -333,28 +334,7 @@ wait 300
 tap HOME
 wait 300
 viewis 0
-echo == kept: GLO > VELOCITY > CALIBRATE
-tap GLO
-wait 300
-glopos VELOCITY
-tap REC
-wait 200
-glopos CALIBRATE
-tap REC
-wait 200
-turn PRESET 1
-wait 100
-unsaid Preset
-msgis none
-viewis 5
-tap HOME
-wait 300
-tap HOME
-wait 300
-tap HOME
-wait 300
-tap HOME
-wait 300
+echo (1.30.7: GLO > VELOCITY > CALIBRATE's case in vcal_kept_c1307, HYB_VCAL alone)
 echo == kept: the launcher's sets page (the launcher's rows: PRESET its own, the part's patch at once, as before)
 mxmode 1
 wait 300

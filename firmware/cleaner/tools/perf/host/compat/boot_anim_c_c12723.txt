@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# part C (on 1.27.22's host simulator, the downgrade): part B's store loads (CLK LOCK OFF as stored); another GLO
+# change written by GLO's auto-save, a reboot; dumped for part D
+stload ba_b.bin
+reboot
+wait 1500
+clklis OFF
+wrmark
+gvx uauto 1
+wait 3000
+wris 1
+pwrcut
+reboot
+wait 1500
+clklis OFF
+stdump ba_c.bin

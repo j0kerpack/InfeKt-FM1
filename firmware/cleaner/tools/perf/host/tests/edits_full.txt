@@ -107,7 +107,7 @@ echo == the drums: a hit, ERASE-like CLEAR, small edits, UNDO
 tap SEQ
 wait 300
 viewis 11
-tapkey b1
+tapkey b2
 tapkey w2
 wait 100
 drstis 0 1 3 1

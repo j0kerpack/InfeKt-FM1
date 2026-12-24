@@ -1,0 +1,58 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.7 (HYB_VCAL, 0 as shipped: GLO > VELOCITY > CALIBRATE out of the menu and the image): a calibrated unit's
+# stored ends (set.ve_lo / ve_hi, the top row C#5 .. G5) keep working and stay in the settings object. Runs in either
+# build (HYB_VCAL 0 and 1) with the same results: the ends loaded from the store (vecal), the velocities they give
+# (vevel, with the values the HYB_VCAL 1 build gives), a GLO change saved by itself keeps the bytes (setpeek), a bad
+# pair (high <= low) is the row's as before. Host commands: setpoke velo/vehi, setpeek, vevel (hostcmd.c)
+wait 1500
+listen
+setsave C005 C005
+echo == as shipped: no ends (the row's)
+vecal 0 0 0
+vevel 0 30 67
+echo == a calibrated unit's ends stored: C#5 20-60, F5 10-40, G5 5 / 4 (bad: the row's)
+setpoke velo0 20
+setpoke vehi0 60
+setpoke velo4 10
+setpoke vehi4 40
+setpoke velo6 5
+setpoke vehi6 4
+reboot
+wait 1500
+vecal 0 20 60
+vecal 4 10 40
+vecal 6 0 0
+vecal 1 0 0
+vevel 0 20 1
+vevel 0 40 64
+vevel 0 60 127
+vevel 4 20 43
+vevel 4 40 127
+vevel 1 30 67
+vevel 6 30 67
+echo == a GLO change (VELOCITY > CURVE, K4) saved by itself: the ends written back as loaded
+tap GLO
+wait 300
+glopos VELOCITY
+tap REC
+wait 300
+glopos CURVE
+spin K4 1
+wait 1000
+tap HOME
+wait 300
+tap HOME
+wait 300
+setpeek velo0 20
+setpeek vehi0 60
+setpeek velo4 10
+setpeek vehi4 40
+setpeek velo6 0
+setpeek vehi6 0
+reboot
+wait 1500
+vecal 0 20 60
+vecal 4 10 40
+vevel 0 40 64

@@ -1,0 +1,74 @@
+# requires: nofactory multi v1312
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.4 (seen in 1.31.3, not changed then): LENGTH turned down left the drums' SELECT STEP cursor and the melody
+# page's finder past the pattern's end (LENGTH 64, the cursor on 50, LENGTH 16: the line kept "STEP 50" until
+# SELECT's next detent jumped to 16). Now the cursor goes to the pattern's last step at once (seq_blk_fix: LENGTH, a
+# pattern loaded); SELECT goes on from there. A cursor within the new length stays where it is.
+wait 1500
+listen
+autosave 0
+echo == the melody page's finder: LENGTH 64, the finder on 40, LENGTH 16: on 16
+tap SEQ
+wait 300
+viewis 10
+spin K1 2
+wait 300
+sqcis 0 7 64
+spin SELECT 39
+wait 2000
+sqcis 0 12 40_--
+spin K1 -2
+wait 300
+sqcis 0 7 16
+wait 2000
+sqcis 0 12 16_--
+spin SELECT -1
+wait 2000
+sqcis 0 12 15_--
+echo (within the length: kept)
+spin SELECT -10
+wait 2000
+spin K1 1
+wait 300
+spin K1 -1
+wait 2000
+sqcis 0 12 5_C4
+echo == the drums: SELECT STEP, LENGTH 64, the cursor on 50, LENGTH 32: on 32, LENGTH 16: on 16
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+tap EDIT
+wait 300
+turn SELECT 8
+wait 100
+tap REC
+wait 200
+said SELECT STEP
+tap EDIT
+wait 300
+spin K1 2
+wait 300
+spin SELECT -70
+wait 300
+spin SELECT 49
+wait 2000
+sqcis 1 5 50
+spin K1 -1
+wait 2000
+sqcis 1 5 32
+spin K1 -1
+wait 2000
+sqcis 1 5 16
+spin SELECT -1
+wait 2000
+sqcis 1 5 15
+echo (within the length: kept)
+spin SELECT -10
+wait 300
+spin K1 2
+wait 300
+spin K1 -2
+wait 2000
+sqcis 1 5 5

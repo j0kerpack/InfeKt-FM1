@@ -1,4 +1,4 @@
-# requires: nofactory
+# requires: nofactory nopedhold
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 J0KERPACK
 # 1.19.57: GLO > MIDI > USB HOST (OFF / ON, app.c uh_*): the USB port the host of a USB MIDI device (the platform's

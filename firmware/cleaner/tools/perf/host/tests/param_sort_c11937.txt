@@ -195,6 +195,8 @@ akis Mx1_Amount
 tap REC
 wait 200
 tap HOME
+wait 100
+tap HOME
 wait 300
 echo == a USER knob's list: NONE, MOD WHEEL (1.19.68), then the same with the shimmer's values; Shim Tone (code f3) and Mx3B Dest by name
 spin SELECT 1

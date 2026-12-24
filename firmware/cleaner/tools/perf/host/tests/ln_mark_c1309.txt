@@ -1,0 +1,113 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.9 (the owner, HYB_LNMARK 0): the launcher's eight progress keys (the eight highest white keys, steps 9-16 in
+# keylvis), idle: keys 1 and 8 at the middle level (the bar's ends); key 5's mark (1.30.8: half lit, a half bar's,
+# "not in the middle") off. Running: the bar fills left to right as before, key 5 lit in its turn (not at the middle
+# level). The part keys (white 1-3) lit as before
+wait 1500
+listen
+lncyc 1
+mxmode 1
+bpm 120
+lnset 1 1 0 0
+lnmd 1 1
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+viewis 13
+echo == idle: the part keys lit, the bar's ends at the middle level, key 5 off
+keylvis ###.....m......m -
+echo == running: the bar fills; key 5 (key 21) lit and dark over two bars, never at the middle level
+tap PLAY
+wait 300
+kseenclr
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseen
+wait 100
+kseenis 21 blink
+echo == stopped again (PLAY): idle as before
+tap PLAY
+wait 2500
+viewis 13
+keylvis ###.....m......m -

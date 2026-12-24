@@ -1,0 +1,123 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.35 (the owner): STEP RECORD's UNDO (SHIFT + HOME, K4's UNDO? REC) takes back the last step entered (a step's
+# keys one undo level; up to 1.27.34 the whole session) and puts the cursor after the last step left on, where the
+# next note continues (gaps before it do not count; nothing left: step 1), wherever the cursor was
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+echo == CLEAR, STEP RECORD on (SHIFT + REC), four notes: steps 1 .. 4, the cursor at 5
+spin K4 1
+wait 100
+tap REC
+wait 300
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srcis 1 1 0
+key w4 down 60
+wait 120
+key w4 up
+wait 80
+key w5 down 60
+wait 120
+key w5 up
+wait 80
+key w6 down 60
+wait 120
+key w6 up
+wait 80
+key w7 down 60
+wait 120
+key w7 up
+wait 80
+srcis 1 5 0
+sqis 1111............
+echo == SHIFT + HOME: step 4 back, the cursor at 4
+press OCT-
+wait 600
+tap HOME
+wait 100
+release OCT-
+wait 300
+sqis 111.............
+srcis 1 4 0
+lcdis STEP_REC --
+echo == K4's UNDO? REC: step 3 back, the cursor at 3
+spin K4 -1
+wait 200
+tap REC
+wait 300
+sqis 11..............
+srcis 1 3 0
+echo == a note into step 3, then a gap: the cursor to 6, a note there (steps 1 2 3 . . 6)
+key w6 down 60
+wait 120
+key w6 up
+wait 80
+spin SELECT 2
+wait 100
+srcis 1 6 0
+key w4 down 60
+wait 120
+key w4 up
+wait 80
+sqis 111..1..........
+echo == the cursor back to step 2, SHIFT + HOME: step 6 back, the cursor after step 3 (the last left on), at 4
+spin SELECT -5
+wait 100
+srcis 1 2 0
+press OCT-
+wait 600
+tap HOME
+wait 100
+release OCT-
+wait 300
+sqis 111.............
+srcis 1 4 0
+echo == two keys struck together: one step (STEP RECORD writes a NOTE: the last key struck), one undo level
+key w4 down 60
+wait 30
+key w6 down 60
+wait 120
+key w4 up
+key w6 up
+wait 80
+srcis 1 5 0
+press OCT-
+wait 600
+tap HOME
+wait 100
+release OCT-
+wait 300
+sqis 111.............
+srcis 1 4 0
+echo == undone to nothing: the cursor at 1
+press OCT-
+wait 600
+tap HOME
+wait 100
+release OCT-
+wait 300
+press OCT-
+wait 600
+tap HOME
+wait 100
+release OCT-
+wait 300
+press OCT-
+wait 600
+tap HOME
+wait 100
+release OCT-
+wait 300
+sqis ................
+srcis 1 1 0

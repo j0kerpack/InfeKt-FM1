@@ -22,6 +22,10 @@ by a unipolar triangle (osc 1's); it is read from the demodulated frequency's fu
                    the power in bands of osc 1's frequency around each multiple (all lines that crowd there summed):
                    with detune 0 the lines of the carrier's harmonics coincide and their sum depends on osc 1's and
                    osc 2's phases at the note-on (the reference: a new relation at each note-on).
+  shape            (1.27.21) the index against osc 2's shape (0-127) at amounts 8 and 16 (note 72, osc 1 at -48): osc 2's
+                   fundamental cut out by an FFT mask (0.6-1.9 x f2) before the demodulation, so that a carrier with
+                   harmonics reads as a sine does (the earlier tracker read the whole carrier: only a sine's reading
+                   is the index)
 Every number of sy_cln_fm.h and of synth.c's FM sum comes from here (PROVENANCE.md)."""
 import os, sys, json
 import numpy as np
@@ -88,6 +92,22 @@ def itrack(y, f1, f2):
 def pmap(fn, xs):
     with ThreadPoolExecutor(JOBS) as ex:
         return list(ex.map(fn, xs))
+
+
+def shape(engs):
+    note, s1, s2 = SETUPS[0]
+    cases = [(a, sh) for a in (8, 16) for sh in (0, 16, 32, 48, 64, 80, 96, 112, 127)]
+    for e in engs:
+        f1, f2 = freqs(e, note, s1, s2)
+        def one(c):
+            y = tone(e, pat(c[0], s1, s2, shape2=c[1]), note)
+            Y = np.fft.rfft(y); fr = np.fft.rfftfreq(len(y), 1 / FS)
+            Y[(fr < 0.6 * f2) | (fr > 1.9 * f2)] = 0
+            return demod(np.fft.irfft(Y, len(y)), f1)[1] * np.pi ** 2 / 4 / f2
+        r = pmap(one, cases)
+        for a in (8, 16):
+            print('%-10s amount %3d (law %.3f): index at osc 2 shape %s' % (os.path.basename(e)[:10], a, law(a), '  '.join(
+                '%d:%.3f' % (sh, x) for (aa, sh), x in zip(cases, r) if aa == a)), flush=True)
 
 
 # ---------------------------------------------------------------------------------------------------------- index
@@ -297,6 +317,8 @@ def trig(engs):
 
 
 if __name__ == '__main__':
+    if sys.argv[1] == 'shape':
+        shape([a if a != 'ref' else os.environ.get('MLAB_REFENG', os.path.join(mlab.ROOT, 'work', 'ref_engine.sh')) for a in sys.argv[2:]]); sys.exit(0)
     what = sys.argv[1]
     args = [a for a in sys.argv[2:] if not a.startswith('--')]
     engs = args or [os.environ['MLAB_REFENG'], mlab.CLN]

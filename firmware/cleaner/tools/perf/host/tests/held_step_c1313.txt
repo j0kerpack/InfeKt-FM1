@@ -1,0 +1,195 @@
+# requires: nofactory multi v1308 drcur v1312
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.3 (the owner's finding on 1.31.2): the drums' EDIT > SELECT STEP, a step key held past the hold time showed the
+# SELECT cursor's step on the SELECT line, not the step held. Now on both sequencer pages a step's look shown (held
+# past DR_HOLD_MS or a knob turned) moves the page's cursor onto that step (the drums' SELECT STEP cursor, the arp
+# page's finder): the SELECT line, the strip's EDIT STEP, the overview's mark agree during the hold and after the
+# release, SELECT goes on from there; a tap that only toggles leaves the cursor. Checked at LENGTH 16, 32 and 64, with
+# the cursor in another block of 16 than the key held. SELECT INSTR: the line names the instrument as before.
+# The arp page's line while a step is held is OFFSET (as before); its finder's line "9 C4" shows after the release.
+# A knob turned while held opens the roll (no SELECT line drawn): the line checked after the release.
+# Screen (gl47, LENGTH 16): the overview's step s (1..16) at x 4 + (s - 1) * 14.25, the cursor's column 82,64,16 at y 90
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+echo == arp page, LENGTH 16: the finder on step 5
+spin SELECT 4
+wait 300
+wait 1700
+sqcis 0 12 5_C4
+echo (step 9's key held past the hold time: EDIT STEP 9; let go: the finder's line on 9, SELECT goes on to 10)
+key w8 down 100
+wait 400
+stepis 9 0
+lcdis EDIT_STEP 9
+key w8 up
+wait 300
+stepis 0
+sqcis 0 12 9_C4
+spin SELECT 1
+wait 300
+sqcis 0 12 10_--
+echo (a tap on step 3 toggles it, the finder stays on 10)
+tapkey w2
+wait 600
+sqis 1.1.1...1...1...
+sqcis 0 12 10_--
+tapkey w2
+wait 600
+sqis 1...1...1...1...
+echo (a knob turned before the hold time: the look at once, the finder onto step 12)
+key w11 down 100
+wait 50
+spin K4 1
+wait 300
+stepis 12 0
+key w11 up
+wait 2500
+sqcis 0 12 12_--
+echo == arp page, LENGTH 32: the finder in block 1 (12), OCT+ to block 2, step 25's key held
+spin K1 1
+wait 1700
+sqcis 0 7 32
+tap OCT+
+wait 300
+key w8 down 100
+wait 400
+lcdis EDIT_STEP 25
+key w8 up
+wait 300
+sqcis 0 12 25_--
+spin SELECT 1
+wait 300
+sqcis 0 12 26_--
+echo == arp page, LENGTH 64: OCT+ twice more (block 4), step 64's key held
+spin K1 1
+wait 1700
+sqcis 0 7 64
+tap OCT+
+wait 200
+tap OCT+
+wait 300
+key w15 down 100
+wait 400
+lcdis EDIT_STEP 64
+key w15 up
+wait 300
+sqcis 0 12 64_--
+spin SELECT -1
+wait 300
+sqcis 0 12 63_--
+spin K1 -2
+wait 1700
+echo == the drums' page, EDIT > SELECT STEP
+tap SEQ
+wait 400
+viewis 11
+insis 0
+drsis 0 1...1...1...1...
+tap EDIT
+wait 300
+turn SELECT 8
+wait 100
+tap REC
+wait 200
+said SELECT STEP
+tap EDIT
+wait 300
+spin SELECT -70
+wait 300
+spin SELECT 4
+wait 1700
+sqcis 1 5 5
+fbpxis 64 90 82,64,16
+echo (step 9's key held past the hold time: the line, the strip and the column on 9, not 5)
+key w8 down 100
+wait 400
+stepis 9 0
+lcdis EDIT_STEP BD_9
+sqcis 1 5 9
+fbpxis 121 90 82,64,16
+fbpxis 64 90 16,16,16
+key w8 up
+wait 300
+drsis 0 1...1...1...1...
+sqcis 1 5 9
+lcdis DRUMS P1_BD
+fbpxis 121 90 82,64,16
+fbpxis 64 90 16,16,16
+spin SELECT 1
+wait 300
+sqcis 1 5 10
+echo (a tap on step 3 toggles it, the cursor stays on 10)
+tapkey w2
+wait 600
+drsis 0 1.1.1...1...1...
+sqcis 1 5 10
+tapkey w2
+wait 600
+drsis 0 1...1...1...1...
+sqcis 1 5 10
+echo (a knob turned before the hold time: the look at once, the cursor onto step 12)
+key w11 down 100
+wait 50
+spin K1 1
+wait 300
+stepis 12 0
+key w11 up
+wait 300
+sqcis 1 5 12
+echo == the drums, LENGTH 32: the cursor in block 1 (12), OCT+ to block 2, step 25's key held
+spin K1 1
+wait 1700
+sqcis 1 6 32
+tap OCT+
+wait 300
+key w8 down 100
+wait 400
+lcdis EDIT_STEP BD_25
+sqcis 1 5 25
+key w8 up
+wait 300
+sqcis 1 5 25
+spin SELECT 1
+wait 300
+sqcis 1 5 26
+echo == the drums, LENGTH 64: OCT+ twice more (block 4), step 64's key held
+spin K1 1
+wait 1700
+sqcis 1 6 64
+tap OCT+
+wait 200
+tap OCT+
+wait 300
+key w15 down 100
+wait 400
+lcdis EDIT_STEP BD_64
+sqcis 1 5 64
+key w15 up
+wait 300
+sqcis 1 5 64
+spin SELECT -1
+wait 300
+sqcis 1 5 63
+echo == SELECT INSTR: the line the instrument, a step held as before
+tap EDIT
+wait 300
+turn SELECT 8
+wait 100
+tap REC
+wait 200
+said SELECT INSTR
+tap EDIT
+wait 300
+key w4 down 100
+wait 400
+lcdis EDIT_STEP BD_53
+sqcis 1 5 BD
+key w4 up
+wait 300
+sqcis 1 5 BD

@@ -79,9 +79,10 @@ done
 for old in "$@"; do
     n=$(basename "$old" .fwsc)
     m=$(echo "$n" | grep -o '1\.19\.[0-9]*' | head -1); m=${m##*.}   # (the version's last number, by the name)
-    if [ -z "$m" ] && echo "$n" | grep -q '1\.2[6-9]\.[0-9]'; then m=70; fi   # (1.26.0, the new numbering: 1.19.70
+    if [ -z "$m" ] && echo "$n" | grep -qE '1\.(2[6-9]|[3-9][0-9])\.[0-9]'; then m=70; fi   # (1.26.0, the new numbering: 1.19.70
                                          # renamed, 1.19.62's platform, no patch since; later 1.2x.y the same until a
-                                         # platform patch comes: then add its loader here)
+                                         # platform patch comes: then add its loader here; 1.30.6: 1.30 .. 1.99 too,
+                                         # docs/version-numbers.md)
     if [ -z "$m" ]; then echo "back to $n: no version in its name, no loader to model it: FAIL"; rc=1; continue
     elif [ "$m" -le 57 ]; then L=ldr_old; w="its loader"
     elif [ "$m" -le 61 ]; then L=ldr_mid; w="its loader, 1.19.58-61"

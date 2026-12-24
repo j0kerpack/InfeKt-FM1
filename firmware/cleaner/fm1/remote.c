@@ -40,7 +40,9 @@
 #define RE_ROOM 32u                      /* the matrix's activity sent only with this much room in USB's out queue
                                           * (half: a host that reads; the lowest priority, never in an upload's way) */
 #ifndef HYB_REMOTE_LV                    /* the matrix's slots live (4B): not in the Bluetooth single build (its flash
-                                          * is short: ~600 B); its editor's lights show the slots in use alone there */
+                                          * is short: ~600 B); its editor's lights show the slots in use alone there.
+                                          * (cost, measured 1.27.14, the Bluetooth two-part build, HYB_REMOTE_LV=0
+                                          * against 1: flash 568 B, pool 4 B) */
 #if FM1B_BLE && !defined(HYB_MULTI)
 #define HYB_REMOTE_LV 0
 #else

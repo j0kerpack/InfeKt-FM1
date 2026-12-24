@@ -1,0 +1,119 @@
+# requires: nofactory v1308
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.8 (the owner, HYB_SRKEYS): STEP RECORD stopped, the key(s) of the note(s) in the cursor's step lit steadily (a
+# CHORD step all of them, an empty step none, notes outside the keys' range none), the cursor's key blinking over them
+# as before (it wins where they meet); KEY LIGHTS ON and OFF alike (ASSUMPTION: a function display, as the blink);
+# running: as 1.30.7 (ltis: the keys in key order, key 0 F3; "-" the blinking key, either way)
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+echo == STEP RECORD on step 1 (C4, key 7): key 7 steady, key 0 blinking
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srcis 1 1 0
+ltis -......#................... -
+kseenclr
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseenis 0 blink
+kseenis 7 on
+kseenis 2 off
+echo == step 2 (empty): nothing but its key (2) blinking
+spin SELECT 1
+wait 300
+srcis 1 2 0
+ltis ..-........................ -
+echo == step 2 a CHORD C4 E4 G4 (K1, CHORD ENTRY, REC): keys 7, 11, 14 steady
+spin K1 -1
+wait 400
+ceis 1 2
+key w4 down 90
+wait 80
+key w4 up
+key w6 down 90
+wait 80
+key w6 up
+key w8 down 90
+wait 80
+key w8 up
+wait 100
+tap REC
+wait 300
+ceis 0
+echo (an empty step: the cursor on to 3; SELECT back to 2)
+srcis 1 3 0
+spin SELECT -1
+wait 300
+srcis 1 2 0
+sqch 2 0,4,7
+ltis ..-....#...#..#............ -
+echo == OCT+ twice: the keys from F5, the chord's notes out of range: none
+press OCT+
+release OCT+
+wait 100
+press OCT+
+release OCT+
+wait 300
+octis 2
+ltis ..-........................ -
+press OCT-
+release OCT-
+wait 100
+press OCT-
+release OCT-
+wait 300
+octis 0
+echo == KEY LIGHTS OFF: the same
+tap REC
+wait 300
+tap GLO
+wait 200
+glopos KEY_LIGHTS
+tap REC
+wait 200
+tap REC
+wait 200
+keydarkis 1
+tap SEQ
+wait 300
+viewis 10
+tap REC
+wait 300
+srcis 1 1 0
+spin SELECT 1
+wait 300
+srcis 1 2 0
+ltis ..-....#...#..#............ -
+echo == running (PLAY to the cursor): as 1.30.7: KEY NOTES, step 1's C4 sounding (key 7); the cursor's chord (keys 11,
+echo == 14) not shown, its key (2) blinking
+tap PLAY
+wait 30
+ltis ..-....#................... -
+wait 1500
+tap REC
+wait 300
+tap HOME
+wait 300

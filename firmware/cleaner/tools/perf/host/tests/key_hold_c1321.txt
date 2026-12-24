@@ -1,0 +1,435 @@
+# requires: nofactory multi keyhold nopedhold
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.32.1: HOLD's LATCH and SUSTAIN (GLO > LOOK & FEEL > HOLD MODE), HOLD for the MIDI notes in, REC held 1 s, the pedal
+# an ordinary one, ARP HOLD before HOLD (app.c kh_*). F3 53, G3 55, A3 57, C4 60, F4 65. gset / gsetb: the keys gated in part A's / B's
+# engine; khis: the MIDI notes HOLD keeps
+wait 1500
+listen
+arpa 0
+arpb 0
+wait 100
+echo == LATCH as shipped, HOLD off at power-on
+hmis LATCH
+holdis 0 0
+echo == HOLD off: a key and a MIDI note end as ever
+key w0 down 100
+midi 90 3C 64
+wait 100
+gset 53,60
+key w0 up
+midi 80 3C 00
+wait 100
+gset -
+khis 0 -
+echo == LATCH: a chord let go sounds on; the next key takes its place; keys added while one is down join
+tap REC
+wait 300
+said Hold ON
+holdtile ON
+key w0 down 100
+key w2 down 100
+wait 100
+key w0 up
+key w2 up
+wait 300
+gset 53,57
+noteout 53 1
+key w4 down 100
+wait 100
+gset 60
+noteout 53 0
+noteout 57 0
+key w7 down 100
+wait 100
+gset 60,65
+key w4 up
+key w7 up
+wait 200
+gset 60,65
+echo == a finger kept down: the notes let go give way, the one down stays (KEY LATCH's rule)
+key w0 down 100
+key w2 down 100
+wait 100
+key w2 up
+wait 100
+gset 53,57
+key w4 down 100
+wait 100
+gset 53,60
+key w0 up
+key w4 up
+wait 100
+gset 53,60
+echo == the same key again: one voice, restarted
+key w4 down 100
+wait 100
+gset 60
+gated 60
+key w4 up
+wait 100
+gset 60
+echo == MIDI notes: held the same way; they and the keys take each other's place
+midi 90 30 64
+midi 90 34 64
+wait 100
+gset 48,52
+midi 80 30 00
+midi 80 34 00
+wait 200
+gset 48,52
+khis 0 48,52
+midi 90 37 64
+wait 100
+gset 55
+khis 0 -
+midi 80 37 00
+wait 100
+gset 55
+key w0 down 100
+wait 100
+gset 53
+khis 0 -
+key w0 up
+wait 100
+midi 90 3C 64
+wait 100
+gset 60
+midi 80 3C 00
+wait 100
+echo == the same MIDI note again
+midi 90 3C 64
+wait 50
+gset 60
+midi 80 3C 00
+wait 50
+gset 60
+midi 90 3C 64
+midi 80 3C 00
+midi 90 3C 64
+midi 80 3C 00
+wait 100
+gset 60
+khis 0 60
+echo == HOLD off: all end
+tap REC
+wait 300
+said Hold OFF
+gset -
+khis 0 -
+bal latch
+echo == SUSTAIN: notes add up until HOLD is off, the same note one voice
+hmode SUSTAIN
+tap REC
+wait 300
+key w0 down 100
+wait 50
+key w0 up
+midi 90 3C 64
+midi 80 3C 00
+wait 50
+key w2 down 100
+wait 50
+key w2 up
+midi 90 30 64
+midi 80 30 00
+midi 90 3C 64
+midi 80 3C 00
+wait 200
+gset 48,53,57,60
+khis 0 48,60
+tap REC
+wait 300
+gset -
+khis 0 -
+bal sustain
+hmode LATCH
+echo == HOLD off while keys are down: those stay until let go
+tap REC
+wait 200
+key w0 down 100
+key w2 down 100
+midi 90 3C 64
+wait 100
+key w2 up
+wait 100
+gset 53,57,60
+tap REC
+wait 200
+gset 53,60
+key w0 up
+midi 80 3C 00
+wait 200
+gset -
+echo == PANIC and MIDI's all notes off end everything
+tap REC
+wait 200
+key w0 down 100
+wait 50
+key w0 up
+wait 50
+midi 90 3C 64
+midi 80 3C 00
+wait 50
+gset 60
+midi B0 7B 00
+wait 200
+gset -
+khis 0 -
+holdis 1 0
+key w0 down 100
+wait 50
+key w0 up
+wait 100
+gset 53
+midi B0 7B 00
+wait 200
+gset -
+noteout 53 0
+midi 90 3C 64
+midi 80 3C 00
+wait 100
+gset 60
+press OCT-
+press OCT+
+wait 500
+release OCT-
+release OCT+
+wait 300
+said PANIC
+holdis 0 0
+gset -
+khis 0 -
+bal panic
+echo == a patch change ends the notes held, HOLD stays on
+tap REC
+wait 200
+midi 90 3C 64
+midi 80 3C 00
+wait 100
+gset 60
+turn PRESET 2
+wait 700
+gset -
+khis 0 -
+holdis 1 0
+wait 3500
+key w0 down 100
+wait 50
+key w0 up
+wait 100
+gset 53
+turn PRESET -2
+wait 700
+gset -
+wait 3500
+arpa 0
+tap REC
+wait 300
+holdis 0 0
+bal patch
+echo == mono (key mode 1): the last note held, LATCH: the next grip in its place
+pset 94 1
+wait 200
+tap REC
+wait 200
+midi 90 3C 64
+midi 80 3C 00
+wait 100
+gset 60
+midi 90 40 64
+midi 80 40 00
+wait 100
+gset 64
+key w0 down 100
+wait 50
+key w0 up
+wait 100
+gset 53
+tap REC
+wait 200
+gset -
+bal mono
+echo == key mode 5 (the patch's own hold): HOLD off ends nothing the patch holds; PANIC does
+pset 94 5
+wait 200
+tap REC
+wait 200
+key w0 down 100
+wait 50
+key w0 up
+wait 100
+gset 53
+tap REC
+wait 200
+gset 53
+press OCT-
+press OCT+
+wait 500
+release OCT-
+release OCT+
+wait 300
+gset -
+pset 94 0
+wait 200
+echo == voice stealing: many MIDI notes in SUSTAIN, no note left behind
+hmode SUSTAIN
+tap REC
+wait 200
+midi 90 24 64
+midi 80 24 00
+midi 90 26 64
+midi 80 26 00
+midi 90 28 64
+midi 80 28 00
+midi 90 2A 64
+midi 80 2A 00
+midi 90 2C 64
+midi 80 2C 00
+midi 90 2E 64
+midi 80 2E 00
+midi 90 30 64
+midi 80 30 00
+midi 90 32 64
+midi 80 32 00
+midi 90 34 64
+midi 80 34 00
+midi 90 36 64
+midi 80 36 00
+midi 90 38 64
+midi 80 38 00
+midi 90 3A 64
+midi 80 3A 00
+midi 90 3C 64
+midi 80 3C 00
+midi 90 3E 64
+midi 80 3E 00
+midi 90 40 64
+midi 80 40 00
+midi 90 42 64
+midi 80 42 00
+midi 90 44 64
+midi 80 44 00
+wait 300
+tap REC
+wait 300
+gset -
+khis 0 -
+bal steal
+hmode LATCH
+echo == ARP HOLD decides: with it on, HOLD adds nothing; without it HOLD feeds the arpeggiator
+arpset 1
+pset 132 1
+wait 200
+tap REC
+wait 200
+key w0 down 100
+key w2 down 100
+wait 100
+key w0 up
+key w2 up
+wait 200
+arpkeys 53,57
+midi 90 41 64
+midi 80 41 00
+wait 300
+khis 0 -
+arpkeys 65
+arpis 1
+echo (HOLD off: the arpeggiator's own latch stays)
+tap REC
+wait 500
+arpkeys 65
+arpis 1
+echo (ARP HOLD off: over)
+pset 132 0
+wait 1500
+arpis 0
+echo (HOLD alone: it keeps the arpeggiator's keys, LATCH replaces them)
+tap REC
+wait 200
+key w0 down 100
+key w2 down 100
+wait 100
+key w0 up
+key w2 up
+wait 300
+arpkeys 53,57
+midi 90 41 64
+midi 80 41 00
+wait 100
+khis 0 65
+arpkeys 65
+echo (ARP HOLD turned on meanwhile takes them over)
+pset 132 1
+wait 300
+khis 0 -
+arpkeys 65
+tap REC
+wait 500
+arpkeys 65
+arpis 1
+pset 132 0
+wait 200
+arpset 0
+wait 1500
+gated -1
+bal arp
+echo == the pedal (CC 64) is an ordinary pedal in both modes (1.32.2, the owner; toggling HOLD: key_hold_ped_c1321)
+hmode LATCH
+wait 100
+midi B0 40 7F
+wait 100
+holdis 0 0
+pedis 1
+midi 90 3C 64
+midi 80 3C 00
+midi 90 40 64
+midi 80 40 00
+wait 200
+khis 0 -
+gset 60,64
+midi B0 40 00
+wait 300
+gated -1
+holdis 0 0
+pedis 0
+hmode SUSTAIN
+wait 100
+midi B0 40 7F
+wait 100
+holdis 0 0
+pedis 1
+midi 90 3C 64
+midi 80 3C 00
+midi 90 40 64
+midi 80 40 00
+wait 200
+khis 0 -
+gset 60,64
+midi B0 40 00
+wait 300
+gated -1
+holdis 0 0
+pedis 0
+hmode LATCH
+wait 100
+echo (HOLD on in LATCH: the pedal down keeps the notes let go; up: HOLD's stay)
+tap REC
+wait 200
+midi 90 3C 64
+midi 80 3C 00
+wait 100
+gset 60
+midi B0 40 7F
+wait 100
+holdis 1 0
+midi B0 40 00
+wait 200
+holdis 1 0
+gset 60
+tap REC
+wait 200
+gset -
+gated -1
+bal pedal

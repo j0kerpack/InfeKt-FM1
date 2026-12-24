@@ -1,0 +1,132 @@
+# requires: multi
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.10 (the owner's corrections to 1.27.9): EDIT > METRONOME on every sequencer's list (the arp sequencers' too:
+# after SWING, before BACK; no STEP SOUND there), one shared setting (set.ck_fl CK_FL_NOMET). OFF: no RECORD click on
+# the arp sequencer's page either; PRECOUNT's count clicks always (OFF no longer silences it). 140 BPM, a beat 128
+# ticks, a bar 512
+gl47
+wait 1500
+listen
+bpm 140
+tap GLO
+wait 200
+glopos SEQ
+tap REC
+wait 200
+glopos PRECOUNT
+tap REC
+wait 200
+turn SELECT 1
+wait 100
+tap REC
+wait 200
+glolcdis SEQ 1_BAR
+tap SEQ
+wait 300
+viewis 10
+echo == SEQ A's list: METRONOME ON as shipped (the twelfth line; 1.30.6: DIV before SWING SRC), BACK after it; REC: OFF
+tap EDIT
+wait 300
+turn SELECT 11
+wait 100
+selcdis SEQ_EDIT METRONOME_ON
+turn SELECT 1
+wait 100
+selcdis SEQ_EDIT BACK
+turn SELECT 1
+wait 100
+selcdis SEQ_EDIT BACK
+turn SELECT -1
+wait 100
+tap REC
+wait 200
+said METRONOME OFF
+selcdis SEQ_EDIT METRONOME_OFF
+tap EDIT
+wait 200
+seonis 0
+echo == OFF: RECORD with PRECOUNT: the count's four clicks, none after
+tap REC
+wait 300
+said Record ON
+mcclr
+press PLAY
+release PLAY
+wait 100
+ckis 1 neg
+wait 1700
+ckis 1 pos
+wait 900
+mcis 4 -512 128
+press PLAY
+release PLAY
+wait 300
+said STOP
+echo == the drums' list: the same setting (OFF)
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+tap EDIT
+wait 300
+turn SELECT 6
+wait 100
+selcdis DRUM_EDIT METRONOME_OFF
+echo == ON again by K4 on SEQ A's list: the count and RECORD's clicks
+tap EDIT
+wait 200
+seqlast 0
+tap SEQ
+wait 300
+viewis 10
+tap EDIT
+wait 300
+turn SELECT 11
+wait 100
+turn K4 1
+wait 200
+selcdis SEQ_EDIT METRONOME_ON
+tap EDIT
+wait 200
+tap REC
+wait 300
+said Record ON
+mcclr
+press PLAY
+release PLAY
+wait 1800
+mcis 5 -512 128
+press PLAY
+release PLAY
+wait 300
+echo == SINGLE (HYB_MIDIPART 0; else SINGLE+MIDI): SEQ B's MIDI-only page's list shows it too
+tap HOME
+wait 300
+# (1.27.11: SEQ B's MIDI-only page in SINGLE+MIDI alone; 1.32.0, HYB_MIDIPART 0: in SINGLE again: "mxmode seqb")
+mxmode seqb
+wait 200
+sqshow 1
+wait 300
+pageis 10 0 1
+tap EDIT
+wait 300
+turn SELECT 11
+wait 100
+selcdis SEQ_EDIT METRONOME_ON
+tap EDIT
+wait 200
+echo == LAYER: SEQ B's list shows it too
+tap HOME
+wait 300
+mxmode 1
+wait 200
+sqshow 1
+wait 300
+pageis 10 0 1
+lcdis SEQ_B NONE
+tap EDIT
+wait 300
+turn SELECT 11
+wait 100
+selcdis SEQ_EDIT METRONOME_ON

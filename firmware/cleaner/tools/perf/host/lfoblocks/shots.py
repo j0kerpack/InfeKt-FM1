@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
+# (1.31.6: the STACK pictures and the BLOCK VIEW line need a simulator built with HOST_CFLAGS=--cflag=-DHYB_BVSTACK=1)
 # (1.19.40) shots.py HOST_BINARY OUTDIR [ENV_SIM SYMM_SIM]: the LFO menu walked from its first block to its last and
 # into EDIT (LFO 1, LFO 1 SET, LFO 1 MOD, LFO 2, LFO 2 SET, LFO 2 MOD, LFO 3, LFO 3 SET, the EDIT list, REC: EDIT > LFO 1)
 # in BLOCK VIEW TABS ("t") and STACK ("s"), rendered by the host simulator: OUTDIR/<view>_lfo_<n>.png (240 x 240),

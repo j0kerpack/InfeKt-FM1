@@ -1,0 +1,79 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.35 (the owner): EVENT's list without FING 1 (CHORD, NOTE, FING 2 .. 8, FING POLY): NOTE plays the lowest finger
+# (the lowest input note + OFFSET; the BASE NOTE with none), as FING 1 did. A stored FING 1 step (code 2) plays as
+# before, reads as NOTE and is not dim with PLAY OVER; EVENT turned from it gives NOTE's neighbours (CHORD, FING 2).
+# Here: step 1 FING 1 +2, step 5 NOTE +2, step 9 FING 2 +2, played with no key, one key and three keys held: steps 1
+# and 5 alike. (The full comparison: every case of KEY LATCH, PATCH ARP, PLAY OVER with 0 / 1 / 3 keys, the same note
+# events: build/rel-1.27.35/fing, not committed)
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+sqset 0 1 2 2
+sqset 0 5 1 2
+sqset 0 9 3 2
+sqset 0 13 -
+sqev 1 2 NOTE
+sqev 5 1 NOTE
+sqev 9 3 FING_2
+tap HOME
+wait 300
+viewis 0
+echo == (on HOME the keys are the sequencer's input) no key: the BASE NOTE (C4) + 2 for all three
+sqplclr
+tap PLAY
+wait 2100
+tap PLAY
+wait 300
+sqpl 0 1 62
+sqpl 0 5 62
+sqpl 0 9 62
+echo == one key (w2, A3: 57): + 2
+sqplclr
+key w2 down 90
+wait 50
+tap PLAY
+wait 2100
+tap PLAY
+wait 300
+key w2 up
+wait 300
+sqpl 0 1 59
+sqpl 0 5 59
+sqpl 0 9 59
+echo == three keys (F3 A3 C4): steps 1 and 5 the lowest + 2, step 9 the second + 2
+sqplclr
+key w0 down 90
+key w2 down 90
+key w4 down 90
+wait 50
+tap PLAY
+wait 2100
+tap PLAY
+wait 300
+key w0 up
+key w2 up
+key w4 up
+wait 300
+sqpl 0 1 55
+sqpl 0 5 55
+sqpl 0 9 59
+tap SEQ
+wait 300
+viewis 10
+echo == EVENT turned on step 1 (FING 1, shown NOTE): right FING 2, left back NOTE (written as NOTE now)
+key w0 down
+wait 100
+spin K1 1
+wait 50
+sqev 1 3 FING_2
+spin K1 -1
+wait 50
+sqev 1 1 NOTE
+key w0 up
+wait 300

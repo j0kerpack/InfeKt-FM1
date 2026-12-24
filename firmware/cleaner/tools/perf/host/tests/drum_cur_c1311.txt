@@ -1,0 +1,124 @@
+# requires: nofactory multi v1308 drcur v1312
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.1 (the owner's wish, HYB_DRCUR 2): the drums' EDIT > SELECT STEP, the cursor's step marked in
+# the overview: a column in the theme's dark accent (82,64,16 as the panel takes it) through the overview, across the
+# selected instrument's band lighter (131,105,32, an empty step held's colour), its hit there in the accent
+# (255,190,24; the band's other hits white). Stays after the key's blink and with its own key held; gone while another
+# step is held (that one's look as before)
+# and with SELECT INSTR. SELECT moves it: only the old and the new column drawn again (ovis). Screen: the overview's
+# top at y 66, step s's left at OV_X(s) + 4; BD's row y 110..113, SD's 106..109
+# (1.31.2, HYB_DRSTEPL) SELECT STEP's line the step alone ("5", was "5 BD"): sqcis adapted ("v1312")
+# (1.31.3, the owner) another step's key held past the hold time: the cursor moves onto it (its column, its line), and
+# stays there after the release; 1.31.1 .. 1.31.2: that step lit alone, the column back on the old cursor
+gl47
+wait 1500
+listen
+autosave 0
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+insis 0
+drsis 0 1...1...1...1...
+echo == SELECT INSTR (as shipped): nothing marked
+spin SELECT 1
+wait 300
+spin SELECT -1
+wait 1500
+insis 0
+fbpxis 92 90 16,16,16
+fbpxis 64 111 255,255,255
+echo == EDIT > SELECT STEP
+tap EDIT
+wait 300
+turn SELECT 8
+wait 100
+tap REC
+wait 200
+said SELECT STEP
+tap EDIT
+wait 300
+echo == the cursor on step 5 (BD hits): the column, BD's hit there in the accent, the band lighter under it
+spin SELECT 4
+wait 300
+sqcis 1 5 5
+fbpxis 64 70 82,64,16
+fbpxis 64 90 82,64,16
+fbpxis 64 111 255,190,24
+fbpxis 64 113 131,105,32
+fbpxis 92 90 16,16,16
+echo == step 7 (empty): the column there, the band lighter; step 5 as before; two columns drawn again
+ovis clr
+spin SELECT 2
+wait 300
+sqcis 1 5 7
+ovis 2 -
+fbpxis 92 90 82,64,16
+fbpxis 92 111 131,105,32
+fbpxis 92 113 131,105,32
+fbpxis 64 90 16,16,16
+fbpxis 64 111 255,255,255
+fbpxis 64 113 41,44,49
+echo == after the key's blink (1.2 s): the mark stays, nothing drawn
+ovis clr
+wait 1500
+ovis 0 -
+fbpxis 92 90 82,64,16
+echo == SD by its black key: the band moves to SD's row, the column stays; BD's row in the column the column's colour
+tapkey b2
+wait 300
+insis 1
+fbpxis 92 90 82,64,16
+fbpxis 92 109 131,105,32
+fbpxis 92 113 82,64,16
+echo == step 5's key held (past the hold time; SD hits there): the cursor moves onto it (1.31.3): its column, its hit in the accent; let go after 500 ms (nothing toggled): the column stays on 5
+key w4 down 100
+wait 500
+stepis 5 0
+sqcis 1 5 5
+fbpxis 92 90 16,16,16
+fbpxis 64 107 255,190,24
+fbpxis 64 90 82,64,16
+key w4 up
+wait 300
+drsis 1 ....1.......1...
+sqcis 1 5 5
+fbpxis 92 90 16,16,16
+fbpxis 64 90 82,64,16
+fbpxis 64 107 255,190,24
+echo == step 7's key held: the cursor back on 7, its look and the column; they stay after the release
+key w6 down 100
+wait 500
+stepis 7 0
+fbpxis 92 90 82,64,16
+fbpxis 92 109 131,105,32
+key w6 up
+wait 300
+drsis 1 ....1.......1...
+fbpxis 92 90 82,64,16
+echo == LENGTH 64 (SD hits on 5 and 13): the cursor's column 2 px wide (step 7 at x 27); step 13 (a hit, in the accent) at x 48, two columns drawn again
+spin K1 2
+wait 300
+fbpxis 27 90 82,64,16
+fbpxis 28 90 82,64,16
+fbpxis 29 90 16,16,16
+ovis clr
+spin SELECT 6
+wait 300
+sqcis 1 5 13
+ovis 2 -
+fbpxis 48 90 82,64,16
+fbpxis 48 107 255,190,24
+fbpxis 27 90 16,16,16
+echo == SELECT INSTR again: no mark
+tap EDIT
+wait 300
+turn SELECT 8
+wait 100
+tap REC
+wait 200
+said SELECT INSTR
+tap EDIT
+wait 300
+fbpxis 48 90 16,16,16

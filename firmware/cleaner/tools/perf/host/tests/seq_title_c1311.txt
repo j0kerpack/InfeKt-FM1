@@ -1,0 +1,225 @@
+# requires: nofactory multi v1308 seqtitle v1312
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.1 (the owner's wishes, HYB_SEQTITLE 1): the sequencers' titles short. (a) no DIV ("1x") in any title; (b) the
+# drums' "DRUMS" (was "DRUM SEQ"), no PLAY, the pattern, SELECT STEP's cursor's step and the instrument ("DRUMS  P1 12
+# BD"; SELECT INSTR no step; PRECOUNT "DRUM REC  P1 COUNT 1.1": no step, no instrument, as it fits); (c) the melody page's "SEQ" / "SEQ A" /
+# "SEQ B" (was "ARP SEQ" ...), SEQ B's MIDI-only page in SINGLE "SEQ B MIDI" (was "B MIDI ONLY"), no PLAY
+# (ASSUMPTION; HYB_SEQTITLE 2 keeps it there), COUNT as before; (d) "LIVE REC  P1", "STEP REC" as before; (e) LIVE
+# REC's SELECT line the step alone ("2"), the finder's and STEP REC's with the note. The reader as before (STOP, 1x).
+# stripfit: each state fits the strip (its fonts in the line: v1.31.1.md's table)
+# (1.31.2, HYB_DRSTEPL) the drums' title without the step in every state, SELECT STEP too: its lines adapted ("v1312")
+# (1.31.3, HYB_PCTITLE: counting in the strip reads "PRECOUNT" and the count alone; up to 1.31.2 "LIVE REC  P1 COUNT 1.1" / "DRUM REC  P1 COUNT 1.1")
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+echo == the reader as before (its page name and "STOP 1x")
+said P1 STOP 1x
+echo == (c) stopped, running: SEQ P1 (no PLAY, no 1x)
+lcdis SEQ P1
+stripfit seq
+press PLAY
+release PLAY
+wait 300
+lcdis SEQ P1
+stripfit seq
+press PLAY
+release PLAY
+wait 300
+echo == (e) the finder's line: step and note
+sqcis 0 12 1_C4
+echo == (d) live recording: LIVE REC P1; (e) its SELECT line the step alone
+tap REC
+wait 300
+said Record ON
+lcdis LIVE_REC P1
+stripfit seq
+sqcis 0 12 1
+slris LIVE_REC OCT-_+_REC
+spin SELECT 1
+wait 300
+sqcis 0 12 2
+wait 2500
+press PLAY
+release PLAY
+wait 300
+lcdis LIVE_REC P1
+stripfit seq
+press PLAY
+release PLAY
+wait 300
+lcdis SEQ P1
+sqcis 0 12 2_--
+echo == STEP RECORD: STEP REC and the cursor's note, as before
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+said Step REC ON
+lcdis STEP_REC C4
+stripfit seq
+tap REC
+wait 300
+said Step REC OFF
+lcdis SEQ P1
+echo == (b) the drums' page: DRUMS P1 BD stopped and running
+tap SEQ
+wait 300
+viewis 11
+lcdis DRUMS P1_BD
+stripfit seq
+press PLAY
+release PLAY
+wait 300
+lcdis DRUMS P1_BD
+stripfit seq
+press PLAY
+release PLAY
+wait 300
+echo == drum RECORD: DRUM REC P1 BD
+tap REC
+wait 300
+lcdis DRUM_REC P1_BD
+stripfit seq
+tap REC
+wait 300
+echo == (b) SELECT STEP: (1.31.2, HYB_DRSTEPL: no step in the title; 1.31.1 showed the cursor's step)
+tap EDIT
+wait 300
+turn SELECT 8
+wait 100
+tap REC
+wait 200
+said SELECT STEP
+tap EDIT
+wait 300
+lcdis DRUMS P1_BD
+spin SELECT 11
+wait 2500
+lcdis DRUMS P1_BD
+stripfit seq
+tapkey b2
+wait 2500
+lcdis DRUMS P1_SD
+spin K1 2
+wait 300
+spin SELECT 52
+wait 2500
+lcdis DRUMS P1_SD
+stripfit seq
+press PLAY
+release PLAY
+wait 300
+lcdis DRUMS P1_SD
+press PLAY
+release PLAY
+wait 300
+echo == PRECOUNT 1 BAR: the count (no step), as before but the title
+tap GLO
+wait 200
+glopos SEQ
+tap REC
+wait 200
+glopos PRECOUNT
+tap REC
+wait 200
+turn SELECT 1
+wait 100
+tap REC
+wait 200
+tap SEQ
+wait 300
+viewis 11
+tap REC
+wait 300
+press PLAY
+release PLAY
+wait 100
+lcdis PRECOUNT 1.1
+stripfit seq
+press PLAY
+release PLAY
+wait 300
+tap EDIT
+wait 300
+turn SELECT 8
+wait 100
+tap REC
+wait 200
+said SELECT INSTR
+tap EDIT
+wait 300
+lcdis DRUMS P1_SD
+tap SEQ
+wait 300
+viewis 10
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+press PLAY
+release PLAY
+wait 100
+lcdis PRECOUNT 1.1
+stripfit seq
+press PLAY
+release PLAY
+wait 300
+echo == two parts (LAYER): SEQ A, SEQ B, LIVE REC A / B
+mxmode 1
+wait 300
+tap HOME
+wait 300
+sqshow 0
+wait 300
+lcdis SEQ_A P1
+stripfit seq
+tap REC
+wait 300
+lcdis LIVE_REC_A P1
+stripfit seq
+tap REC
+wait 300
+sqshow 1
+wait 300
+lcdis SEQ_B NONE
+spin K3 1
+wait 1800
+lcdis SEQ_B P2
+press PLAY
+release PLAY
+wait 300
+lcdis SEQ_B P2
+press PLAY
+release PLAY
+wait 300
+tap REC
+wait 300
+lcdis LIVE_REC_B P2
+stripfit seq
+tap REC
+wait 300
+echo == SINGLE (HYB_MIDIPART 0; else SINGLE+MIDI): SEQ B MIDI, LIVE REC B
+tap HOME
+wait 300
+mxmode seqb
+wait 200
+sqshow 1
+wait 300
+lcdis SEQ_B_MIDI P2
+stripfit seq
+tap REC
+wait 300
+lcdis LIVE_REC_B P2
+tap REC
+wait 300
+tap HOME
+wait 300

@@ -1,0 +1,36 @@
+# requires: nofactory bvstack
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.4, part 7 (drum_c1274.txt until 1.31.5; 1.31.6: STACK is out of the release, HYB_BVSTACK 0)
+wait 1500
+listen
+seqlast 2
+tap SEQ
+wait 300
+echo == 7: BLOCK VIEW STACK: the kit's pages with the next block under the lit one
+tap GLO
+wait 200
+glopos BLOCK_VIEW
+tap REC
+wait 200
+bvis 1 STACK -
+tap HOME
+wait 300
+seqlast 2
+tap SEQ
+wait 300
+tapkey b0 100
+wait 300
+tap SEL
+wait 400
+viewis 12
+shot kit_stack_sound.png
+spin SELECT 1
+wait 300
+shot kit_stack_voice.png
+tap FX
+wait 300
+shot kit_stack_sends.png
+spin SELECT 1
+wait 300
+shot kit_stack_bus.png

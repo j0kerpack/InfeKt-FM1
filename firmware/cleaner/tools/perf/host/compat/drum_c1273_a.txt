@@ -1,0 +1,15 @@
+# 1.27.3's downgrade check, part A (1.27.3): CP's MODEL BRT, COMP PUNCH (parallel), sends, AMOUNT, BD's DECAY set, the
+# kit written, the store dumped
+wait 1500
+km 6 1
+kitset 0 drv 32
+kitset 0 cs 30
+kitset 6 cs 64
+kitset 0 amt 40
+kitset 0 dec 2
+kitset 0 thr 9
+kitset 0 rel 10
+kitsave
+kmis 6 1 32
+csbytes 6100000000003f0000000028090a64c5
+stdump c1273_down.bin

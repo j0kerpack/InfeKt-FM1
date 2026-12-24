@@ -21,9 +21,18 @@ static int host_xmk;
 #endif
 static uint32_t host_pcn;                  /* (1.19.28) the Program Changes and Bank Selects (CC 0 / 32) out since
                                           * "pcclr" */
+static FILE *ck_log;                     /* (1.30.7, after the study build/clock-1.30.6) "cklog": every MIDI message out
+                                          * with the frame time of the block that sent it (the lost halves' frames
+                                          * counted: the time as the output plays it) */
+static double ck_xf, ck_lostf;           /* frames out, frames lost (silent halves) */
+static uint32_t ck_lose_n, ck_lose_per, ck_lose_cnt, ck_lose_seed = 12345u;
+static double ck_lose_p;
+static uint32_t ck_mk_mt;
+static double ck_mk_xf;
 static void host_midi_tap(uint32_t pkt, uint32_t to)
 {
     const uint32_t st = pkt >> 8 & 0xFFu, n = pkt >> 16 & 0x7Fu, v = pkt >> 24 & 0x7Fu;
+    if (ck_log) fprintf(ck_log, "%.0f %02x %u %u\n", ck_xf, (unsigned)st, (unsigned)n, (unsigned)v);
     if ((st & 0xF0u) == 0xC0u || ((st & 0xF0u) == 0xB0u && !(n & ~32u))) host_pcn++;
 #ifdef HOST_XM
     if (host_xmk && (st & 0xF0u) == 0x90u && v && host_xnn < 8192u) host_xnt[host_xnn++] = host_xnow;
@@ -139,10 +148,26 @@ static void host_fade_tap(uint32_t k, uint32_t lv)   /* (before plat_lights: lt_
 }
 static uint32_t host_spin;                 /* (1.18C46) "passes N": input() N more times every millisecond, the time not
                                           * moving (the device's main loop passes many times a millisecond) */
+#define HOST_SAYN 4096u
+static uint32_t host_say_t[HOST_SAYN], host_say_b[HOST_SAYN], host_say_n, host_say_seen, host_say_l0;   /* (1.26.4) each
+                                          * SAY's time and bytes on the wire (its text + 7: F0 7D 53 52 10 flags .. F7),
+                                          * from plat_host.c's log, looked at every millisecond: "rdcount" */
+static int host_arpl, host_arpk;          /* (1.27.5) "arplog": part A's arpeggiator's pattern notes printed as they come */
 void app_host_ms(void)
 {
     uint32_t i;
+    if (host_arpl && S.arp_k != host_arpk) {
+        host_arpk = S.arp_k;
+        if (S.arp_k) printf("  arpk %d note %d ms %u\n", S.arp_k, S.arp_note, (unsigned)plat_ms());
+    }
     for (i = 0; i < host_spin; i++) app_input_only();
+    if (said_len < host_say_seen) host_say_seen = host_say_l0 = 0;   /* (the log emptied by a check) */
+    for (; host_say_seen < said_len; host_say_seen++)
+        if (said_log[host_say_seen] == '\n') {
+            if (host_say_n < HOST_SAYN) { host_say_t[host_say_n] = plat_ms(); host_say_b[host_say_n] = host_say_seen - host_say_l0 + 7u; }
+            host_say_n++;
+            host_say_l0 = host_say_seen + 1u;
+        }
 }
 static int host_batt_v = 3;                 /* "batt": plat_battery's level (-1 .. 3; 4 up to 1.19.58: USB); the host's default full */
 #undef plat_battery
@@ -194,19 +219,21 @@ static int32_t host_enc(int role)
 #undef plat_sysex_send
 void sy_waves_build(sy_wtab_t *w, int id);   /* (sy_int.h's: "wtabis") */
 /* (1.19.63) the boot logo's hold (splash.c bi_hold) on the host: its watchdog feed (mk.sh: BI_FEED) is where a button
- * goes down during the wait ("bihold": PLAY host_bi_t ms in; HOME, held from before, let go then) */
-static uint32_t host_bi_t = ~0u, host_bi_0, host_bi_held;
+ * goes down during the wait ("bihold": PLAY host_bi_t ms in; HOME, held from before, let go then). 1.27.23: PLAY let go
+ * at the next feed (a cut waits for the buttons let go, bi_wait) */
+static uint32_t host_bi_t = ~0u, host_bi_0, host_bi_held, host_bi_up;
 static void host_bi_feed(void)
 {
+    if (host_bi_up) { held_btn &= ~(1u << B_PLAY); host_bi_up = 0; }
     if (host_bi_t != ~0u && plat_ticks24() - host_bi_0 >= host_bi_t * 1000u * PLAT_TICKS_PER_US) {
         if (host_bi_held) held_btn &= ~(1u << B_HOME);
-        else held_btn |= 1u << B_PLAY;
+        else { held_btn |= 1u << B_PLAY; host_bi_up = 1; }
         host_bi_t = ~0u;
     }
 }
 /* (0.90) the SysEx the app sends (mk.sh's hook): kept for "wsx" / "wsxf", the last frame's bytes */
 static uint8_t host_sx_last[1024];
-static uint32_t host_sx_n;
+static uint32_t host_sx_n, host_sx_cnt;   /* (1.27.13: cnt the frames out, "pxstd", "sxnone") */
 static FILE *host_sx_out;
 /* (0.98) the remote editor's frames out (remote.c, F0 7D 52 45 cmd): counted by cmd (41..4F), the buffer as an editor
  * would hold it from the dumps (42) and chunks (49), the last state (STAT), the last set's answer (43), the last
@@ -257,10 +284,23 @@ static void host_px_tap(const uint8_t *f, uint32_t n)
         host_pnl[host_pnn++] = n;
     }
 }
+#ifdef HYB_DUMP
+/* (1.27.14, HYB_DUMP: tests-dump/) the frames out since "dmpcap": the standard singles kept, the others counted */
+static uint8_t host_dl[UB_N + 8u][267], host_dsent[UB_SLOTS][256];
+static uint32_t host_dn, host_dother, host_dcap;
+#endif
 static void host_sx_tap(const uint8_t *f, uint32_t n)
 {
     uint32_t k;
+#ifdef HYB_DUMP
+    if (host_dcap) {
+        if (n == 267u && f[1] == 0x00 && f[2] == 0x20 && f[3] == 0x33 && f[6] == 0x10 && host_dn < UB_N + 8u)
+            memcpy(host_dl[host_dn++], f, 267u);
+        else host_dother++;
+    }
+#endif
     host_px_tap(f, n);
+    host_sx_cnt++;
     if (n >= 6u && f[0] == 0xF0 && f[1] == 0x7D && f[2] == 0x52 && f[3] == 0x45) host_re_tap(f, n);
     if (n <= sizeof host_sx_last) { for (k = 0; k < n; k++) host_sx_last[k] = f[k]; host_sx_n = n; }
     if (host_sx_out) fwrite(f, 1, n, host_sx_out);
@@ -276,9 +316,15 @@ static void host_sx_in(const uint8_t *f, uint32_t n)   /* a frame F0 .. F7 to th
 #define HAT_HAVE 0
 #endif
 #include <math.h>                        /* (sqrt, log10: "clkis") */
+static int hh_no, hh_nx;                 /* (1.27.3: "hhis n", "hhn") */
 static uint32_t q_mark;                  /* (after 0.98: "qmark", "qsync") */
+static const char *host_kspoken(const char *l)   /* (1.27.1) a kit column's label as the reader says it */
+{
+    return !strcmp(l, "C SEND") ? "COMP SEND" : !strcmp(l, "THRESH") ? "THRESHOLD" : !strcmp(l, "REL") ? "RELEASE" : l;
+}
 static uint32_t host_ohk[4];             /* (1.19.68) hashes kept (ohkeep, ohsame) */
 static uint32_t host_oh = 2166136261u, host_on;   /* the output's hash (FNV-1a of its words) and blocks since "ohreset" */
+static uint32_t host_onz;                 /* (1.27.12) the output's words not zero since "ohreset" ("ohzero") */
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12);
 #ifdef HYB_SHIMMER
 int hyb_rv_shim_on(void);
@@ -361,6 +407,127 @@ static int host_midi_in(uint32_t *pkt, int *port)
     return plat_midi_in(pkt, port);
 }
 #endif
+static FILE *host_ow;                     /* (1.27.5) "outraw": the output's file */
+#if HYB_SYNCOUT
+/* (1.31.7) SYNC OUT: the blocks as the platform hands them to app_out (after MASTER), watched since "soreset": the
+ * pulses' first frames (the frames out, ck_xf's count) and lengths, any sample of the right channel that is neither 0
+ * nor full scale, any of the left that is not the mono sum of what came in; the BD's hits (the blocks' first frames) */
+#define SO_MAX 4096u
+static double host_soe[SO_MAX], host_soh[SO_MAX];
+static uint32_t host_son, host_sohn, host_sob, host_sobad, host_sol, host_solmin = ~0u, host_solmax, host_sojb;
+static double host_soend = -1.;
+static int32_t host_solpk;               /* the left channel's peak ("solis") */
+#undef app_out
+void app_out(int32_t *d, uint32_t w);
+void app_out(int32_t *d, uint32_t w)     /* (mk.sh: the app's is app_out_dut) */
+{
+    int32_t in[2u * APP_BLOCK];
+    uint32_t i;
+    const double f0 = ck_xf - (double)APP_BLOCK;
+    memcpy(in, d, sizeof in);
+    app_out_dut(d, w);
+    host_sob++;
+    if (host_soend != f0) host_sol = 0;  /* (not the block after the last seen: a new run) */
+    host_soend = f0 + (double)APP_BLOCK;
+    for (i = 0; i < APP_BLOCK; i++) {
+        if (d[2u * i] != (in[2u * i] + in[2u * i + 1u]) >> 1) host_sobad++;
+        if (d[2u * i + 1u] && d[2u * i + 1u] != 8388607) host_sobad++;
+        if ((d[2u * i] < 0 ? -d[2u * i] : d[2u * i]) > host_solpk) host_solpk = d[2u * i] < 0 ? -d[2u * i] : d[2u * i];
+        if (d[2u * i + 1u]) {
+            if (!host_sol++ && host_son < SO_MAX) host_soe[host_son++] = f0 + (double)i;
+        } else if (host_sol) {
+            if (host_sol < host_solmin) host_solmin = host_sol;
+            if (host_sol > host_solmax) host_solmax = host_sol;
+            host_sol = 0;
+        }
+    }
+}
+static int host_so_cmd(const char *cmd, const char *a, const char *b)
+{
+    uint32_t i;
+    if (!strcmp(cmd, "syncis")) {        /* syncis V [S]: a check: GLO > AUDIO > SYNC OUT is V (0 OFF, 1 ON); S: the stored
+                                          * object's byte */
+        static uint8_t w[sizeof(settings_t)];
+        const int n = plat_store_load(OBJ_SETTINGS, w, sizeof w), o = (int)__builtin_offsetof(settings_t, syo),
+                  st = n > o ? w[o] : -1, bad = set.syo != atoi(a) || (b[0] && st != atoi(b));
+        printf("%s syncis %s %s (set %d, stored %d)\n", bad ? "FAIL" : "  ok", a, b, set.syo, st);
+        return 1;
+    }
+    if (!strcmp(cmd, "soreset")) {       /* the watch from here */
+        host_son = host_sohn = host_sob = host_sobad = host_solmax = 0;
+        host_solmin = ~0u;
+        host_solpk = 0;
+        return 1;
+    }
+    if (!strcmp(cmd, "sois")) {          /* sois LO HI: a check: LO .. HI pulses since soreset, each finished one SO_LEN
+                                          * frames, nothing but 0 and full scale on the right, the mono sum on the left */
+        const int bad = host_son < (uint32_t)atoi(a) || host_son > (uint32_t)atoi(b) || host_sobad
+                        || (host_solmax && (host_solmin != SO_LEN || host_solmax != SO_LEN));
+        printf("%s sois %s %s (%u pulses, length %d .. %u frames, %u wrong samples, %u blocks)\n", bad ? "FAIL" : "  ok", a, b,
+               (unsigned)host_son, host_solmax ? (int)host_solmin : 0, (unsigned)host_solmax, (unsigned)host_sobad, (unsigned)host_sob);
+        return 1;
+    }
+    if (!strcmp(cmd, "sosp")) {          /* sosp BPM TOL: a check: every spacing within TOL frames of 60 / BPM / 2 s, the mean
+                                          * within TOL / pulses */
+        const double id = (double)S.fs * 30. / atof(a), tol = atof(b);
+        double lo = 1e9, hi = 0., m = 0.;
+        for (i = 1; i < host_son; i++) {
+            const double d = host_soe[i] - host_soe[i - 1u];
+            if (d < lo) lo = d;
+            if (d > hi) hi = d;
+        }
+        if (host_son > 1u) m = (host_soe[host_son - 1u] - host_soe[0]) / (double)(host_son - 1u);
+        printf("%s sosp %s %s (%u spacings: ideal %.3f, mean %.3f, min %.0f, max %.0f frames)\n",
+               host_son < 2u || lo < id - tol || hi > id + tol || fabs(m - id) * (double)(host_son - 1u) > tol ? "FAIL" : "  ok",
+               a, b, (unsigned)host_son - 1u, id, m, lo, hi);
+        return 1;
+    }
+    if (!strcmp(cmd, "sohit")) {         /* sohit LO HI: a check: each pulse LO .. HI frames after a hit of the BD (the last
+                                          * before it, the drums' pattern with one on every eighth note) */
+        double lo = 1e9, hi = -1e9, m = 0.;
+        uint32_t k = 0;
+        for (i = 0; i < host_son; i++) {
+            double d;
+            while (k + 1u < host_sohn && host_soh[k + 1u] <= host_soe[i]) k++;
+            d = host_sohn ? host_soe[i] - host_soh[k] : -1e9;
+            if (d < lo) lo = d;
+            if (d > hi) hi = d;
+            m += d;
+        }
+        printf("%s sohit %s %s (%u pulses, %u hits: the first %.0f, mean %.1f, min %.0f, max %.0f frames after)\n",
+               !host_son || lo < atof(a) || hi > atof(b) ? "FAIL" : "  ok", a, b, (unsigned)host_son, (unsigned)host_sohn,
+               host_son && host_sohn ? host_soe[0] - host_soh[0] : 0., host_son ? m / host_son : 0., lo, hi);
+        return 1;
+    }
+    if (!strcmp(cmd, "solis")) {         /* solis LO HI: a check: the left channel's peak since soreset, dBFS */
+        const double db = 20. * log10((double)host_solpk / 8388608. + 1e-30);
+        printf("%s solis %s %s (%.2f dB)\n", db < atof(a) || db > atof(b) ? "FAIL" : "  ok", a, b, db);
+        return 1;
+    }
+    if (!strcmp(cmd, "sobeat")) {        /* sobeat MS N: a check: from the N-th pulse on, each second one (the beat's) within
+                                          * MS of the nearest beat the simulated clock master ("xm") sent */
+        double m = 0., hi = 0.;
+        uint32_t k, n = 0;
+        for (i = (uint32_t)atoi(b) & ~1u; i < host_son; i += 2u) {
+            const double t = host_soe[i] / (double)S.fs;
+            double e = 1e9;
+            for (k = 0; k < hx.nb; k++) if (fabs(t - hx.beat[k]) < fabs(e)) e = t - hx.beat[k];
+            m += e;
+            if (fabs(e) > hi) hi = fabs(e);
+            n++;
+        }
+        printf("%s sobeat %s %s (%u beats: mean %+.2f, largest %.2f ms)\n", !n || hi * 1e3 > atof(a) ? "FAIL" : "  ok", a, b,
+               (unsigned)n, n ? m / n * 1e3 : 0., hi * 1e3);
+        return 1;
+    }
+    if (!strcmp(cmd, "sotail")) {        /* sotail MS: a check: the last pulse at least MS ms ago */
+        const double d = host_son ? (ck_xf - host_soe[host_son - 1u]) * 1e3 / (double)S.fs : 1e9;
+        printf("%s sotail %s (%.1f ms)\n", d < atof(a) ? "FAIL" : "  ok", a, d);
+        return 1;
+    }
+    return 0;
+}
+#endif
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)   /* (mk.sh: the app's, its output hashed) */
 {
     uint32_t k;
@@ -369,7 +536,34 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)   /* (mk.sh: the a
     hx_block();
     host_xf += (double)n;
 #endif
+    {   /* (1.30.7) "cklose" N (N halves now), "ckloseper" P (one every P), "cklosep" X (each with probability X): a
+         * half lost as the device's FIFO xrun: silence out, the render not called, the platform's xrun counted
+         * (plat_xruns: host_xr), as main_fm1.c fifo_half does */
+        int lose = 0;
+        if (ck_lose_n) { ck_lose_n--; lose = 1; }
+        else if (ck_lose_per && ++ck_lose_cnt >= ck_lose_per) { ck_lose_cnt = 0; lose = 1; }
+        else if (ck_lose_p > 0.) {
+            ck_lose_seed = ck_lose_seed * 1664525u + 1013904223u;
+            lose = (double)(ck_lose_seed >> 8) / 16777216. < ck_lose_p;
+        }
+        if (lose) {
+            for (k = 0; k < 2u * n; k++) lr[k] = 0;
+            ck_xf += n;
+            ck_lostf += n;
+            host_xr++;
+            if (host_ow) fwrite(lr, sizeof *lr, 2u * n, host_ow);
+            return;
+        }
+    }
+#if HYB_SYNCOUT
+    host_sojb = dr_jbd;
+#endif
     app_render_dut(lr, n, master_q12);
+#if HYB_SYNCOUT
+    if (dr_jbd != host_sojb && host_sohn < SO_MAX) host_soh[host_sohn++] = ck_xf;   /* (1.31.7: a hit in this block) */
+#endif
+    ck_xf += n;
+    if (host_ow) fwrite(lr, sizeof *lr, 2u * n, host_ow);   /* (1.27.5: "outraw") */
     host_tp_mq = master_q12;
     for (k = 0; k < 2u * n; k++) { const int32_t x = lr[k] < 0 ? -lr[k] : lr[k]; if (x > host_tp_pk) host_tp_pk = x; }
 #if !defined(XCLK_DL_GLIDE) || XCLK_DL_GLIDE   /* (1.19.58: the delay's tempo glides under a clock, a little each block: a
@@ -381,6 +575,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)   /* (mk.sh: the a
 #endif
     host_dl_b++;
     for (k = 0; k < 2u * n; k++) host_oh = (host_oh ^ (uint32_t)lr[k]) * 16777619u;
+    for (k = 0; k < 2u * n; k++) host_onz += lr[k] != 0;   /* (1.27.12: "ohzero") */
     host_on++;
     for (k = 0; k < 2u * n; k++) {
         const int c = (int)(k & 1u);
@@ -774,6 +969,11 @@ static int host_mig_cmd(const char *cmd, const char *a, const char *b, const cha
         printf("%s lsput %s %s %s\n", ls_put((uint32_t)atoi(a)) ? "FAIL" : "  ok", a, b, c);
         return 1;
     }
+    if (!strcmp(cmd, "lsget")) {         /* (1.27.34) lsget K: launcher set K loaded now (ls_load, as LOAD) */
+        ls_load((uint32_t)atoi(a));
+        printf("  lsget %s\n", a);
+        return 1;
+    }
     if (!strcmp(cmd, "lssum")) {         /* each launcher set: its patches as tags, whether they are as saved (ls_pnum) */
         uint32_t k, q;
         for (k = 0; k < LS_SLOTS; k++) {
@@ -799,8 +999,318 @@ static unsigned host_hold_n(void) { unsigned n = 0, k; for (k = 0; k < 4u; k++) 
 static uint16_t host_fs_t[2][4];         /* (glmark: the parts' last glides, sy_synth fs_t) */
 #endif
 static uint32_t host_jrt, host_jrn;      /* (1.19.70: jrtmark) */
+static uint32_t rd_kmask(uint32_t r)    /* (1.26.4, rdtree) the knobs of row r a turn reaches (a label; not part A's nor
+                                          * the shimmer's locked ones: those say why, app_say) */
+{
+    uint32_t k, m = 0;
+    for (k = 0; k < 4u; k++) { const u_param_t *p = row_par(r, k); if (p->label && !p_parta(p) && !P_BTOFF(p)) m |= 1u << k; }
+    return m;
+}
+/* (1.26.5) the screen reader's stage 2 against the screen as drawn (ui.c / app.c host_sqc, host_kc, host_lnc, host_lss,
+ * host_lsa, host_pyc, host_pys, host_ht, host_hc; the strip host_sa / host_sv) and, where the screen draws a picture,
+ * the pattern's data (the steps on, their notes: the roll's keys). hf2: the focus line a stage-2 page should say, its
+ * label's length (-1: not a stage-2 page) */
+static int hf2_page(void)                /* 0 not one; 1 SEQ, 2 DRUMS, 3 KIT, 4 LAUNCHER, 5 SETS, 6 HOME, 7 PLAY */
+{
+    if (ls.item) return 0;
+    switch (ui.view) {
+    case V_SEQ: return 1;
+    case V_DRUM: return 2;
+    case V_KIT: return 3;
+    case V_LNCH: return lset.on ? 5 : 4;
+    case V_QUICK: return ui.qpos ? 0 : 6;
+    case V_PLAY: return 7;
+    default: return 0;
+    }
+}
+static const char *const HF2_NAME[8] = {"-", "SEQ", "DRUMS", "KIT", "LAUNCHER", "SETS", "HOME", "PLAY"};
+static void hf2_notes(char *e, size_t n, const sq_step_t *t)   /* " C4 E4" as the roll's keys name them */
+{
+    int32_t p[SQ_CHV];
+    uint32_t k = rl_notes(t, p), i;
+    if (!k) strncat(e, " EMPTY", n - strlen(e) - 1);
+    for (i = 0; i < k; i++) {
+        char v[8] = "";
+        if (p[i] >= 0 && p[i] < 128) note_text((uint32_t)p[i], v); else strcpy(v, "--");
+        snprintf(e + strlen(e), n - strlen(e), " %s", v);
+    }
+}
+static const char *hf2_cv(uint32_t d, uint32_t w)   /* (1.26.7) a step's column as its cell draws it (sq_cv, dr_cv): the
+                                          * page shows the cells of the step only while it is held; the reader speaks
+                                          * the step shown (held or held last) as before */
+{
+    static char v[4][16];
+    static uint32_t k;
+    uint32_t mx, bi;
+    char *s = v[k++ & 3u];
+    s[0] = 0;
+    if (d) dr_cv(w, s, &mx, &bi); else sq_cv(w, s, &mx, &bi);
+    return s;
+}
+static int hf2(char *e, size_t n)
+{
+    const int pg = hf2_page();
+    int lab = -1;
+    e[0] = 0;
+    if (pg == 1) {
+        const sq_step_t *t = &sqp.st[sqv.sel];
+        if (SQ_PATSH < 0) { snprintf(e, n, "PATTERN NONE"); return (int)strlen(e); }
+        snprintf(e, n, "%s%u", SQ_CE ? "CHORD STEP " : "STEP ", sqv.sel + 1u);
+        lab = (int)strlen(e);
+        if (SQ_CE) { strncat(e, ",", n - strlen(e) - 1); hf2_notes(e, n, t); }
+        else if (!(t->ev & SQ_ON)) strncat(e, ", OFF", n - strlen(e) - 1);
+        else {
+            snprintf(e + strlen(e), n - strlen(e), ", %s", hf2_cv(0, 1));
+            if ((t->ev & 15u) == SQ_CHORD) hf2_notes(e, n, t);
+            snprintf(e + strlen(e), n - strlen(e), ", LENGTH %s, ALIGN %s, VEL %s", hf2_cv(0, 2), hf2_cv(0, 3), hf2_cv(0, 4));
+            if (strcmp(hf2_cv(0, 5), "--")) snprintf(e + strlen(e), n - strlen(e), ", OFFSET %s", hf2_cv(0, 5));
+        }
+    } else if (pg == 2) {
+        if (DR_PATSH < 0) { snprintf(e, n, "PATTERN NONE"); return (int)strlen(e); }
+        if (sqv.sdef) {                  /* (1.27.3: STEP DEFAULTS, as drawn) */
+            snprintf(e, n, "STEP DEFAULTS, %s", DR_NAME[sqv.ins]);
+            lab = (int)strlen(e);
+            snprintf(e + strlen(e), n - strlen(e), ", ACCENT %s, LENGTH %s", hf2_cv(1, 1), hf2_cv(1, 2));
+            return lab;
+        }
+        snprintf(e, n, "%s STEP %u", DR_NAME[sqv.ins], sqv.sel + 1u);
+        lab = (int)strlen(e);
+        snprintf(e + strlen(e), n - strlen(e), ", %s", hf2_cv(1, 4));
+        if (!strcmp(hf2_cv(1, 4), "ON"))
+            snprintf(e + strlen(e), n - strlen(e), ", ACCENT %s, LENGTH %s, ALIGN %s", hf2_cv(1, 1), hf2_cv(1, 2), hf2_cv(1, 3));
+    } else if (pg == 3) {
+#ifdef HYB_KITVS
+        static const char *const B[KB_N] = {"SOUND", "VOICE", "BUS"};   /* (1.31.0: no SENDS block) */
+#else
+        static const char *const B[KB_N] = {"SOUND", "VOICE", "SENDS", "BUS", "BUS COMP"};
+#endif
+        const uint32_t w0 = 0u;          /* (1.27.4: the lit block always the first row) */
+        uint32_t c;
+        char sa[24] = "", sv[24] = "";
+        if (!kit_tt_on()) kit_lcd(sa, sv);   /* (the strip's text with no BUS knob up: a message may cover it) */
+        snprintf(e, n, "%s, %s", strcmp(host_sa, "DRUM KIT") ? sv : host_sv, B[kv.blk]);
+        lab = (int)strlen(e);
+        for (c = 1; c <= (kv.blk == KIT_RSTB ? 3u : 4u); c++)   /* (1.30.8, HYB_KITFX: RESET on VOICE's K4, not
+                                          * said; BUS's K4 the SEND. 1.31.0, HYB_KITVS: no RESET) */
+            if (host_kc[w0 + c].l[0])    /* (1.27.1: the COMP row's empty columns: nothing said) */
+                snprintf(e + strlen(e), n - strlen(e), ", %s %s", host_kspoken(host_kc[w0 + c].l), host_kc[w0 + c].v);
+    } else if (pg == 4) {
+        static const char *const P[3] = {"A", "B", "DRUMS"};
+        uint32_t q;
+        snprintf(e, n, "ROW %u", ln.sel + 1u);
+        lab = (int)strlen(e);
+        for (q = 0; q < 3u; q++) {
+            char c[16], *m;
+            snprintf(c, sizeof c, "%s", host_lnc[0][q + 1u]);
+            m = strstr(c, "(mute)");
+            if (m) *m = 0;
+            snprintf(e + strlen(e), n - strlen(e), ", %s %s%s", P[q], strcmp(c, "-") ? c : "NONE", m ? " MUTED" : "");
+        }
+        snprintf(e + strlen(e), n - strlen(e), ", %s", host_lnc[0][4]);
+    } else if (pg == 5) {
+        const uint32_t k = lset.slot;
+        char a[32], *b;
+        snprintf(e, n, "SET %u", k + 1u);
+        lab = (int)strlen(e);
+        snprintf(a, sizeof a, "%s", host_lsa);
+        b = strchr(a, '|');
+        if (b) *b++ = 0;
+        snprintf(e + strlen(e), n - strlen(e), ", REC: %s", b ? b : "?");
+        if (!strcmp(host_lss[k][0], "EMPTY")) strncat(e, ", EMPTY", n - strlen(e) - 1);
+        else snprintf(e + strlen(e), n - strlen(e), ", %s, %s, %s", host_lss[k][0], host_lss[k][1], host_lss[k][2]);
+    }
+    return lab;
+}
+static int hf2_in(const char *sp, const char *x, const char **q)   /* x found in sp from *q on (then *q past it) */
+{
+    const char *f = strstr(*q, x);
+    if (!f) return 0;
+    *q = f + strlen(x);
+    return 1;
+}
+static uint32_t hf2_ok[8][3], hf2_all[8][3];   /* (per page: focus lines, fields, whole screens) */
+static int hf2_steps(const char *sp, char *why)   /* "say everything"'s steps against the pattern's data: in order, each
+                                          * on, its notes (NOTE: the roll's key), "AND n MORE" making up the rest */
+{
+    const int d = ui.view == V_DRUM;
+    const uint32_t nst = SQ_STEPS(d ? drp.lc : sqp.lc);
+    uint32_t i, on = 0, listed = 0, more = 0, last = 0;
+    const char *q = strstr(sp, "STEPS ON:");
+    char buf[ANN_MAX + 2], *it, *sv = 0;
+    for (i = 0; i < nst; i++) on += d ? DR_ON(sqv.ins, i) : (sqp.st[i].ev & SQ_ON) != 0u;
+    if (!on) { if (!strstr(sp, "NO STEPS ON")) { strcpy(why, "NO STEPS ON missing"); return 0; } return 1; }
+    if (!q) { strcpy(why, "STEPS ON missing"); return 0; }
+    snprintf(buf, sizeof buf, "%s", q + 9);
+    for (it = strtok_r(buf, ",", &sv); it; it = strtok_r(0, ",", &sv)) {
+        char tok[16] = "";
+        uint32_t k;
+        while (*it == ' ') it++;
+        if (!*it) continue;
+        if (!strncmp(it, "AND ", 4)) { more = (uint32_t)atoi(it + 4); break; }
+        k = (uint32_t)atoi(it);
+        if (k <= last || k > nst || !(d ? DR_ON(sqv.ins, k - 1u) : (sqp.st[k - 1u].ev & SQ_ON))) {
+            sprintf(why, "step %u listed wrongly", k); return 0;
+        }
+        last = k;
+        listed++;
+        sscanf(it, "%*u %15s", tok);
+        if (!d && (sqp.st[k - 1u].ev & 15u) == SQ_NOTE) {   /* (its note: the roll's key) */
+            char nm[8] = "";
+            int32_t p[SQ_CHV];
+            rl_notes(&sqp.st[k - 1u], p);
+            if (p[0] >= 0 && p[0] < 128) note_text((uint32_t)p[0], nm); else strcpy(nm, "--");
+            if (strcmp(tok, nm)) { sprintf(why, "step %u: %s, the roll's key %s", k, tok, nm); return 0; }
+        }
+        if (d && ((DR_ST(sqv.ins, k - 1u) & 3u) != 0u) != (strstr(it, "ACC") != 0)) { sprintf(why, "step %u: its accent", k); return 0; }
+    }
+    if (listed + more != on) { sprintf(why, "%u listed + %u more, %u on", listed, more, on); return 0; }
+    return 1;
+}
+
+/* (1.27.13) a librarian's single request (patchx.c): "pxstd BB PP DD W[x]": F0 00 20 33 01 DD 30 BB PP F7 in (decimal);
+ * W 1: exactly one frame back, the 267 bytes the page's dump (05) of the same patch sends first (no extension frame,
+ * no 53), its checksum valid; the answer taken back as a single (the edit buffer) and the edit buffer dumped again:
+ * the same 256 bytes. W 0: nothing sent. x: the edit buffer's shimmer amount set first (a shimmer build: the page's dump
+ * then has an extension frame, the request's answer not). "sxnone HEX": a frame in (as wsx, one part), nothing out */
+static int host_std_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
+{
+    uint8_t q[10] = {0xF0, 0x00, 0x20, 0x33, 0x01, 0, 0x30, 0, 0, 0xF7}, got[267];
+    const uint32_t bb = (uint32_t)atoi(a) & 0x7Fu, pp = (uint32_t)atoi(b) & 0x7Fu;
+    uint32_t k, n = 0, fr, gn, bad = 0, px = 0;
+    if (!strcmp(cmd, "sxnone")) {
+        for (const char *h = a; h[0] && h[1] && n < sizeof got; h += 2) { unsigned v; sscanf(h, "%2x", &v); got[n++] = (uint8_t)v; }
+        host_sx_cnt = 0;
+        host_sx_in(got, n);
+        printf("%s sxnone %s: %u frames out\n", host_sx_cnt ? "FAIL" : "  ok", a, host_sx_cnt);
+        return 1;
+    }
+    q[5] = (uint8_t)(atoi(c) & 0x7F); q[7] = (uint8_t)bb; q[8] = (uint8_t)pp;
+#ifdef HYB_SHIMMER
+    if (d[1] == 'x') { shadow[256] = 64; em_set(set.patch, 256u, 64u); shx_sync(); }
+#endif
+    host_sx_cnt = host_sx_n = 0;
+    host_sx_in(q, sizeof q);
+    fr = host_sx_cnt; gn = host_sx_n;
+    for (k = 0; k < gn && k < 267u; k++) got[k] = host_sx_last[k];
+    if (d[0] != '1') { if (fr) bad = 1; }
+    else {
+        if (fr != 1u || gn != 267u || !host_px_sum_ok(got, 5u, 267u) || got[7] != bb || got[8] != pp) bad |= 2;
+        host_px_ask(bb ? bb - 1u : 0x7Fu, pp);   /* (the page's dump of it) */
+        px = host_px_xn;
+        if (host_px_sn != 267u || memcmp(host_px_s, got, 267u)) bad |= 4;
+#ifdef HYB_SHIMMER
+        if (d[1] == 'x' && !px) bad |= 16;
+#endif
+        if (!(bad & 2u)) {
+            host_sx_in(got, 267u);       /* (taken back: the edit buffer) */
+            host_px_ask(0x7Fu, 0u);
+            if (host_px_sn != 267u || memcmp(host_px_s + 9, got + 9, 256u)) bad |= 8;
+        }
+    }
+    printf("%s pxstd %u %u dev %s: %u frames out (%u B), the page's ext frame %u B (bad %u)\n", bad ? "FAIL" : "  ok",
+           bb, pp, c, fr, gn, px, bad);
+    return 1;
+}
+
+#ifdef HYB_DUMP
+/* (1.27.14, HYB_DUMP) the device's dumps (app.c dmp_*): "dmpcap" keeps the frames out from now; "dmpis WHAT MODE [N]"
+ * ends that and checks them: WHAT edit (the edit buffer), C .. H (a user bank as the page numbers them, shown A .. F)
+ * or ALL; MODE all (every filled slot of WHAT, in order), part (a first part of that list, at least one, not all: a
+ * cancel), none (no single); each a valid standard single equal byte for byte to the page's dump (05) of the same
+ * patch, nothing else out; N: the count too. "dmpsend PP": the edit buffer's single, its name's first letter made
+ * 'A' + PP % 26, as a standard single with program PP in (kept for "dmpslot"); "dmpslot BANK PP 1|0": user slot PP of
+ * BANK (C .. H) holds that single (1) or is empty (0); "dmpedit PP": the edit buffer is that single; "dmpstate ON RX":
+ * the sender running, RECEIVE BANK armed */
+static int host_dmp_cmd(const char *cmd, const char *a, const char *b, const char *c)
+{
+    uint32_t k, i, bad = 0, want = 0, bytes = 0;
+    if (!strcmp(cmd, "dmpcap")) { host_dcap = 1; host_dn = host_dother = 0; return 1; }
+    if (!strcmp(cmd, "dmpis")) {
+        const uint32_t all = !strcmp(a, "ALL"), ed = !strcmp(a, "edit");
+        const uint32_t b0 = all ? 0u : ed ? 0u : (uint32_t)(a[0] - 'C'), b1 = all ? UB_BANKS : b0 + 1u;
+        static uint32_t lst[UB_N + 1u];
+        host_dcap = 0;
+        if (ed) lst[want++] = 0x7Fu << 8;
+        else for (i = b0; i < b1 && i < UB_BANKS; i++) for (k = 0; k < UB_SLOTS; k++) if (ub_filled(i * UB_SLOTS + k)) lst[want++] = i << 8 | k;
+        if (!strcmp(b, "all") ? host_dn != want : !strcmp(b, "part") ? (host_dn < 1u || host_dn >= want) : host_dn != 0u) bad |= 1;
+        if (c[0] && host_dn != (uint32_t)atoi(c)) bad |= 2;
+        if (host_dother) bad |= 4;
+        for (i = 0; i < host_dn && i < want; i++) {
+            uint8_t f[267];
+            memcpy(f, host_dl[i], 267u);
+            bytes += 267u;
+            if (!host_px_sum_ok(f, 5u, 267u)) bad |= 8;
+            host_px_ask(lst[i] >> 8, lst[i] & 0xFFu);   /* (the page's dump of the same patch) */
+            if (host_px_sn != 267u || memcmp(host_px_s, f, 267u)) bad |= 16;
+        }
+        printf("%s dmpis %s %s: %u singles (%u B), %u expected for all, %u other frames (bad %u)\n", bad ? "FAIL" : "  ok",
+               a, b, host_dn, bytes, want, host_dother, bad);
+        return 1;
+    }
+    if (!strcmp(cmd, "dmpsend")) {
+        const uint32_t pp = (uint32_t)atoi(a) & 0x7Fu;
+        uint8_t f[267];
+        host_px_ask(0x7Fu, 0u);
+        if (host_px_sn != 267u) { printf("FAIL dmpsend: no dump\n"); return 1; }
+        memcpy(f, host_px_s, 267u);
+        f[7] = 0; f[8] = (uint8_t)pp; f[9u + 240u] = (uint8_t)('A' + pp % 26u);
+        host_px_resum(f, 5u, 267u);
+        memcpy(host_dsent[pp], f + 9, 256u);
+        host_sx_in(f, 267u);
+        return 1;
+    }
+    if (!strcmp(cmd, "dmpslot")) {
+        const uint32_t pp = (uint32_t)atoi(b) & 0x7Fu, u = (uint32_t)(a[0] - 'C') * UB_SLOTS + pp, f = ub_filled(u);
+        ub_cached = 0;
+        if (f != (uint32_t)atoi(c)) bad = 1;
+        else if (f && memcmp(ub_bytes(u), host_dsent[pp], 256u)) bad = 2;
+        printf("%s dmpslot %s %u: filled %u (bad %u)\n", bad ? "FAIL" : "  ok", a, pp, f, bad);
+        return 1;
+    }
+    if (!strcmp(cmd, "dmpedit")) {
+        const uint32_t pp = (uint32_t)atoi(a) & 0x7Fu;
+        for (k = 0; k < 256u; k++) if (shadow[k] != host_dsent[pp][k]) { bad = 1; break; }
+        printf("%s dmpedit %u (bad %u)\n", bad ? "FAIL" : "  ok", pp, bad);
+        return 1;
+    }
+    if (!strcmp(cmd, "dmpstate")) {
+        bad = dmp.on != (uint32_t)atoi(a) || dmp.rx != (uint32_t)atoi(b);
+        printf("%s dmpstate on %u rx %u bu.on %u (bad %u)\n", bad ? "FAIL" : "  ok", dmp.on, dmp.rx, bu.on, bad);
+        return 1;
+    }
+    return 0;
+}
+#endif
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
 {
+    /* (1.30.7) the clock's loss probe (the study build/clock-1.30.6): cklog FILE | off, cklose N, ckloseper P,
+     * cklosep X (app_render above), ckset CLOCK (set.clk: 0 INTERNAL .. 2 MASTER as the GLO list), ckdout CH (GLO > SEQ
+     * > DRUM OUT on channel CH), ckstat (frames out and lost) */
+    if (!strcmp(cmd, "cklog")) { if (ck_log) fclose(ck_log); ck_log = a[0] && strcmp(a, "off") ? fopen(a, "w") : 0; return 1; }
+    if (!strcmp(cmd, "ckdout")) { set.sq_def |= SQ_DOUT; set.dr_ch = (uint8_t)atoi(a); return 1; }
+    if (!strcmp(cmd, "ckset")) { set.clk = (uint8_t)atoi(a); return 1; }
+    if (!strcmp(cmd, "cklose")) { ck_lose_n = (uint32_t)atoi(a); return 1; }
+    if (!strcmp(cmd, "cklosep")) { ck_lose_p = atof(a); return 1; }
+    if (!strcmp(cmd, "ckloseper")) { ck_lose_per = (uint32_t)atoi(a); ck_lose_cnt = 0; return 1; }
+    if (!strcmp(cmd, "ckmark")) { ck_mk_mt = ck.mt; ck_mk_xf = ck_xf; return 1; }   /* (1.30.7) the clock's place now */
+    if (!strcmp(cmd, "ckdriftis")) {     /* (1.30.7) ckdriftis MAX: a check: the shared clock's ticks since ckmark against
+                                          * the frames out since (the lost halves' counted: the wall clock), in blocks
+                                          * behind (+) or ahead; |drift| <= MAX blocks; FAIL else */
+        const double tpb = 128. * (double)CK_BPM() * (32. / 15.) / (double)S.fs,
+                     want = (ck_xf - ck_mk_xf) / 128. * tpb, got = (double)(uint32_t)(ck.mt - ck_mk_mt),
+                     dr = (want - got) / tpb;
+        printf("%s ckdriftis %s: %.2f blocks (ticks %.0f, wall %.1f)\n", fabs(dr) <= atof(a) ? "  ok" : "FAIL", a, dr,
+               got, want);
+        return 1;
+    }
+    if (!strcmp(cmd, "ckstat")) {
+        printf("  ckstat frames %.0f lost %.0f blocks lost %.0f\n", ck_xf, ck_lostf, ck_lostf / 128.);
+        return 1;
+    }
+#ifdef HYB_DUMP
+    if (!strncmp(cmd, "dmp", 3) && host_dmp_cmd(cmd, a, b, c)) return 1;
+#endif
+    if (!strcmp(cmd, "pxstd") || !strcmp(cmd, "sxnone")) return host_std_cmd(cmd, a, b, c, d);
     if (!strcmp(cmd, "sxbyte")) {        /* (P8) the edit buffer's single sent back over SysEx (unarmed, as a USB frame) with
                                           * byte a set to b: it replaces the edit buffer (the take-over the EURO benchmark
                                           * sends at 2.5 s); the check is byteis */
@@ -866,12 +1376,19 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
                                           * HOME down from before the wait (let go after c ms when c is given) */
         const uint32_t lo = (uint32_t)atoi(a), hi = (uint32_t)atoi(b);
         uint32_t t0, ms;
+#ifdef HYB_BOOTANIM
+        bi_in_t h;
+#endif
         app_splash();
         host_bi_t = c[0] && c[0] != '-' ? (uint32_t)atoi(c) : ~0u;
         host_bi_held = !strcmp(d, "held");
         if (host_bi_held) held_btn |= 1u << B_HOME;
         host_bi_0 = t0 = bi_t0;          /* (from when the logo went up: what the hold promises) */
+#ifdef HYB_BOOTANIM
+        bi_hold(&h);
+#else
         bi_hold();
+#endif
         ms = (plat_ticks24() - t0) / (1000u * PLAT_TICKS_PER_US);
         held_btn &= ~(1u << B_HOME | 1u << B_PLAY);
         host_bi_t = ~0u;
@@ -1194,7 +1711,11 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
                e->wt[o].tab[0][64], e->wt[o].tab[0][128], e->wt[o].tab[0][192]);
         return 1;
     }
-    if (!strcmp(cmd, "ohreset")) { host_oh = 2166136261u; host_on = 0; return 1; }
+    if (!strcmp(cmd, "ohreset")) { host_oh = 2166136261u; host_on = host_onz = 0; return 1; }
+    if (!strcmp(cmd, "ohzero")) {        /* (1.27.12) a check: the output silent (every word 0) since ohreset; FAIL else */
+        printf("%s ohzero (%u words not 0, %u blocks)\n", host_onz ? "FAIL" : "  ok", (unsigned)host_onz, (unsigned)host_on);
+        return 1;
+    }
     if (!strcmp(cmd, "ohkeep")) {        /* (1.19.68) the output's hash since ohreset kept as number a (0 .. 3: ohsame) */
         host_ohk[atoi(a) & 3] = host_oh;
         printf("  ohkeep %s %08x (%u blocks)\n", a, host_oh, host_on);
@@ -1246,9 +1767,72 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
 #ifdef HYB_MULTI
         printf("MULTI yes\n");
 #endif
+#ifdef PARTC
+        printf("PARTC yes\n");          /* (1.27.22: Part C built in, HYB_PARTC: tests/run.sh runs the "partc" scripts) */
+#endif
         printf("HAT %s\n", HAT_HAVE ? "yes" : "no");   /* (0.98: the sampled hat's table built in) */
+#ifdef HYB_DRCOMP
+        printf("DRCOMP yes\n");         /* (1.30.6: the kit's own compressor built in: tests/run.sh runs the "drcomp"
+                                          * scripts, skips the "nodrcomp" ones) */
+#endif
 #ifdef HYB_RAND
         printf("RAND yes\n");           /* (after 0.98: PRESET's RANDOMIZE) */
+#endif
+#ifdef VE_CAL
+        printf("VCAL yes\n");           /* (1.30.7: GLO > VELOCITY > CALIBRATE built in, HYB_VCAL: tests/run.sh runs the
+                                          * "vcal" scripts, skips the "novcal" ones) */
+#endif
+#if HYB_CLKLOCK_OPT
+        printf("CLKLOCK yes\n");        /* (1.30.7: CLOCK's LOCK line built in, HYB_CLKLOCK_OPT: "clklock" / "noclklock") */
+#endif
+#if HYB_BVSTACK
+        printf("BVSTACK yes\n");        /* (1.30.7: BLOCK VIEW STACK built in, HYB_BVSTACK: "bvstack" / "nobvstack") */
+#endif
+#if defined(HYB_KITFX) && !defined(HYB_KITVS)
+        printf("KITFX yes\n");          /* (1.30.8: the kit's BUS K4 SEND, VOICE K4 RESET: "kitfx" / "nokitfx") */
+#endif
+#ifdef HYB_KITVS
+        printf("KITVS yes\n");          /* (1.31.0: SEND on VOICE K4, no SENDS block, no RESET: "kitvs" / "nokitvs") */
+#endif
+#ifdef HYB_SEQTITLE
+        printf("SEQTITLE yes\n");       /* (1.31.1: the sequencers' short titles: "seqtitle" / "noseqtitle") */
+#endif
+#if defined(HYB_DRCUR) && HYB_DRCUR == 2
+        printf("DRCUR yes\n");          /* (1.31.1: the drums' SELECT STEP cursor marked in the overview, a column:
+                                          * "drcur") */
+#endif
+#if defined(HYB_SQHOLD) && defined(HYB_DRSTEPL) && defined(HYB_SRFONT) && defined(HYB_ARPLED) && defined(HYB_DRGAINS)
+        printf("V1312 yes\n");          /* (1.31.2: all of its switches on: "v1312" / "nov1312" scripts) */
+#endif
+#ifdef HYB_MASTERFX
+        printf("MASTERFX yes\n");       /* (1.32.0: MASTER FX built in: "masterfx" / "nomasterfx" scripts) */
+#endif
+#if defined(HYB_MCOMP_TGT) && defined(HYB_MCOMP_VIEW)
+        printf("MCOMP yes\n");          /* (1.32.0: MASTER COMP with its target and level view: "mcomp") */
+#endif
+#if HYB_ARPOUT
+        printf("ARPOUT yes\n");         /* (1.32.0: GLO > MIDI > ARP OUT: "arpout" / "noarpout") */
+#endif
+#if defined(HYB_RAND) && HYB_RNDBASE
+        printf("RNDBASE yes\n");        /* (1.32.2: RANDOMIZE's base the patch the browse began on: "rndbase") */
+#endif
+#if HYB_KEYHOLD
+        printf("KEYHOLD yes\n");        /* (1.32.1: GLO > LOOK & FEEL > HOLD MODE: "keyhold" / "nokeyhold") */
+#if HYB_KEYHOLD_PED
+        printf("PEDHOLD yes\n");        /* (1.32.2: the pedal toggles HOLD in LATCH: "pedhold" / "nopedhold") */
+#endif
+#endif
+#if HYB_MIDIPART
+        printf("MIDIPART yes\n");       /* (1.32.0: GLO > MULTI > MODE SINGLE+MIDI: "midipart" / "nomidipart") */
+#endif
+#if HYB_MTUNE
+        printf("MTUNE yes\n");          /* (1.31.6: GLO > MASTER TUNE built in, HYB_MTUNE: "mtune" scripts) */
+#endif
+#if HYB_SYNCOUT
+        printf("SYNCOUT yes\n");        /* (1.31.7: GLO > AUDIO > SYNC OUT built in: "syncout" / "nosyncout") */
+#endif
+#if defined(HYB_SRKEYS) && defined(HYB_DRHOLD) && defined(HYB_DRSELK) && defined(HYB_DRSELST) && defined(HYB_SPBLINK)
+        printf("V1308 yes\n");          /* (1.30.8: all of its switches on: "v1308" scripts) */
 #endif
         return 1;
     }
@@ -1449,8 +2033,429 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     if (!strcmp(cmd, "kitis")) {         /* a check (0.88): instrument a's (0 BD ..) SEND b and MODEL c in the kit; the
                                           * engine's drum send (S.dr_w) d ("0": none, "1": some); FAIL else */
         const dr_kp_t *q = &drk.k[atoi(a)];
-        const int bad = q->snd != atoi(b) || q->m909 != atoi(c) || (d[0] && (S.dr_w > 0.f) != (atoi(d) != 0));
-        printf("%s kitis %s send %d model %d dr_w %.3f\n", bad ? "FAIL" : "  ok", a, q->snd, q->m909, (double)S.dr_w);
+        const int bad = q->snd != atoi(b) || kit_mv((uint32_t)atoi(a)) != (uint32_t)atoi(c) || (d[0] && (S.dr_w > 0.f) != (atoi(d) != 0));
+        printf("%s kitis %s send %d model %d dr_w %.3f\n", bad ? "FAIL" : "  ok", a, q->snd, (int)kit_mv((uint32_t)atoi(a)), (double)S.dr_w);
+        return 1;
+    }
+    if (!strcmp(cmd, "drseed")) {        /* (1.27.1) the drums' noise and metal as at boot (dr_init): renders compared */
+        uint32_t i;
+        dr.nz = 0x12345679u;
+        for (i = 0; i < 6u; i++) dr.mph[i] = i * 0x2A3B4C5Du;
+        return 1;
+    }
+    if (!strcmp(cmd, "hhis")) {          /* (1.27.3) a check: the hats' voice sounds instrument a (7 CH, 8 OH; -1 silent);
+                                          * FAIL else. b "n": no check, counted (hhn) */
+        const int w = dr.act >> DR_HH & 1u ? (int)ds.vi[DR_HH] : -1;
+        if (b[0] == 'n') { if (w == atoi(a)) hh_no++; else hh_nx++; return 1; }
+        printf("%s hhis %d\n", w != atoi(a) ? "FAIL" : "  ok", w);
+        return 1;
+    }
+    if (!strcmp(cmd, "hhn")) {           /* (1.27.3) hhis n's counts since the last hhn: as expected, not; a check: as
+                                          * expected at least a times ("-" none) */
+        printf("%s hhn as expected %d, not %d\n", a[0] && a[0] != '-' && hh_no < atoi(a) ? "FAIL" : "  ok", hh_no, hh_nx);
+        hh_no = hh_nx = 0;
+        return 1;
+    }
+    if (!strcmp(cmd, "sdis")) {          /* (1.27.3) a check: instrument a's STEP DEFAULTS: accent b, LENGTH c (0..7) */
+        const uint32_t v = DR_SDB(atoi(a));
+        printf("%s sdis %s acc %u len %u\n", (v & 3u) != (uint32_t)atoi(b) || (v >> 2 & 7u) != (uint32_t)atoi(c) ? "FAIL" : "  ok",
+               a, v & 3u, v >> 2 & 7u);
+        return 1;
+    }
+    if (!strcmp(cmd, "stis")) {          /* (1.27.3) a check: instrument a's step b (1..64): on c, its byte d (hex) */
+        const uint32_t i = (uint32_t)atoi(a), k = (uint32_t)(atoi(b) - 1) & 63u;
+        const int bad = (int)DR_ON(i, k) != atoi(c) || (d[0] && DR_ST(i, k) != (uint32_t)strtol(d, 0, 16));
+        printf("%s stis %s %s on %u byte %02x\n", bad ? "FAIL" : "  ok", a, b, (unsigned)DR_ON(i, k), DR_ST(i, k));
+        return 1;
+    }
+    if (!strcmp(cmd, "imis")) {          /* (1.27.3) a check: the instruments muted (dr_im) are a */
+        printf("%s imis %u\n", dr_im != (uint32_t)atoi(a) ? "FAIL" : "  ok", (unsigned)dr_im);
+        return 1;
+    }
+    if (!strcmp(cmd, "kmis")) {          /* (1.27.3) a check: instrument a's MODEL bit is b, drk.drv c ("-" not checked) */
+        const int bad = drk.k[atoi(a)].m909 != atoi(b) || (c[0] && c[0] != '-' && drk.drv != atoi(c));
+        printf("%s kmis %s m %u drv %u model %s\n", bad ? "FAIL" : "  ok", a, drk.k[atoi(a)].m909, drk.drv, kit_mname((uint32_t)atoi(a)));
+        return 1;
+    }
+    if (!strcmp(cmd, "drfill")) {        /* (1.27.3) instrument a on every step of the pattern playing (accent 1, LENGTH
+                                          * as shipped, ALIGN 0) */
+        const uint32_t i = (uint32_t)atoi(a);
+        uint32_t k;
+        for (k = 0; k < SQ_STEPS(drp.lc); k++) {
+            drp.on[k >> 4][i] |= (uint16_t)(1u << (k & 15u));
+            drp.neg[k >> 4][i] &= (uint16_t)~(1u << (k & 15u));
+            DR_ST(i, k) = DR_SB(1u, DR_LEN1, 0u);
+        }
+        return 1;
+    }
+    if (!strcmp(cmd, "drthd")) {         /* (1.27.3) DRIVE on a sine: curve a (DV_*), AMOUNT b (0..108), amplitude c
+                                          * (default 0.75: the kick's level into it): the level of the added harmonics
+                                          * (2..15) against the fundamental (dB), and the gain (dB) */
+        static float x[4800];
+        const uint8_t kd = drk.drv, ka = drx.amt;
+        const float A = c[0] ? (float)atof(c) : 0.75f, f = 100.f / S.fs;
+        const uint32_t n = (uint32_t)(10.f / f);   /* (ten periods) */
+        double re[16], im[16], hp = 0.0, p1;
+        uint32_t k, h;
+        drk.drv = (uint8_t)((kd & 0xF0u) | (uint32_t)atoi(a));
+        drx.amt = (uint8_t)atoi(b);
+        dr_level();
+        for (k = 0; k < n; k++) x[k] = A * sinf(6.2831853f * f * (float)k);
+        if (dv.on) for (k = 0; k < n; k += 16u) dr_drive(x + k, x + k, n - k < 16u ? n - k : 16u, 0);
+        for (h = 1; h < 16u; h++) {
+            re[h] = im[h] = 0.0;
+            for (k = 0; k < n; k++) { re[h] += x[k] * cos(6.283185307 * f * h * k); im[h] += x[k] * sin(6.283185307 * f * h * k); }
+            if (h > 1u) hp += re[h] * re[h] + im[h] * im[h];
+        }
+        p1 = re[1] * re[1] + im[1] * im[1];
+        {
+            const double hd = hp > 0.0 ? 10.0 * log10(hp / p1) : -999.0;   /* (d: a check, the harmonics at most d dB) */
+            printf("%s drthd %s %s: harmonics %.1f dB, gain %.2f dB, on %u\n", d[0] && hd > atof(d) ? "FAIL" : "  ok", a, b,
+                   hd, 10.0 * log10(p1 / (0.25 * n * n * A * A)), dv.on);
+        }
+        drk.drv = kd; drx.amt = ka;
+        dr_level();
+        return 1;
+    }
+    if (!strcmp(cmd, "kcsis")) {         /* (1.27.1) a check: instrument a's COMP SEND is b, its share into COMP
+                                          * (ds.cg) c ("-": not checked; as a float, 0.001 near); FAIL else */
+        const uint32_t i = (uint32_t)atoi(a);
+#ifdef HYB_DRCOMP
+        const int bad = drcs[i] != atoi(b) || (c[0] && strcmp(c, "-") && fabsf(ds.cg[i] - (float)atof(c)) > 0.001f);
+        printf("%s kcsis %s send %d share %.4f\n", bad ? "FAIL" : "  ok", a, drcs[i], (double)ds.cg[i]);
+#else                                    /* (1.27.36, no HYB_DRCOMP: the stored send alone; no share) */
+        const int bad = drcs[i] != atoi(b);
+        printf("%s kcsis %s send %d (no DRUM COMP)\n", bad ? "FAIL" : "  ok", a, drcs[i]);
+#endif
+        return 1;
+    }
+    if (!strcmp(cmd, "busis")) {         /* (1.27.1) a check: LEVEL a, DRIVE AMOUNT b, "THR,REL,RET" c, drk.drv d
+                                          * ("-": not checked); FAIL else */
+        char x[24];
+        snprintf(x, sizeof x, "%u,%u,%u", drx.thr, drx.rel, drx.ret);
+        const int bad = (a[0] && a[0] != '-' && set.dr_lev != atoi(a)) || (b[0] && b[0] != '-' && drx.amt != atoi(b))
+                        || (c[0] && c[0] != '-' && strcmp(c, x)) || (d[0] && d[0] != '-' && drk.drv != atoi(d));
+        printf("%s busis level %u amount %u %s drv %u on %u\n", bad ? "FAIL" : "  ok", set.dr_lev, drx.amt, x, drk.drv, dv.on);
+        return 1;
+    }
+#ifdef HYB_MASTERFX
+    if (!strcmp(cmd, "mfis")) {          /* (1.27.25) a check: MASTER FX's values (mf_v) are a ("SAT,EXC,WID,FRQ,CMP,THR,
+                                          * REL,MKP"); FAIL else */
+        char x[48];
+        snprintf(x, sizeof x, "%u,%u,%u,%u,%u,%u,%u,%u", mf_v[0], mf_v[1], mf_v[2], mf_v[3], mf_v[4], mf_v[5], mf_v[6],
+                 mf_v[7]);
+        printf("%s mfis %s (on %u)\n", strcmp(a, x) ? "FAIL" : "  ok", x, (unsigned)mf.on);
+        return 1;
+    }
+#ifdef HYB_MCOMP_VIEW
+    if (!strcmp(cmd, "mcvis")) {         /* (1.30.6) a check: MASTER COMP's level view as drawn last: shown a (mf.mv 0 / 1),
+                                          * IN's lit segments b, GR's c, the threshold's mark d (segments from the left);
+                                          * "-": not checked; "a<n>": at least n, "b<n>": at most n; the bars printed */
+        const unsigned v[4] = {mf.mv, mcv.n[0], mcv.n[1], mcv.thr};
+        const char *const w[4] = {a, b, c, d};
+        int bad = 0, k;
+        for (k = 0; k < 4; k++) {
+            if (!w[k][0] || w[k][0] == '-') continue;
+            if (w[k][0] == 'a') bad |= (int)v[k] < atoi(w[k] + 1);
+            else if (w[k][0] == 'b') bad |= (int)v[k] > atoi(w[k] + 1);
+            else bad |= (int)v[k] != atoi(w[k]);
+        }
+        printf("%s mcvis shown %u in %u gr %u thr %u bars %u %u\n", bad ? "FAIL" : "  ok", v[0], v[1], v[2], v[3],
+               (unsigned)mcv.n[2], (unsigned)mcv.n[3]);
+        return 1;
+    }
+#endif
+    if (!strcmp(cmd, "mfset")) {         /* (1.30.6) MASTER FX's values set to a ("SAT,EXC,WID,FRQ,CMP,THR,REL,MKP", as
+                                          * mfis prints them), heard from the next block (mf_apply; they glide) */
+        unsigned v[8];
+        uint32_t k;
+        if (sscanf(a, "%u,%u,%u,%u,%u,%u,%u,%u", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7]) != 8) {
+            printf("FAIL mfset %s\n", a);
+            return 1;
+        }
+        for (k = 0; k < MF_N; k++) mf_v[k] = (uint8_t)(v[k] <= MF_MAX[k] ? v[k] : MF_MAX[k]);
+        mf_apply();
+        printf("  mfset %s\n", a);
+        return 1;
+    }
+#ifdef HYB_MCOMP_TGT
+    if (!strcmp(cmd, "mctg")) {          /* (1.30.6) GLO > AUDIO > MCOMP set to a (0 ALL, 1 DRUMS), as its line does */
+        mf_tg = (uint8_t)(atoi(a) ? MC_DRUMS : MC_ALL);
+        mf_apply();
+        glo_touch();
+        printf("  mctg %u\n", (unsigned)mf_tg);
+        return 1;
+    }
+    if (!strcmp(cmd, "mctis")) {         /* (1.30.6) a check: MCOMP as set is a, the target in use b ("-" or none: not
+                                          * checked); COMP's amount now and the detector's gain printed */
+        const int bad = (a[0] && a[0] != '-' && mf_tg != atoi(a)) || (b[0] && b[0] != '-' && mf.tg != atoi(b));
+        printf("%s mctis set %u in use %u comp %.4f gain %.4f env %.4f on %u\n", bad ? "FAIL" : "  ok", (unsigned)mf_tg,
+               (unsigned)mf.tg, (double)mf.c[3], (double)mf.cg, (double)mf.env, (unsigned)mf.on);
+        return 1;
+    }
+#endif
+    if (!strcmp(cmd, "mftest")) {        /* (1.27.25) MASTER FX's audio check (mf_block alone, full scale g = 2^23 - 1, the
+                                          * glide skipped): the figures for the release note; FAIL lines on a broken
+                                          * rule (all at 0 not bit-identical, WIDTH's mono sum changed, an over) */
+        static int32_t lr[2u * SY_BLOCK], ref[2u * SY_BLOCK];
+        const float g = 8388607.f, fs = S.fs;
+        uint8_t keep[MF_N];
+        uint32_t k, b, n;
+        memcpy(keep, mf_v, sizeof keep);
+#define MFT_SET(s0, e0, w0, c0) do { memcpy(mf_v, MF_DEF, sizeof mf_v); mf_v[MF_SAT] = (s0); mf_v[MF_EXC] = (e0); \
+        mf_v[MF_WID] = (w0); mf_v[MF_CMP] = (c0); mf_apply(); for (k = 0; k < 4u; k++) mf.c[k] = mf.t[k]; \
+        mf.lp[0] = mf.lp[1] = mf.wz = mf.dc[0] = mf.dc[1] = 0.f; MFT_CR; } while (0)
+#ifdef HYB_MASTERCOMP
+#define MFT_CR (mf.env = 0.f, mf.cg = 1.f)
+#else
+#define MFT_CR ((void)0)
+#endif
+        {   /* all at 0: the block as it was, to the bit */
+            uint32_t x = 12345u, diff = 0;
+            MFT_SET(0, 0, 0, 0);
+            for (k = 0; k < 2u * SY_BLOCK; k++) { x = x * 1664525u + 1013904223u; ref[k] = lr[k] = (int32_t)(x >> 8) - 8388608; }
+            mf_block(lr, g MF_ALLM);
+            for (k = 0; k < 2u * SY_BLOCK; k++) diff += lr[k] != ref[k];
+            printf("%s mftest zero: %u of %u samples differ, mf.on %u after\n", diff || mf.on ? "FAIL" : "  ok",
+                   (unsigned)diff, 2u * SY_BLOCK, (unsigned)mf.on);
+        }
+        {   /* WIDTH 127: a pure side (L = -R) at f: its gain; a stereo signal (peaks -14 dBFS: no clip, which would
+             * change it) the mono sum's largest change */
+            static const float F[5] = {40.f, 80.f, 132.f, 400.f, 2000.f};
+            for (n = 0; n < 5u; n++) {
+                double si = 0., so = 0.;
+                MFT_SET(0, 0, 127, 0);
+                for (b = 0; b < 400u; b++) {
+                    for (k = 0; k < SY_BLOCK; k++) {
+                        const float t = (float)(b * SY_BLOCK + k) / fs, v = 0.2f * sinf(6.2831853f * F[n] * t);
+                        lr[2u * k] = (int32_t)(v * g); lr[2u * k + 1u] = -(int32_t)(v * g);
+                    }
+                    if (b >= 200u) for (k = 0; k < SY_BLOCK; k++) si += (double)lr[2u * k] * lr[2u * k];
+                    mf_block(lr, g MF_ALLM);
+                    if (b >= 200u) for (k = 0; k < SY_BLOCK; k++) { const double s = 0.5 * ((double)lr[2u * k] - lr[2u * k + 1u]); so += s * s; }
+                }
+                printf("  mftest width 127 freq %u (%u Hz): side at %4.0f Hz %+.2f dB\n", mf_v[MF_FRQ], (unsigned)mf_hz(mf_v[MF_FRQ]),
+                       (double)F[n], 10. * log10(so / si));
+            }
+            for (n = 0; n < 4u; n++) {   /* (1.27.31: the mid lowered with the width, mf_wm: the mono sum is mw times
+                                          * the one before; the level before / after of a wide stereo signal (L, R
+                                          * apart: the side about half the power) and of a centred one (the side 10 %
+                                          * of the power, at 1 kHz: MF_WP's case) */
+                const uint32_t wv = n & 1u ? 127u : 64u, cs = n >> 1;
+                const float wm = mf_wm((float)wv * (1.f / 127.f));
+                int32_t md = 0;
+                double pi = 0., po = 0.;
+                MFT_SET(0, 0, wv, 0);
+                for (b = 0; b < 400u; b++) {
+                    for (k = 0; k < SY_BLOCK; k++) {
+                        const float t = (float)(b * SY_BLOCK + k) / fs;
+                        if (cs) {
+                            const float cc = 0.1f * sinf(6.2831853f * 220.f * t) + 0.05f * sinf(6.2831853f * 3000.f * t),
+                                        dd = 0.037f * sinf(6.2831853f * 1000.f * t);
+                            lr[2u * k] = (int32_t)(g * (cc + dd));
+                            lr[2u * k + 1u] = (int32_t)(g * (cc - dd));
+                        } else {
+                            lr[2u * k] = (int32_t)(g * (0.1f * sinf(6.2831853f * 220.f * t) + 0.05f * sinf(6.2831853f * 3000.f * t)));
+                            lr[2u * k + 1u] = (int32_t)(g * (0.1f * sinf(6.2831853f * 330.f * t) - 0.05f * sinf(6.2831853f * 50.f * t)));
+                        }
+                        ref[2u * k] = lr[2u * k] + lr[2u * k + 1u];
+                        if (b >= 200u) pi += (double)lr[2u * k] * lr[2u * k] + (double)lr[2u * k + 1u] * lr[2u * k + 1u];
+                    }
+                    mf_block(lr, g MF_ALLM);
+                    for (k = 0; k < SY_BLOCK; k++) {
+                        const int32_t e = lr[2u * k] + lr[2u * k + 1u] - (int32_t)lrintf(wm * (float)ref[2u * k]);
+                        if (e > md || -e > md) md = e < 0 ? -e : e;
+                        if (b >= 200u) po += (double)lr[2u * k] * lr[2u * k] + (double)lr[2u * k + 1u] * lr[2u * k + 1u];
+                    }
+                }
+                printf("%s mftest width %u %s signal: level %+.2f dB (out / in); mono sum L+R = %.4f x before "
+                       "(%+.2f dB) within %d LSB (24 bit)\n", md > 4 ? "FAIL" : "  ok", (unsigned)wv, cs ? "centred" : "wide", 10. * log10(po / pi),
+                       (double)wm, 20. * log10((double)wm), (int)md);
+            }
+        }
+        {   /* SAT and EXCITE at 64 and 127: a 1 kHz sine at -6 and -20 dBFS: the level, H2, H3 (Goertzel, 0.5 s) */
+            static const float A[2] = {0.5f, 0.1f};
+            for (n = 0; n < 8u; n++) {
+                const uint32_t ex = n >= 4u, v = n & 1u ? 127u : 64u, ai = n >> 1 & 1u;
+                double q[3][2] = {{0}}, pin = 0., pout = 0., dcs = 0.;
+                int32_t mx = 0;
+                MFT_SET(ex ? 0 : v, ex ? v : 0, 0, 0);
+                for (b = 0; b < 400u; b++) {
+                    for (k = 0; k < SY_BLOCK; k++) {
+                        const float t = (float)(b * SY_BLOCK + k) / fs, s = A[ai] * sinf(6.2831853f * 1000.f * t);
+                        lr[2u * k] = lr[2u * k + 1u] = (int32_t)(s * g);
+                        if (b >= 200u) pin += (double)s * s;
+                        if (b * SY_BLOCK + k >= 400u * SY_BLOCK - 24000u) dcs -= lr[2u * k] / (double)g;   /* (the input's own) */
+                    }
+                    mf_block(lr, g MF_ALLM);
+                    if (b >= 200u)
+                        for (k = 0; k < SY_BLOCK; k++) {
+                            const double y = lr[2u * k] / (double)g, t = (double)(b * SY_BLOCK + k) / fs;
+                            uint32_t h;
+                            pout += y * y;
+                            if (b * SY_BLOCK + k >= 400u * SY_BLOCK - 24000u) dcs += y;   /* (512 whole cycles) */
+                            if (lr[2u * k] > mx || -lr[2u * k] > mx) mx = lr[2u * k] < 0 ? -lr[2u * k] : lr[2u * k];
+                            for (h = 0; h < 3u; h++) { q[h][0] += y * cos(6.283185307 * 1000. * (h + 1) * t); q[h][1] += y * sin(6.283185307 * 1000. * (h + 1) * t); }
+                        }
+                }
+                {
+                    const double a1 = hypot(q[0][0], q[0][1]), a2 = hypot(q[1][0], q[1][1]), a3 = hypot(q[2][0], q[2][1]);
+                    const double dc = fabs(dcs) / 24000.;   /* (1.27.26: the DC the effect adds, 512 whole cycles; SAT's square term) */
+                    printf("%s mftest %s %3u, 1 kHz at %3.0f dBFS: level %+.2f dB, H2 %.1f dB, H3 %.1f dB (to the fundamental), "
+                           "DC %.1f dBFS, peak %d\n", dc > 1e-4 ? "FAIL" : "  ok",
+                           ex ? "EXCITE" : "SAT   ", (unsigned)v, 20. * log10(A[ai]), 10. * log10(pout / pin),
+                           20. * log10(a2 / a1 + 1e-12), 20. * log10(a3 / a1 + 1e-12), 20. * log10(dc + 1e-12), (int)mx);
+                }
+            }
+        }
+        {   /* (1.27.26) SAT 0 -> 127 -> 0 as turned (the glide on), a sine at -6 dBFS of exactly 3 cycles a block (1,099
+             * Hz at 46,875 Hz): a block's mean is its DC. The largest DC while switching and its largest change from
+             * one block to the next, against the level's own ramp; the DC in the steady state at 127 */
+            double dmx = 0., dst = 0., ddx = 0., dp = 0., lp = 0., lx = 0.;
+            MFT_SET(0, 0, 0, 0);
+            for (b = 0; b < 1220u; b++) {
+                double dm = 0., pw = 0.;
+                if (b == 20u || b == 620u) { mf_v[MF_SAT] = b == 20u ? 127u : 0u; mf_apply(); }
+                for (k = 0; k < SY_BLOCK; k++) {
+                    const float s = 0.5f * sinf(6.2831853f * 3.f * (float)k / (float)SY_BLOCK);
+                    lr[2u * k] = lr[2u * k + 1u] = (int32_t)(s * g);
+                }
+                mf_block(lr, g MF_ALLM);
+                for (k = 0; k < SY_BLOCK; k++) { const double y = lr[2u * k] / (double)g; dm += y; pw += y * y; }
+                dm /= SY_BLOCK;
+                pw = sqrt(pw / SY_BLOCK);
+                if (fabs(dm) > dmx) dmx = fabs(dm);
+                if (b >= 520u && b < 620u && fabs(dm) > dst) dst = fabs(dm);
+                if (b && fabs(dm - dp) > ddx) ddx = fabs(dm - dp);
+                if (b && fabs(pw - lp) > lx) lx = fabs(pw - lp);
+                dp = dm;
+                lp = pw;
+            }
+            printf("%s mftest SAT 0 -> 127 -> 0 (glide), sine -6 dBFS: DC at most %.1f dBFS, its step a block at most %.1f dBFS "
+                   "(the RMS level's %.1f dBFS); steady at 127 %.1f dBFS; on %u after\n", dst > 1e-4 || ddx > lx ? "FAIL" : "  ok",
+                   20. * log10(dmx + 1e-12), 20. * log10(ddx + 1e-12), 20. * log10(lx + 1e-12), 20. * log10(dst + 1e-12),
+                   (unsigned)mf.on);
+        }
+#ifdef HYB_MASTERCOMP
+        {   /* COMP (PUNCH as shipped: THRESH -9 dB, REL 100 ms, MAKEUP 0): a 1 kHz burst at -3 dBFS for 1 s, then -40
+             * dBFS: the gain reduction at the burst's end, the release (the time to 1 dB of reduction left) */
+            float gr = 0.f;
+            uint32_t rel = 0;
+            MFT_SET(0, 0, 0, DC_PUNCH);
+            for (b = 0; b < 1000u; b++) {
+                const float a = b < 366u ? 0.708f : 0.01f;
+                for (k = 0; k < SY_BLOCK; k++) {
+                    const float t = (float)(b * SY_BLOCK + k) / fs, s = a * sinf(6.2831853f * 1000.f * t);
+                    lr[2u * k] = lr[2u * k + 1u] = (int32_t)(s * g);
+                }
+                mf_block(lr, g MF_ALLM);
+                if (b == 365u) gr = 20.f * log10f(mf.cg);
+                if (b > 366u && !rel && 20.f * log10f(mf.cg) > -1.f) rel = b - 366u;
+            }
+            printf("  mftest COMP PUNCH thr -9 dB rel 100 ms, 1 kHz burst -3 dBFS: gain reduction %.2f dB (makeup %+.2f dB), "
+                   "back to -1 dB %.0f ms after the burst\n", (double)gr, 20. * log10(mf.mk), (double)rel * SY_BLOCK * 1000. / fs);
+        }
+#endif
+        {   /* all at 127, a loud stereo signal: no sample past the clip */
+            int32_t mx = 0;
+            MFT_SET(127, 127, 127, 3);
+            for (b = 0; b < 400u; b++) {
+                for (k = 0; k < SY_BLOCK; k++) {
+                    const float t = (float)(b * SY_BLOCK + k) / fs;
+                    lr[2u * k] = (int32_t)(g * 0.99f * sinf(6.2831853f * 100.f * t));
+                    lr[2u * k + 1u] = (int32_t)(g * 0.99f * sinf(6.2831853f * 5000.f * t));
+                }
+                mf_block(lr, g MF_ALLM);
+                for (k = 0; k < 2u * SY_BLOCK; k++) if (lr[k] > mx || -lr[k] > mx) mx = lr[k] < 0 ? -lr[k] : lr[k];
+            }
+            printf("%s mftest all 127, full-scale stereo: peak %d (clip 8388607)\n", mx > 8388607 ? "FAIL" : "  ok", (int)mx);
+        }
+        {   /* (1.27.33) the output's bits as a hash, to compare two builds to the bit: each effect alone and all at once
+             * with nothing changing (the glide settled), and knobs turned while it plays (SAT 64 -> 110 at block 20,
+             * WIDTH 0 -> 90 at 60, COMP on at 90, SAT 110 -> 0 at 130: the glides running); a stereo signal of two
+             * sines and a noise, -6 .. -1 dBFS; FNV-1a over every output sample and the states after */
+            static const uint8_t HC[7][4] = {{64, 0, 0, 0}, {0, 64, 0, 0}, {0, 0, 64, 0}, {0, 0, 0, DC_PUNCH},
+                                             {64, 64, 64, DC_PUNCH}, {127, 127, 127, DC_HEAVY}, {64, 0, 0, 0}};
+            static const char *const HN[7] = {"SAT 64", "EXCITE 64", "WIDTH 64", "COMP PUNCH", "all four", "all 127 HEAVY",
+                                              "knobs turned"};
+            for (n = 0; n < 7u; n++) {
+                uint32_t h = 2166136261u, x = 777u;
+                MFT_SET(HC[n][0], HC[n][1], HC[n][2], HC[n][3]);
+                for (b = 0; b < 200u; b++) {
+                    const float a = b < 100u ? 0.5f : 0.9f;
+                    if (n == 6u) {
+                        if (b == 20u) { mf_v[MF_SAT] = 110u; mf_apply(); }
+                        if (b == 60u) { mf_v[MF_WID] = 90u; mf_apply(); }
+                        if (b == 90u) { mf_v[MF_CMP] = DC_PUNCH; mf_apply(); }
+                        if (b == 130u) { mf_v[MF_SAT] = 0u; mf_apply(); }
+                    }
+                    for (k = 0; k < SY_BLOCK; k++) {
+                        const float t = (float)(b * SY_BLOCK + k) / fs;
+                        x = x * 1664525u + 1013904223u;
+                        lr[2u * k] = (int32_t)(g * a * (0.6f * sinf(6.2831853f * 110.f * t) + 0.2f * (float)(int32_t)x * (1.f / 2147483648.f)));
+                        lr[2u * k + 1u] = (int32_t)(g * a * (0.5f * sinf(6.2831853f * 1730.f * t) + 0.3f * sinf(6.2831853f * 61.f * t)));
+                    }
+                    mf_block(lr, g MF_ALLM);
+                    for (k = 0; k < 2u * SY_BLOCK; k++) { h ^= (uint32_t)lr[k]; h *= 16777619u; }
+                }
+                {
+                    float st[9];
+                    st[0] = mf.lp[0]; st[1] = mf.lp[1]; st[2] = mf.wz; st[3] = mf.dc[0]; st[4] = mf.dc[1];
+                    for (k = 0; k < 4u; k++) st[5u + k] = mf.c[k];
+                    for (k = 0; k < sizeof st; k++) { h ^= ((const uint8_t *)st)[k]; h *= 16777619u; }
+                }
+                printf("  mftest hash %-13s %08x (200 blocks, on %u after)\n", HN[n], (unsigned)h, (unsigned)mf.on);
+            }
+        }
+        memcpy(mf_v, keep, sizeof keep);
+        mf_apply();
+        for (k = 0; k < 4u; k++) mf.c[k] = mf.t[k];
+        return 1;
+    }
+#endif
+#ifdef HYB_KEYNOTES
+    if (!strcmp(cmd, "knkey")) {         /* (1.27.25) a check: note a lights key b (kn_key at the octave and transpose now);
+                                          * FAIL else */
+        const uint32_t m = kn_key(atoi(a) - (53 + 12 * set.oct + set.tr));
+        printf("%s knkey %s -> key %d (mask %07x)\n", m != 1u << atoi(b) ? "FAIL" : "  ok", a, __builtin_ctz(m), (unsigned)m);
+        return 1;
+    }
+#endif
+    if (!strcmp(cmd, "kitsave")) {       /* (1.27.1) the kit written now (kit_save, as after a change on its page) */
+        kv.dirty_t = 1u;
+        kit_save();
+        printf("  kitsave\n");
+        return 1;
+    }
+    if (!strcmp(cmd, "kitlev")) {        /* (1.27.1) a check: instrument a's LEVEL is b; FAIL else */
+        printf("%s kitlev %s %u\n", drk.k[atoi(a)].lev != atoi(b) ? "FAIL" : "  ok", a, drk.k[atoi(a)].lev);
+        return 1;
+    }
+    if (!strcmp(cmd, "oldbus")) {        /* (1.27.1) the store as a release before 1.27.1 left it: the settings' drum
+                                          * LEVEL a (above 100 the drive then), the kit's growth gone (OBJ_DRUM cut
+                                          * before DR_CS_OFF); a reboot then */
+        static uint8_t x[PLAT_STORE_MAX];
+        static settings_t o;
+        const int n = plat_store_size(OBJ_DRUM);
+        settings_load(&o);
+        o.dr_lev = (uint8_t)atoi(a);
+        store_save(OBJ_SETTINGS, &o, sizeof o);
+        if (n > (int)DR_CS_OFF && plat_store_read(OBJ_DRUM, 0, x, DR_CS_OFF) == (int)DR_CS_OFF)
+            plat_store_save(OBJ_DRUM, x, DR_CS_OFF);
+        printf("  oldbus %s (OBJ_DRUM %d -> %d)\n", a, n, plat_store_size(OBJ_DRUM));
+        return 1;
+    }
+    if (!strcmp(cmd, "csbytes")) {       /* (1.27.1) the COMP SENDs' bytes in OBJ_DRUM (127 - send) and the object's
+                                          * size; a check with a: "none" (the object ends before them) or the bytes as
+                                          * hex ("-": not checked) */
+        uint8_t x[DR_CSN];
+        char h[2 * DR_CSN + 1];
+        uint32_t i;
+        const int r = plat_store_read(OBJ_DRUM, DR_CS_OFF, x, DR_CSN);
+        if (r == (int)DR_CSN) for (i = 0; i < DR_CSN; i++) snprintf(h + 2u * i, 3, "%02x", x[i]);
+        else snprintf(h, sizeof h, "none");
+        printf("%s csbytes %s (size %d)\n", a[0] && a[0] != '-' && strcmp(a, h) ? "FAIL" : "  ok", h,
+               plat_store_size(OBJ_DRUM));
         return 1;
     }
     if (!strcmp(cmd, "oldkit")) {        /* (0.88) a kit as 0.87 wrote it into the store: SD the 909 voice (MODEL's byte
@@ -1487,6 +2492,23 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf("\n");
         return 1;
     }
+#ifdef HYB_STEPREC
+    if (!strcmp(cmd, "srcis")) {         /* (1.27.31) a check: STEP RECORD on a (0 / 1), its cursor at step b (1..64), END
+                                          * c (0 / 1); b, c optional; FAIL else */
+        const int ok = (int)srs.on == atoi(a) && (!b || !b[0] || (int)srs.cur + 1 == atoi(b))
+                       && (!c || !c[0] || (int)srs.end == atoi(c));
+        printf("%s srcis on %u step %u end %u block %u\n", ok ? "  ok" : "FAIL", (unsigned)srs.on,
+               (unsigned)srs.cur + 1u, (unsigned)srs.end, (unsigned)sqv.blk[0] + 1u);   /* (1.27.35: EXTEND gone) */
+        return 1;
+    }
+    if (!strcmp(cmd, "srmdis")) {        /* (1.27.35) a check: the record mode REC turns on a (0 LIVE, 1 STEP), live
+                                          * RECORD armed b, STEP RECORD on c (b, c optional); FAIL else */
+        const int ok = (int)srs.md == atoi(a) && (!b || !b[0] || (int)sqv.arec == atoi(b)) && (!c || !c[0] || (int)srs.on == atoi(c));
+        printf("%s srmdis mode %s arec %u step %u\n", ok ? "  ok" : "FAIL", srs.md ? "STEP" : "LIVE", (unsigned)sqv.arec,
+               (unsigned)srs.on);
+        return 1;
+    }
+#endif
     if (!strcmp(cmd, "sqis")) {          /* a check: the shown arp pattern's steps 1-16 on are a ("1...1..."); FAIL else */
         char on[17];
         uint32_t k;
@@ -1495,9 +2517,31 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf("%s sqis %s%s%s\n", strcmp(on, a) ? "FAIL" : "  ok", a, strcmp(on, a) ? ", got " : "", strcmp(on, a) ? on : "");
         return 1;
     }
+    if (!strcmp(cmd, "kseen") || !strcmp(cmd, "kseenclr") || !strcmp(cmd, "kseenis")) {   /* (1.30.8) a blink seen:
+                                          * "kseenclr" forgets, "kseen" samples the keys' lights as keylvis does (lit
+                                          * or not), "kseenis K WHAT": key K (0 F3 .. 26) since kseenclr seen lit and
+                                          * dark (WHAT "blink"), only lit ("on"), only dark ("off"); FAIL else */
+        static uint32_t son, soff;
+        uint32_t lb = 0, dk, mk, lk;
+        if (cmd[5] == 'c') { son = soff = 0; return 1; }
+        if (!cmd[5]) {
+            lk = sq_lights(KEYS_DARK ? 0u : ~0u, &lb, &dk, &mk);
+            if (ui.view == V_KIT) lk = kit_lights(&mk);
+            son |= lk; soff |= ~lk;
+            return 1;
+        }
+        {
+            const uint32_t k = (uint32_t)atoi(a) % NKEYS, on = son >> k & 1u, off = soff >> k & 1u;
+            const char *got = on && off ? "blink" : on ? "on" : off ? "off" : "none";
+            printf("%s kseenis %s %s (%s)\n", strcmp(got, b) ? "FAIL" : "  ok", a, b, got);
+        }
+        return 1;
+    }
     if (!strcmp(cmd, "keylvis")) {       /* a check (0.83): the sequencers' key lights as input sets them: the white keys
-                                          * (steps 1-16) a, the black keys (the instruments) b; "#" lit, "m" the middle
-                                          * level, "d" the glow, "." off ("-" for b: not checked); FAIL else */
+                                          * (steps 1-16) a, the black keys b (left to right; 1.27.14: no longer in the
+                                          * instruments' order, DR_KEY); "#" lit, "m" the middle level, "d" the glow,
+                                          * "." off ("-" for b: not checked); FAIL else */
+        static const uint8_t BK[11] = PLAT_BLACK_KEYS;
         char w[17], bk[12];
         uint32_t lb = 0, dk, mk, lk, i;
         lk = sq_lights(KEYS_DARK ? 0u : ~0u, &lb, &dk, &mk);
@@ -1507,7 +2551,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             w[i] = lk & m ? '#' : mk & m ? 'm' : dk & m ? 'd' : '.';
         }
         for (i = 0; i < 11u; i++) {
-            const uint32_t m = 1u << DR_KEY[i];
+            const uint32_t m = 1u << BK[i];
             bk[i] = lk & m ? '#' : mk & m ? 'm' : dk & m ? 'd' : '.';
         }
         w[16] = bk[11] = 0;
@@ -1588,6 +2632,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
                                           * saved (as SAVE, or AUTO SAVE, does) */
         set.key_dark = (uint8_t)atoi(a);
         if (!strcmp(b, "save")) printf("  ok keydark %u (saved %d)\n", set.key_dark, glo_save(1));
+        return 1;
+    }
+    if (!strcmp(cmd, "dractis")) {       /* (1.27.8) a check: the drums' voices sounding: none (a 0) or some (1) */
+        printf("%s dractis %s (%04x)\n", (dr.act != 0) != (atoi(a) != 0) ? "FAIL" : "  ok", a, dr.act);
         return 1;
     }
     if (!strcmp(cmd, "dract")) { printf("  dract %04x rs %d\n", dr.act, (dr.act >> 5) & 1); return 1; }
@@ -2044,9 +3092,21 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         else if (!strcmp(b, "dec")) q->dec = (uint8_t)(v + DR_K0);
         else if (!strcmp(b, "att")) q->att = (uint8_t)v;
         else if (!strcmp(b, "tone")) q->tone = (uint8_t)(v + DR_K0);
-        else if (!strcmp(b, "model")) q->m909 = (uint8_t)v;
+        else if (!strcmp(b, "model")) q->m909 = (uint8_t)(v > 0);   /* (1.27.4: BD 909 = 1.27.0's TEK; 2 as 1) */
+#if DX_ON
+        else if (!strcmp(b, "xm")) kit_mset((uint32_t)atoi(a), (uint32_t)v);   /* (1.27.34: MODEL as the page's index,
+                                          * the added models too: BD 0-2, SD 0-3, CP 0-2) */
+#endif
         else if (!strcmp(b, "pan")) q->pan = (int8_t)v;
         else if (!strcmp(b, "snd")) q->snd = (uint8_t)v;
+        else if (!strcmp(b, "cs")) drcs[atoi(a)] = (uint8_t)v;   /* (1.27.1: COMP SEND) */
+        else if (!strcmp(b, "amt")) { drx.amt = (uint8_t)v; dr_level(); }   /* (1.27.1: the bus's knobs; a any) */
+        else if (!strcmp(b, "thr")) { drx.thr = (uint8_t)v; dr_level(); }
+        else if (!strcmp(b, "rel")) { drx.rel = (uint8_t)v; dr_level(); }
+        else if (!strcmp(b, "ret")) { drx.ret = (uint8_t)v; dr_level(); }
+        else if (!strcmp(b, "drv")) { drk.drv = (uint8_t)v; dr_level(); }   /* (1.27.3: the bus's byte, a any) */
+        else if (!strcmp(b, "bus")) { set.dr_lev = (uint8_t)v; dr_level(); }   /* (1.31.3: the kit-wide LEVEL, set.dr_lev,
+                                          * a any: scripts that rely on 1.31.2's default 60 set it; DR_LEV1 is 80 now) */
         else { printf("FAIL kitset: no field %s\n", b); return 1; }
         dr_sends();
         return 1;
@@ -2073,13 +3133,19 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         uint32_t blk, k, eb = 0, ei = 0, es = 0;
         int lv = DR_LEV1, dv0 = 0, have;
         if (!ev || !f) { printf("FAIL drwav: files\n"); if (ev) fclose(ev); if (f) fclose(f); return 1; }
-        if (d[0]) sscanf(d, "%d,%d", &lv, &dv0);
+        int th = -1, rl = -1;            /* (1.27.1: "LEVEL,DRIVEBYTE[,THR,REL]": COMP's knobs, else its type's own) */
+        if (d[0]) sscanf(d, "%d,%d,%d,%d", &lv, &dv0, &th, &rl);
         set.dr_lev = (uint8_t)lv;
         drk.drv = (uint8_t)dv0;
+        drx.thr = (uint8_t)(th >= 0 ? th : DC_KT[(dv0 >> 4) & 3]);
+        drx.rel = (uint8_t)(rl >= 0 ? rl : DC_KR[(dv0 >> 4) & 3]);
         dr_level();
+        dr.gv = dr.gain;                 /* (1.27.8: the level applied, no lead) */
         dr.act = dr.ck = 0;
         dr.prev = 0;
+#ifdef HYB_DRCOMP
         dv.cidle = 1;
+#endif
         {
             const uint32_t fs = (uint32_t)(S.fs + 0.5f), by = nb * SY_BLOCK * 6u;
             const uint8_t h[44] = {'R', 'I', 'F', 'F', (uint8_t)(by + 36u), (uint8_t)((by + 36u) >> 8),
@@ -2092,7 +3158,9 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         have = fscanf(ev, "%u %u %u", &eb, &ei, &es) == 3;
         for (blk = 0; blk < nb; blk++) {
             while (have && eb <= blk) {
-                dr_hit(ei, es);
+                if (ei >= 100u) { drcs[(ei - 100u) % DR_NI] = (uint8_t)es; dr_sends(); }   /* (1.27.1: "block 100+i
+                                          * send": instrument i's COMP SEND turned there) */
+                else dr_hit(ei, es);
                 have = fscanf(ev, "%u %u %u", &eb, &ei, &es) == 3;
             }
             for (k = 0; k < 2u * SY_BLOCK; k++) lr[k] = 0;
@@ -2310,11 +3378,69 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf("\n");
         return 1;
     }
-    if (!strcmp(cmd, "mxmode")) {
+    if (!strcmp(cmd, "mxmode")) {        /* GLO > MULTI > MODE a at once (0 SINGLE .. 3 CHANNELS; 1.27.11: 4 SINGLE+MIDI,
+                                          * SINGLE with CK_FL_MIDIB; plain SINGLE stops SEQ B, as GLO's MODE). 1.32.0: "seqb" the
+                                          * mode with SEQ B the MIDI-only sequencer: SINGLE+MIDI, in a build without it
+                                          * (HYB_MIDIPART 0) plain SINGLE */
 #ifdef HYB_MULTI
-        set.mx_mode = (uint8_t)atoi(a);
+        const int mm = !strcmp(a, "seqb") ? (HYB_MIDIPART ? SY_M_N : SY_M_SINGLE) : atoi(a);
+        if (mm >= SY_M_N + (HYB_MIDIPART ? 1 : 0)) { printf("FAIL mxmode %s: not in this build\n", a); return 1; }
+        if (mb_on) part_edit(0);
+        set.mx_mode = (uint8_t)(mm == SY_M_N ? SY_M_SINGLE : mm);
+        set.ck_fl = (uint8_t)(mm == SY_M_N ? set.ck_fl | CK_FL_MIDIB : set.ck_fl & ~CK_FL_MIDIB);
         if (set.mx_mode == SY_M_SINGLE) part_edit(0);   /* (as GLO > MULTI > MODE) */
+        if (SQ_BHID) { sq_on_i(1, 0); if (sq_mi) sq_show(0); }
         mx_apply();
+#endif
+        return 1;
+    }
+    if (!strcmp(cmd, "mbis")) {          /* (1.27.11) a check: the MIDI part selected a (mb_on 0 / 1), SINGLE+MIDI b (RAM),
+                                          * and c (given) in the stored settings; FAIL else */
+#ifdef HYB_MULTI
+        settings_t st;
+        const int sm = (settings_load(&st), (st.ck_fl & CK_FL_MIDIB) != 0u && st.mx_mode == SY_M_SINGLE);
+        const int bad = mb_on != atoi(a) || (MB_MODE != 0u) != atoi(b) || (c[0] && sm != atoi(c));
+        printf("%s mbis %s %s %s (%d %d stored %d, mode %d ed %d)\n", bad ? "FAIL" : "  ok", a, b, c, mb_on, MB_MODE != 0u, sm,
+               set.mx_mode, ed_part);
+#endif
+        return 1;
+    }
+    if (!strcmp(cmd, "mogap")) {         /* (1.27.12) a check: at least a note-ons out since momark (any channel), each
+                                          * after the one before by b .. c ms; FAIL else */
+        uint32_t i, lo = 99999u, hi = 0;
+        for (i = 1; i < host_motn; i++) {
+            const uint32_t g = host_mot[i] - host_mot[i - 1u];
+            if (g < lo) lo = g;
+            if (g > hi) hi = g;
+        }
+        printf("%s mogap %s %s %s (%u notes, gaps %u .. %u ms)\n",
+               host_motn < (uint32_t)atoi(a) || (host_motn > 1u && (lo < (uint32_t)atoi(b) || hi > (uint32_t)atoi(c)))
+               ? "FAIL" : "  ok", a, b, c, (unsigned)host_motn, (unsigned)lo, (unsigned)hi);
+        return 1;
+    }
+#ifdef HYB_MULTI
+    if (!strcmp(cmd, "mbmem")) {         /* (1.27.12) "mark": a hash of the memory part B's voice cap keeps unwritten in
+                                          * SINGLE (the voice pool, the steal records, the shared tables, the keys'
+                                          * parts, part A's patch and panel bytes and voice ages) kept; "is": a check
+                                          * that it is unchanged; FAIL else */
+        static uint32_t mk;
+        uint32_t h = 2166136261u, k;
+        const uint8_t *p;
+        for (p = (const uint8_t *)M.sh->v, k = 0; k < sizeof M.sh->v + sizeof M.sh->steal; k++) h = (h ^ p[k]) * 16777619u;
+        for (p = (const uint8_t *)M.sh->tables, k = 0; k < sizeof M.sh->tables + sizeof M.sh->cmap; k++) h = (h ^ p[k]) * 16777619u;
+        for (k = 0; k < 128u; k++) h = (h ^ M.kp[k]) * 16777619u;
+        for (k = 0; k < 256u; k++) h = (h ^ S.patch[k] ^ (uint32_t)(ed_part ? shadow_o[k] : shadow[k]) << 8) * 16777619u;
+        h = (h ^ S.ages) * 16777619u;
+        if (!strcmp(a, "mark")) { mk = h; printf("  mbmem mark %08x\n", (unsigned)h); }
+        else printf("%s mbmem is %08x (mark %08x)\n", h != mk ? "FAIL" : "  ok", (unsigned)h, (unsigned)mk);
+        return 1;
+    }
+#endif
+    if (!strcmp(cmd, "sqrunis")) {       /* (1.27.11) a check: SEQ A runs a (0 / 1), SEQ B b, the page shows SEQ c (0 A,
+                                          * 1 B; given); FAIL else */
+#ifdef HYB_MULTI
+        const int bad = sqr[0].run != atoi(a) || sqr[1].run != atoi(b) || (c[0] && sq_mi != atoi(c));
+        printf("%s sqrunis %s %s %s (%d %d shown %d)\n", bad ? "FAIL" : "  ok", a, b, c, sqr[0].run, sqr[1].run, sq_mi);
 #endif
         return 1;
     }
@@ -2407,6 +3533,29 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         const uint32_t n = cm_num(set.cm, (uint32_t)atoi(a)), w = strcmp(b, "--") ? (uint32_t)atoi(b) : 128u;
         const int bad = n != w || (c[0] && cm_ed != (uint32_t)atoi(c));
         printf("%s cmis %s %s %s (%d, state %d)\n", bad ? "FAIL" : "  ok", a, b, c, (int)n, cm_ed);
+        return 1;
+    }
+    if (!strcmp(cmd, "ccnthis")) {       /* (1.26.1) a check: the MIDI CC list's line a (from 0) is the map's line b (POT 1 ..
+                                          * POT 4: 124 .. 127) and reads c (given: "_" a space, "*" at its end the dot) */
+        char w[64] = "", wc[64] = "", pre[6] = "";
+        uint32_t k, fl = 0;
+        const uint32_t l = cc_nth((uint32_t)atoi(a));
+        for (k = 0; k < 63u && c[k]; k++) wc[k] = c[k] == '_' ? ' ' : c[k];
+        cc_item((uint32_t)atoi(a), w, pre, &fl);
+        if (fl & LS_DOT) text_cat(w, "*");
+        printf("%s ccnthis %s %s \"%s\" (%u \"%s\")\n", l != (uint32_t)atoi(b) || (c[0] && strcmp(w, wc)) ? "FAIL" : "  ok",
+               a, b, wc, (unsigned)l, w);
+        return 1;
+    }
+    if (!strcmp(cmd, "sqlcdivis")) {     /* (1.26.1) a check: the shown arp pattern's LENGTH index a and DIV index b */
+        printf("%s sqlcdivis %s %s (%d %d)\n", sqp.lc != atoi(a) || sqp.div != atoi(b) ? "FAIL" : "  ok", a, b, sqp.lc, sqp.div);
+        return 1;
+    }
+    if (!strcmp(cmd, "potis")) {         /* (1.26.1) a check: POT a's (1..4) value as the audio interrupt kept it b (-1:
+                                          * none since power-on) and as the main loop took it c (given; -1 none) */
+        const uint32_t k = ((uint32_t)atoi(a) - 1u) & 3u;
+        const int v = pot_v[k] ? pot_v[k] & 0x7F : -1, t = pot.seen[k] ? pot.seen[k] & 0x7F : -1;
+        printf("%s potis %s %s %s (%d %d)\n", v != atoi(b) || (c[0] && t != atoi(c)) ? "FAIL" : "  ok", a, b, c, v, t);
         return 1;
     }
     if (!strcmp(cmd, "cmraw")) { set.cm[atoi(a) & 127] = (uint8_t)atoi(b); return 1; }   /* (1.19.6) the map's byte for
@@ -2605,6 +3754,24 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf("%s cxpais (%u numbers, %u differ)\n", bad ? "FAIL" : "  ok", (unsigned)n, (unsigned)bad);
         return 1;
     }
+#if HYB_SYNCOUT
+    if (host_so_cmd(cmd, a, b)) return 1;   /* (1.31.7) syncis, soreset, sois, sosp, sohit, solis, sobeat, sotail */
+#endif
+#if HYB_MTUNE
+    if (!strcmp(cmd, "mtuneis")) {       /* (1.31.6) a check: GLO > MASTER TUNE is a half hertz from 440 in the settings and
+                                          * in the engine (sy_mtune within 1e-5 semitone of 12 log2(hz / 440); a 0: 0
+                                          * exactly); b (given): the stored object's byte; FAIL else */
+        static uint8_t w[sizeof(settings_t)];
+        const int n = plat_store_load(OBJ_SETTINGS, w, sizeof w), o = (int)__builtin_offsetof(settings_t, mtune),
+                  st = n > o ? (int)(int8_t)w[o] : -999;
+        const double want = 12. * log2((880. + atoi(a)) / 880.);
+        const int bad = set.mtune != atoi(a) || (atoi(a) ? fabs((double)sy_mtune - want) > 1e-5 : sy_mtune != 0.f)
+                        || (b[0] && st != atoi(b));
+        printf("%s mtuneis %s %s (set %d, engine %.6f semitones, want %.6f, stored %d)\n", bad ? "FAIL" : "  ok", a, b,
+               set.mtune, (double)sy_mtune, want, st);
+        return 1;
+    }
+#endif
     if (!strcmp(cmd, "sccis")) {         /* (1.19.55) a check: GLO > MULTI > SPLIT CC is a (0 BOTH, 1 PART A, 2 PART B); b
                                           * (given): the settings object as stored holds b in its byte; FAIL else */
         static uint8_t w[sizeof(settings_t)];
@@ -2662,6 +3829,76 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf("%s clklis %s (%s)\n", on == !strcmp(a, "ON") ? "  ok" : "FAIL", a, on ? "ON" : "OFF");
         return 1;
     }
+#ifdef HYB_BOOTANIM
+    if (!strcmp(cmd, "bais")) {          /* (1.27.23) a check: GLO > BOOT ANIM in RAM is a (ON / OFF), the stored
+                                          * object's bit b (ON / OFF; "-" or none: not looked at), the line's text c
+                                          * (given); prints the stored byte (settings_t mig); FAIL else */
+        settings_t w;
+        const int n = plat_store_load(OBJ_SETTINGS, &w, sizeof w), o = (int)__builtin_offsetof(settings_t, mig);
+        const char *sv = n >= o + 1 ? (w.mig & BA_OFF ? "OFF" : "ON") : "none";
+        char v[40] = "";
+        int bad = strcmp(a, BA_ON() ? "ON" : "OFF") != 0 || (b[0] && strcmp(b, "-") && strcmp(b, sv));
+        glo_val(G_BOOTA, v);
+        if (c[0]) bad |= strcmp(G_NAME[G_BOOTA], "BOOT ANIM") || strcmp(v, c);
+        printf("%s bais %s %s %s (RAM %s, stored %s: byte %d = 0x%02x of %d; line \"%s\" \"%s\")\n", bad ? "FAIL" : "  ok",
+               a, b, c, BA_ON() ? "ON" : "OFF", sv, o, n > o ? w.mig : 0u, n, G_NAME[G_BOOTA], v);
+        return 1;
+    }
+#endif
+    if (!strcmp(cmd, "hoff")) {          /* (1.32.1) HOLD off as REC does it, on both parts (part A edited after) */
+        uint32_t k;
+        for (k = 2u; k--; ) {
+            if (set.mx_mode != SY_M_SINGLE || !k) part_edit(k);
+            if (hold_on) hold_flip(ui.keys);
+        }
+        return 1;
+    }
+    if (!strcmp(cmd, "stopall")) { seq_play(0); return 1; }   /* (1.32.1) the transport stopped, if it runs */
+#if HYB_KEYHOLD
+    if (!strcmp(cmd, "hmode")) {         /* (1.32.1) GLO > LOOK & FEEL > HOLD MODE to a (LATCH / SUSTAIN), as REC there */
+        if (!strcmp(a, "SUSTAIN") == HM_LATCH()) { set.mig ^= HM_SUST; glo_touch(); }
+        printf("  ok hmode %s\n", HM_LATCH() ? "LATCH" : "SUSTAIN");
+        return 1;
+    }
+    if (!strcmp(cmd, "hmis")) {          /* (1.32.1) a check: HOLD MODE in RAM is a, the stored object's b (LATCH / SUSTAIN;
+                                          * "-" or none: not looked at), the line's text c (given); FAIL else */
+        settings_t w;
+        const int n = plat_store_load(OBJ_SETTINGS, &w, sizeof w), o = (int)__builtin_offsetof(settings_t, mig);
+        const char *sv = n >= o + 1 ? (w.mig & HM_SUST ? "SUSTAIN" : "LATCH") : "none";
+        char v[40] = "";
+        int bad = strcmp(a, HM_LATCH() ? "LATCH" : "SUSTAIN") != 0 || (b[0] && strcmp(b, "-") && strcmp(b, sv));
+        glo_val(G_HOLDM, v);
+        if (c[0]) bad |= strcmp(G_NAME[G_HOLDM], "HOLD MODE") || strcmp(v, c);
+        printf("%s hmis %s %s %s (stored %s: byte %d = 0x%02x of %d; line \"%s\")\n", bad ? "FAIL" : "  ok", a, b, c, sv, o,
+               n > o ? w.mig : 0u, n, v);
+        return 1;
+    }
+    if (!strcmp(cmd, "khis")) {          /* (1.32.1) a check: the MIDI notes let go that HOLD keeps on part a (0 A, 1 B): a
+                                          * set "60,64" ("-" none); FAIL else */
+        char w[640] = "";
+        int k;
+        for (k = 0; k < 128; k++)
+            if (kh.b[atoi(a) & 1][k >> 5] >> (k & 31) & 1u) sprintf(w + strlen(w), "%s%d", w[0] ? "," : "", k);
+        if (!w[0]) strcpy(w, "-");
+        printf("%s khis %s %s\n", strcmp(w, b) ? "FAIL" : "  ok", a, w);
+        return 1;
+    }
+#endif
+    if (!strcmp(cmd, "tris")) {          /* (1.26.2) a check: GLO > MIDI > CLOCK > TRANSPORT in RAM is a (ON / OFF), the
+                                          * stored object's bit b (ON / OFF; "-" or none: not looked at), the line's
+                                          * text on GLO's CLOCK page c (ON / OFF; given: GLO open there); prints the
+                                          * byte's place (settings_t mig) and its stored value; FAIL else */
+        settings_t w;
+        const int n = plat_store_load(OBJ_SETTINGS, &w, sizeof w), o = (int)__builtin_offsetof(settings_t, mig);
+        const char *sv = n >= o + 1 ? (w.mig & TR_OFF ? "OFF" : "ON") : "none";
+        char v[40] = "";
+        int bad = strcmp(a, TR_ON() ? "ON" : "OFF") != 0 || (b[0] && strcmp(b, "-") && strcmp(b, sv));
+        glo_val(G_TRAN, v);
+        if (c[0]) bad |= strcmp(G_NAME[G_TRAN], "TRANSPORT") || strcmp(v, c);
+        printf("%s tris %s %s %s (RAM %s, stored %s: byte %d = 0x%02x of %d; line \"%s\" \"%s\")\n", bad ? "FAIL" : "  ok",
+               a, b, c, TR_ON() ? "ON" : "OFF", sv, o, n > o ? w.mig : 0u, n, G_NAME[G_TRAN], v);
+        return 1;
+    }
     if (!strcmp(cmd, "xm")) {            /* (1.19.5) xm BPM [JIT_MS [BURST_MS [SEED]]]: the simulated master's START
                                           * and its clock from now (the first tick with START); "xm stop": STOP */
         if (!strcmp(a, "stop")) { hx.on = 0; hx_push(host_xnow, 0xFCu); return 1; }
@@ -2687,6 +3924,33 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     if (!strcmp(cmd, "xkis")) {          /* (1.19.5) CLK LOCK's state, printed */
         printf("  xkis %s: st %u lk %u pend %u cnt %u e %.2f ms ri %.4f per %.1f bpm %.2f mt %u\n", a, xk.st, xk.lk, xk.pend,
                xk.cnt, (double)xk.e * 1e3, (double)xk.ri, (double)xk.per, (double)S.bpm_now, (unsigned)ck.mt);
+        return 1;
+    }
+    if (!strcmp(cmd, "xklkis")) {        /* (1.26.2) a check: CLK LOCK's state xk.st is a (0 no START known, 1 one in, 2
+                                          * counting), its loop locked b (xk.lk 0 / 1) and, c given, its error estimate
+                                          * within +- c ms (the shared clock on the master's beat); FAIL else */
+        const int bad = xk.st != atoi(a) || xk.lk != atoi(b) || (c[0] && fabs((double)xk.e * 1e3) > atof(c));
+        printf("%s xklkis %s %s %s (st %u lk %u e %.2f ms, ck on %u)\n", bad ? "FAIL" : "  ok", a, b, c, xk.st, xk.lk,
+               (double)xk.e * 1e3, ck.on);
+        return 1;
+    }
+    if (!strcmp(cmd, "xclkis")) {        /* (1.26.3) xclkis ON [LO HI [LO_B:HI_B]]: a check: the engine's reading of the
+                                          * MIDI clock (S.xclk_on: 0 off, 1 ticks, 2 held, "-" any), the tempo it gives
+                                          * (S.bpm_now) and the sequencers' (CK_BPM) within LO .. HI, part B's (SB, the
+                                          * two-part builds) within LO_B .. HI_B; FAIL else. Prints the spacings and the
+                                          * delay's own tempo (S.dl_bpm) */
+        const double tq = (double)CK_BPM(), lo = b[0] ? atof(b) : -1e9, hi = c[0] ? atof(c) : 1e9;
+        int bad = (a[0] != '-' && S.xclk_on != atoi(a)) || (double)S.bpm_now < lo || (double)S.bpm_now > hi || tq < lo || tq > hi;
+#ifdef HYB_MULTI
+        const double lb = d[0] ? atof(d) : -1e9, hb = d[0] && strchr(d, ':') ? atof(strchr(d, ':') + 1) : 1e9;
+        bad |= d[0] && ((double)SB.bpm_now < lb || (double)SB.bpm_now > hb);
+        printf("%s xclkis %s %s %s %s (on %d per %.2f pw %.2f bpm_now %.3f seq %.3f dl %.3f ticks %u; B on %d bpm_now %.3f; ck on %u)\n",
+               bad ? "FAIL" : "  ok", a, b, c, d, S.xclk_on, (double)S.xclk_per, (double)S.xclk_pw, (double)S.bpm_now, tq,
+               (double)S.dl_bpm, (unsigned)S.xclk_ticks, SB.xclk_on, (double)SB.bpm_now, ck.on);
+#else
+        printf("%s xclkis %s %s %s (on %d per %.2f pw %.2f bpm_now %.3f seq %.3f ticks %u; ck on %u)\n", bad ? "FAIL" : "  ok",
+               a, b, c, S.xclk_on, (double)S.xclk_per, (double)S.xclk_pw, (double)S.bpm_now, tq, (unsigned)S.xclk_ticks, ck.on);
+#endif
         return 1;
     }
     if (!strcmp(cmd, "xmdrop")) { hx.drop = (uint32_t)atoi(a); return 1; }   /* (1.19.5) the next N ticks lost */
@@ -2789,13 +4053,31 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
 #ifdef HYB_MULTI
     if (!strcmp(cmd, "gvx")) {           /* (1.19.4) a GLO line's value to list entry b, as turned there (gv_set): ain
                                           * (OFF, OMNI, 1..16), aout (OFF, 1..16), bin, bout, clko (0 = -50 ms), clk;
-                                          * 1.19.66: uauto (UNISON AUTO: 0 OFF, 1 ON) */
-        static const char *const N[7] = {"ain", "aout", "bin", "bout", "clko", "clk", "uauto"};
-        static const uint8_t G[7] = {G_CH, G_OCH, G_MCHB, G_BOUT, G_CLKO, G_CLK, G_UAUTO};
+                                          * 1.19.66: uauto (UNISON AUTO: 0 OFF, 1 ON); 1.26.3: eng (ENGINE: 0 SYNTH+DRUMS,
+                                          * 1 DRUMS ONLY, 2 MIDI ONLY); 1.27.6: arpout (ARP OUT: 0 OFF, 1 ON); 1.31.7:
+                                          * usbl (USB LEVEL: 0 KNOB, 1 FIXED), lat (LATENCY: 0 LOW .. 2 HIGH), vol (SYNTH
+                                          * VOL 0 .. 127), syo (SYNC OUT: 0 OFF, 1 ON) */
+        static const char *const N[] = {"ain", "aout", "bin", "bout", "clko", "clk", "uauto", "eng", "arpout", "usbl", "lat",
+                                        "vol",
+#if HYB_SYNCOUT
+                                        "syo",
+#endif
+        };
+#if HYB_ARPOUT
+#define G_AOUT_H G_AOUT
+#else
+#define G_AOUT_H G_NONE
+#endif
+        static const uint8_t G[] = {G_CH, G_OCH, G_MCHB, G_BOUT, G_CLKO, G_CLK, G_UAUTO, G_ENG, G_AOUT_H, G_USBL, G_LAT,
+                                    G_VOL,
+#if HYB_SYNCOUT
+                                    G_SYO,
+#endif
+        };
         uint32_t k;
-        for (k = 0; k < 7u && strcmp(a, N[k]); k++)
+        for (k = 0; k < sizeof G && strcmp(a, N[k]); k++)
             ;
-        if (k < 7u) gv_set(G[k], (uint32_t)atoi(b)); else printf("FAIL gvx: no %s\n", a);
+        if (k < sizeof G && G[k] != G_NONE) gv_set(G[k], (uint32_t)atoi(b)); else printf("FAIL gvx: no %s\n", a);
         return 1;
     }
 #endif
@@ -2998,7 +4280,9 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
                                           * "lost": the other way round) */
         static uint32_t kv;
         const uint32_t v = !strcmp(a, "ve") ? (uint32_t)(set.ve_fl & VE_OFF) : !strcmp(a, "mm") ? set.mx_mode
-                         : !strcmp(a, "bv") ? set.bv : !strcmp(a, "tp") ? tp_run : 999u;
+                         : !strcmp(a, "kn") ? (uint32_t)(set.mig & KN_OFF)   /* (1.31.6: kn, KEY NOTES) */
+                         : !strcmp(a, "bv") ? set.bv : !strcmp(a, "tp") ? tp_run
+                         : !strcmp(a, "tr") ? (uint32_t)(set.mig & TR_OFF) : 999u;   /* (1.26.2: tr, TRANSPORT) */
         if (cmd[3] == 'e' && cmd[4] == 'e') { kv = v; printf("  ok stkeep %s %u\n", a, (unsigned)v); }
         else printf("%s stkept %s %s (%u, kept %u)\n", (v != kv) != !strcmp(b, "lost") ? "FAIL" : "  ok", a,
                     v != kv ? "lost" : "kept", (unsigned)v, (unsigned)kv);   /* (b "lost": expected lost) */
@@ -3041,6 +4325,51 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         return 1;
     }
     if (!strcmp(cmd, "sqlog")) { sq_log = atoi(a); return 1; }   /* the arp sequencers' notes printed (1) or not */
+    if (!strcmp(cmd, "drput")) {         /* (1.27.5) the pattern playing: instrument a's step b (1..64) on (c 1) or off (0),
+                                          * accent 1, LENGTH as shipped, ALIGN 0 (not saved) */
+        const uint32_t i = (uint32_t)atoi(a) % DR_NI, k = (uint32_t)(atoi(b) - 1) & 63u;
+        if (atoi(c)) { drp.on[k >> 4][i] |= (uint16_t)(1u << (k & 15u)); DR_ST(i, k) = DR_SB(1u, DR_LEN1, 0u); }
+        else drp.on[k >> 4][i] &= (uint16_t)~(1u << (k & 15u));
+        drp.neg[k >> 4][i] &= (uint16_t)~(1u << (k & 15u));
+        return 1;
+    }
+    if (!strcmp(cmd, "outraw")) {        /* (1.27.5) the output from now into file a as raw stereo int32 ("-": closed) */
+        if (host_ow) fclose(host_ow);
+        host_ow = strcmp(a, "-") ? fopen(a, "wb") : 0;
+        return 1;
+    }
+    if (!strcmp(cmd, "arplog")) { host_arpl = atoi(a); host_arpk = S.arp_k; return 1; }   /* (1.27.5) */
+    if (!strcmp(cmd, "rtgis")) {         /* (1.27.5) a check: part a's (0 A, 1 B) gain the app gives the engine (rt_g) is b
+                                          * within 1e-4 */
+#ifdef HYB_MULTI
+        const float g = atoi(a) ? SB.rt_g : S.rt_g;
+        printf("%s rtgis %s %s (%.5f)\n", fabsf(g - (float)atof(b)) > 1e-4f ? "FAIL" : "  ok", a, b, (double)g);
+#endif
+        return 1;
+    }
+    if (!strcmp(cmd, "sdefis")) {        /* (1.27.5) a check: STEP DEFAULTS (sqv.sdef) is a */
+        printf("%s sdefis %s (%u)\n", sqv.sdef != atoi(a) ? "FAIL" : "  ok", a, (unsigned)sqv.sdef);
+        return 1;
+    }
+    if (!strcmp(cmd, "viewnot")) {       /* (1.27.5) a check: the view is not a */
+        printf("%s viewnot %s (%d)\n", (int)ui.view == atoi(a) ? "FAIL" : "  ok", a, ui.view);
+        return 1;
+    }
+    if (!strcmp(cmd, "sqshow")) {        /* (1.27.5) arp sequencer a's page (0 A, 1 B) shown, as SEQ's way does */
+#ifdef HYB_MULTI
+        sq_page((uint32_t)atoi(a) & 1u);
+#endif
+        return 1;
+    }
+    if (!strcmp(cmd, "swlog")) { sw_log = atoi(a); return 1; }   /* (1.27.5) the drums' hits printed with their time (1) */
+    if (!strcmp(cmd, "swset")) { SET_SW = (uint8_t)atoi(a); sy_swo = SET_SW; return 1; }   /* (1.27.5) SWING SRC / SEQ's
+                                          * byte to a (not stored) */
+    if (!strcmp(cmd, "swis")) {          /* (1.27.5) a check: SWING SRC / SWING SEQ's byte (bit 7 SEQ) is a, the engine's
+                                          * sy_swo the same */
+        const int ok = SET_SW == (uint8_t)atoi(a) && sy_swo == SET_SW;
+        printf("%s swis %u engine %u (want %s)\n", ok ? "  ok" : "FAIL", (unsigned)SET_SW, (unsigned)sy_swo, a);
+        return 1;
+    }
     if (!strcmp(cmd, "sqlset")) {        /* (1.19.3) arp sequencer a's (0 A, 1 B) pattern in RAM: step b's (1..64) LENGTH
                                           * index c (0 .. SQ_LTOP; 17: a bar), not saved */
 #ifdef HYB_MULTI
@@ -3051,6 +4380,33 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         t->la = (uint8_t)((t->la & ~31u) | ((uint32_t)atoi(c) & 31u));
         return 1;
     }
+    if (!strcmp(cmd, "sqlv")) {          /* (1.26.6) arp sequencer a's (0 A, 1 B) step b (1..64): LENGTH code c (la bits
+                                          * 0-4: 2 1/16, 3 two sixteenths, ...) and VEL d. Not saved, not journalled */
+#ifdef HYB_MULTI
+        sq_step_t *t = &sqpa[atoi(a) & 1].st[(uint32_t)(atoi(b) - 1) & 63u];
+#else
+        sq_step_t *t = &sqp.st[(uint32_t)(atoi(b) - 1) & 63u];
+#endif
+        t->la = (uint8_t)((t->la & 0xE0u) | ((uint32_t)atoi(c) & 31u));
+        t->vel = (uint8_t)atoi(d);
+        return 1;
+    }
+#ifdef PARTC
+    if (!strcmp(cmd, "pcxis")) {         /* (1.26.6) a check: Part C's channel a (0 OFF), the key it holds b (-1 none),
+                                          * the engine's clock hooked c (1 / 0); "-": not checked */
+        const int ch = sy_pc_par.ch, k = sy_pc_held(), hk = sy_prof_clock != plat_ticks24;
+        const int f = (a[0] && a[0] != '-' && atoi(a) != ch) || (b[0] && b[0] != '-' && atoi(b) != k)
+                      || (c[0] && c[0] != '-' && atoi(c) != hk);
+        printf("%s pcxis ch %d key %d hooked %d\n", f ? "FAIL" : "  ok", ch, k, hk);
+        return 1;
+    }
+    if (!strcmp(cmd, "pcxset")) {        /* (1.26.6) a PART C line to b, as turned there (gv_set): a 0 CHANNEL (0 OFF,
+                                          * 1..16), 1 WAVE, 2 PULSE WIDTH, 3 CUTOFF, 4 RESONANCE, 5 ENV MOD, 6 DECAY, 7
+                                          * ACCENT, 8 LEVEL, 9 SEND */
+        gv_set(G_PCCH + ((uint32_t)atoi(a) % 10u), (uint32_t)atoi(b));
+        return 1;
+    }
+#endif
     if (!strcmp(cmd, "sqset")) {         /* (1.19.39) arp sequencer a's (0 A, 1 B) pattern in RAM: step b (1..64) on
                                           * with the event code c (0 FING POLY, 1 NOTE, 2-9 FING 1-8, 10 CHORD) and
                                           * OFFSET d (0 if not given); c "-": off. Not saved, not journalled */
@@ -3085,6 +4441,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         const uint32_t ev = sqp.st[(uint32_t)(atoi(a) - 1) & 63u].ev & 15u;
         const int dm = sq_evoff(ev) != 0;
         printf("%s evdim %s ev %u dim %d\n", dm != atoi(b) ? "FAIL" : "  ok", a, (unsigned)ev, dm);
+        return 1;
+    }
+    if (!strcmp(cmd, "seonis")) {        /* (1.27.7) a check: a sequencer page's EDIT list up (se_on) is a */
+        printf("%s seonis %d\n", se_on() != atoi(a) ? "FAIL" : "  ok", se_on());
         return 1;
     }
     if (!strcmp(cmd, "selcdis")) {       /* (1.19.39) a check: the strip with a sequencer page's EDIT list up reads a and
@@ -3147,7 +4507,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         const uint32_t np = ui.view == V_DRUM ? DR_NPART : SQ_NPART;
         uint32_t k, bad = (RL_SIG != 0) != (uint32_t)atoi(a);
         if (!atoi(a))
-            for (k = 0; k < np; k++) bad |= !SQ_PART[k];
+            for (k = 0; k < np; k++) bad |= !SQ_PART[k] && k != P_HINT && k != P_HL && k != P_POS;   /* (1.26.7: a change
+                                          * named, the step lit, the lane's block: 0 none) */
         if (b && !strcmp(b, "new")) bad |= RL_SIG == last;
         if (b && !strcmp(b, "same")) bad |= RL_SIG != last;
         printf("%s rlis %s %s (sig %08x, was %08x)\n", bad ? "FAIL" : "  ok", a, b ? b : "", (unsigned)RL_SIG,
@@ -3327,6 +4688,9 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
                 char lb[400] = "", le[400] = "";
                 const uint32_t sm = m == M_SEL2 ? M_SEL1 : m;   /* (the SEL button's two pages: one menu here) */
                 for (i = 0; i < menu_nb(m, shadow); i++) {
+#ifdef HYB_MASTERFX
+                    if (menu_blk(m, i, shadow) >= ROW_MF) continue;   /* (1.27.25: MASTER FX's blocks: no patch byte) */
+#endif
                     const u_row_t *R = &U_ROW[menu_blk(m, i, shadow)];
                     for (k = 0; k < 4u; k++) if (R->p[k].label) {
                         const uint32_t b = P_BYTE0(&R->p[k]);
@@ -4179,6 +5543,20 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         if (nd) printf("x %u y %u)\n", (unsigned)(f0 % 240u), (unsigned)(f0 / 240u));
         return 1;
     }
+    if (!strcmp(cmd, "fhashis")) {       /* (1.27.14) a check: a file of OUTDIR's (a "wav" recording, stopped) hashes to b
+                                          * (FNV-1a 32, hex; "-": only printed); FAIL else */
+        char pa[600];
+        FILE *x;
+        uint32_t h = 2166136261u, n = 0;
+        int ch;
+        snprintf(pa, sizeof pa, "%s/%s", plat_host_dir, a);
+        if (!(x = fopen(pa, "rb"))) { printf("FAIL fhashis %s: not read\n", a); return 1; }
+        while ((ch = fgetc(x)) != EOF) { h = (h ^ (uint32_t)ch) * 16777619u; n++; }
+        fclose(x);
+        printf("%s fhashis %s %08x (%u bytes)\n", b[0] != '-' && strtoul(b, 0, 16) != h ? "FAIL" : "  ok", a, (unsigned)h,
+               (unsigned)n);
+        return 1;
+    }
     if (!strcmp(cmd, "csmsg")) {         /* (1.19.48) count the CC SHOW messages said: a "clr" from 0, else a check: a
                                           * of them (">N" / "<N": a bound) */
         const uint32_t n = host_csn;
@@ -4188,6 +5566,379 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         return 1;
     }
 #endif
+
+    /* (1.26.4) the screen reader's words against the screen as drawn (ui.c host_lsd: the list's lines; host_rk: the lit
+     * row's knobs; host_sa / host_sv: the strip). said_last: the newest SAY (plat_host.c). Each check counts in
+     * host_rdc (rdsum prints them): the coverage of a walk */
+    if (!strncmp(cmd, "rd", 2)) {
+        static uint32_t ok[9], all[9];   /* kn, ln, val, pg, wh, none; (1.26.5) f2 lines, f2 fields, f2 wholes */
+        int bad = 0, k;
+        const char *sp = said_last;
+        char w[96] = "";
+        for (k = 0; k < 95 && a && a[k]; k++) w[k] = a[k] == '_' ? ' ' : a[k];
+        if (!strcmp(cmd, "rdtree")) {    /* (for gen_reader_walk.py) the menus, their blocks now and groups, HOME's pages,
+                                          * GLO's pages and lines (opens a page, has a list of values), the lists' lengths */
+            uint32_t m, i, pg;
+            for (m = 0; m < U_NMENU; m++) {
+                printf("  rdtree menu %u %s nb %u ng %u:", (unsigned)m, U_MENU[m].name, (unsigned)menu_nb(m, shadow),
+                       (unsigned)U_MENU[m].ng);
+                for (i = 0; i < U_MENU[m].ng; i++) printf(" [%s|%u]", U_GRP[menu_g0(m) + i].name, (unsigned)U_GRP[menu_g0(m) + i].nr);
+                printf("\n");
+                for (i = 0; i < menu_nb(m, shadow); i++) {
+                    const uint32_t r = menu_blk(m, i, shadow);
+                    uint32_t k, nk = 0;
+                    uint32_t lm = 0;
+                    for (k = 0; k < 4u; k++) { nk += row_par(r, k)->label != 0; if (row_par(r, k)->label && p_list(row_par(r, k))) lm |= 1u << k; }
+                    printf("  rdtree block %u %u %s knobs %u lists %u kmask %u\n", (unsigned)m, (unsigned)i, row_tag(r), (unsigned)nk,
+                           (unsigned)lm, (unsigned)rd_kmask(r));
+                }
+                for (i = 0; i < U_MENU[m].ng; i++) {
+                    const uint32_t g = menu_g0(m) + i;
+                    uint32_t j, k, nk, lm;
+                    for (j = 0; j < U_GRP[g].nr; j++) {
+                        const u_param_t *q;
+                        for (k = nk = lm = 0; k < 4u; k++) { q = row_par(group_r0(g) + j, k); nk += q->label != 0; if (q->label && p_list(q)) lm |= 1u << k; }
+                        printf("  rdtree row %u %u %u %s knobs %u lists %u kmask %u\n", (unsigned)m, (unsigned)i, (unsigned)j,
+                               row_tag(group_r0(g) + j), (unsigned)nk, (unsigned)lm, (unsigned)rd_kmask(group_r0(g) + j));
+                    }
+                }
+            }
+            printf("  rdtree home %u\n", (unsigned)qa_count());
+            for (i = 0; i < qa_count(); i++) {
+                const int32_t r = qa_nth(i);
+                uint32_t k, nk = 0, lm = 0;
+                for (k = 0; r >= 0 && k < 4u; k++) { nk += row_par((uint32_t)r, k)->label != 0; if (row_par((uint32_t)r, k)->label && p_list(row_par((uint32_t)r, k))) lm |= 1u << k; }
+                printf("  rdtree hblock %u %s knobs %u lists %u kmask %u\n", (unsigned)i, r >= 0 ? row_tag((uint32_t)r) : "-", (unsigned)nk,
+                       (unsigned)lm, r >= 0 ? (unsigned)rd_kmask((uint32_t)r) : 0u);
+            }
+            for (pg = 0; pg < GP_N; pg++)
+                for (i = 0; i < GLO_PN[pg]; i++) {
+                    const uint32_t g = GLO_PAGE[pg][i];
+                    printf("  rdtree glo %u %u %s g %u opens %u value %d\n", (unsigned)pg, (unsigned)i, G_NAME[g], (unsigned)g,
+                           (unsigned)glo_page_of(g), glo_value(g));
+                }
+            printf("  rdtree gnames G_CC %u G_SEARCH %u G_BACK %u G_KIT %u G_UHOST %u G_BLE %u G_FORGET %u G_AUTO %u G_PANIC %u"
+                   " G_TEMPO %u G_ENG %u G_MMODE %u\n", G_CC, G_SEARCH, G_BACK, G_KIT, G_UHOST, G_BLE, G_FORGET, G_AUTO,
+                   G_PANIC, G_TEMPO, G_ENG, G_MMODE);
+            return 1;
+        }
+        if (!strcmp(cmd, "rdlast")) { printf("  rdlast \"%s\"\n", said_last); return 1; }
+        static char msg[96], keep[64];  /* (a message showing: the strip's text; rdclr: the cursor's line then) */
+        if (!strcmp(cmd, "rdcount")) {   /* the SAYs since rdcount 0: how many, their bytes, the USB IN pipe's time for
+                                          * them (USB-MIDI packets of 3 bytes, 16 a 1 ms frame, SysEx before notes:
+                                          * usb.c ep1_tx), the most in any second, the longest; rdcount 0 starts */
+            uint32_t i, j, by = 0, pk = 0, mx = 0, w1 = 0, lg = 0;
+            if (a && !strcmp(a, "0")) { host_say_n = 0; return 1; }
+            for (i = 0; i < host_say_n && i < HOST_SAYN; i++) {
+                by += host_say_b[i]; pk += (host_say_b[i] + 2u) / 3u;
+                if (host_say_b[i] > lg) lg = host_say_b[i];
+                for (j = i, w1 = 0; j < host_say_n && j < HOST_SAYN && host_say_t[j] - host_say_t[i] < 1000u; j++) w1++;
+                if (w1 > mx) mx = w1;
+            }
+            printf("  rdcount %u SAYs, %u B, %u packets (%.1f ms of USB frames, the longest SAY %u B: %.1f ms), at most %u in a second\n",
+                   (unsigned)host_say_n, (unsigned)by, (unsigned)pk, pk / 16.0, (unsigned)lg, ((lg + 2u) / 3u) / 16.0, (unsigned)mx);
+            if (b && b[0]) {             /* rdcount N MAX: a check, at most MAX SAYs */
+                const int bad2 = host_say_n > (uint32_t)atoi(b);
+                printf("%s rdcount at most %s (%u)\n", bad2 ? "FAIL" : "  ok", b, (unsigned)host_say_n);
+            }
+            return 1;
+        }
+        said_len = 0;                    /* (plat_host.c's log for "said": what came since this check; a long walk
+                                          * would fill its 16 KB) */
+        said_log[0] = 0;
+        snprintf(msg, sizeof msg, "%s %s", host_sa, host_sv);
+        {
+            const int ki = !strcmp(cmd, "rdkn") ? 0 : !strcmp(cmd, "rdln") ? 1 : !strcmp(cmd, "rdval") ? 2 : !strcmp(cmd, "rdpg") ? 3 : -1;
+            if (ki >= 0 && plat_ms() < ui.msg_until && said_last[0] && !strcmp(said_last, msg)) {
+                all[ki]++; ok[ki]++;
+                printf("  ok %s: the message showing \"%s\" said (app_say)\n", cmd, msg);
+                return 1;
+            }
+        }
+        if (!strcmp(cmd, "rdclr")) {
+            int r;
+            said_last[0] = keep[0] = 0;
+            for (r = 0; r < LS_N; r++) if (ls.item && host_lsd[r].on && host_lsd[r].i == ls.cur)
+                snprintf(keep, sizeof keep, "%s|%s|%s", host_lsd[r].pre, host_lsd[r].t, host_lsd[r].v);
+            return 1;
+        }
+        if (!strcmp(cmd, "rdsum")) {
+            static const char *const N[9] = {"knob turns", "list lines", "values", "pages", "whole screens", "silences",
+                                             "stage-2 lines", "stage-2 fields", "stage-2 whole screens"};
+            for (k = 0; k < 9; k++) if (k < 6 || all[k]) printf("  rdsum %s: %u of %u checks ok\n", N[k], (unsigned)ok[k], (unsigned)all[k]);
+            for (k = 1; k < 8; k++)
+                if (hf2_all[k][0] + hf2_all[k][1] + hf2_all[k][2])
+                    printf("  rdsum2 %s: lines %u of %u, fields %u of %u, whole %u of %u\n", HF2_NAME[k], (unsigned)hf2_ok[k][0],
+                           (unsigned)hf2_all[k][0], (unsigned)hf2_ok[k][1], (unsigned)hf2_all[k][1], (unsigned)hf2_ok[k][2],
+                           (unsigned)hf2_all[k][2]);
+            return 1;
+        }
+        if (!strcmp(cmd, "rdnone")) {    /* nothing said since rdclr */
+            bad = said_last[0] != 0;
+            all[5]++; ok[5] += !bad;
+            printf("%s rdnone (\"%s\")\n", bad ? "FAIL" : "  ok", said_last);
+            return 1;
+        }
+        if (!strcmp(cmd, "rdf")) {       /* (1.26.5) a stage-2 page's focus line as drawn: rdf (all of it), rdf v (the
+                                          * fields that changed: a run of its fields), rdf pg NAME (after the page's
+                                          * name and its run) */
+            char e[160], x[200], y[200];
+            const int lab = hf2(e, sizeof e), pg = hf2_page();
+            const int k = a && !strcmp(a, "v") ? 1 : 0;
+            if (lab < 0) { printf("FAIL rdf: not a stage-2 page\n"); hf2_all[pg][k]++; return 1; }
+            if (a && !strcmp(a, "pg")) {
+                char nm[64] = "";
+                for (int j = 0; j < 63 && b && b[j]; j++) nm[j] = b[j] == '_' ? ' ' : b[j];
+                snprintf(x, sizeof x, ". %s", e);
+                bad = strncmp(sp, nm, strlen(nm)) || strlen(sp) < strlen(x) || strcmp(sp + strlen(sp) - strlen(x), x);
+            } else if (k) {
+                snprintf(x, sizeof x, "%s, ", e + lab);
+                snprintf(y, sizeof y, ", %s, ", sp);
+                bad = !sp[0] || (!strstr(x, y) && strcmp(sp, e));   /* (or all of it: its label not said yet) */
+            } else bad = strcmp(sp, e) != 0;
+            hf2_all[pg][k]++; hf2_ok[pg][k] += !bad;
+            all[6 + k]++; ok[6 + k] += !bad;
+            printf("%s rdf%s \"%s\" (drawn \"%s\")\n", bad ? "FAIL" : "  ok", k ? " v" : a && a[0] ? " pg" : "", sp, e);
+            return 1;
+        }
+        if (!strcmp(cmd, "rdpy")) {      /* (1.26.5) PLAY mode's MASTER cell as drawn, said when it moved */
+            bad = strcmp(sp, host_pyc[PC_N]) != 0;
+            hf2_all[7][1]++; hf2_ok[7][1] += !bad;
+            all[7]++; ok[7] += !bad;
+            printf("%s rdpy \"%s\" (drawn \"%s\")\n", bad ? "FAIL" : "  ok", sp, host_pyc[PC_N]);
+            return 1;
+        }
+        if (!strcmp(cmd, "rdw2")) {      /* (1.26.5) "say everything" on a stage-2 page: every text drawn there in order */
+            const int pg = hf2_page();
+            const char *q = sp;
+            char e[160], x[96], why[96] = "";
+            int found = 0, want = 0;
+            uint32_t i;
+#define HF2_WANT(t) do { want++; if (hf2_in(sp, (t), &q)) found++; else if (!why[0]) snprintf(why, sizeof why, "\"%s\" not found", (t)); } while (0)
+            if (pg == 6) {               /* HOME: the patch, the tiles, the lines */
+                static const char *const LB[8] = {"BPM", "HOLD", "OCTAVE", "TRANSP", "LEVEL", "CPU", "VOICES", "LAT"};
+                char hc[96], *l1, *l2, *l3;
+                HF2_WANT(host_sa);
+                for (i = 0; i < 8u; i++) {
+                    char v[28], *eq, *pa;
+                    snprintf(v, sizeof v, "%s", host_ht[i]);
+                    eq = strchr(v, '=');
+                    if (!eq) continue;
+                    eq++;
+                    if ((pa = strchr(eq, '(')) != 0) *pa = 0;
+                    if (i == 6u) { char *sp2 = strchr(eq, ' '); if (sp2) memmove(sp2, sp2 + 1, strlen(sp2)); }
+                    if (i == 4u) snprintf(x, sizeof x, "%s", LB[i]);
+                    else if (i == 6u && !strncmp(host_ht[i], "ENGINE", 6)) snprintf(x, sizeof x, "ENGINE %s", eq);
+                    else snprintf(x, sizeof x, "%s %s", LB[i], eq);
+                    HF2_WANT(x);
+                }
+                snprintf(hc, sizeof hc, "%s", host_hc);
+                l1 = hc; l2 = strchr(l1, '|'); if (l2) *l2++ = 0; l3 = l2 ? strchr(l2, '|') : 0; if (l3) *l3++ = 0;
+                {   /* MIDI: the ports lit */
+                    char m[48] = "MIDI IN", *t = l1 + 4;
+                    int any = 0;
+                    while (t && *t) {
+                        char w[16];
+                        int nn = 0;
+                        if (sscanf(t, " %15s%n", w, &nn) != 1) break;
+                        t += nn;
+                        if (w[strlen(w) - 1] == '*') { w[strlen(w) - 1] = 0; strcat(m, " "); strcat(m, w); any = 1; }
+                    }
+                    if (!any) strcat(m, " NONE");
+                    HF2_WANT(m);
+                }
+                if (l2) {                /* LINK: USB lit / the host's; BT's word */
+                    snprintf(x, sizeof x, "LINK USB %s", strstr(l2, "USB(HOST*)") ? "HOST ON" : strstr(l2, "USB(HOST)") ? "HOST"
+                             : strstr(l2, "USB*") ? "ON" : "OFF");
+                    HF2_WANT(x);
+                    if (strstr(l2, "BT ")) { char w[16]; sscanf(strstr(l2, "BT ") + 3, "%15[^ *|]", w); snprintf(x, sizeof x, "BT %s", w); HF2_WANT(x); }
+                }
+                if (l3) { snprintf(x, sizeof x, "PART A, PART B %s", l3 + 9); HF2_WANT(x); }
+                HF2_WANT("BATTERY");
+            } else if (pg == 7) {        /* PLAY mode: the cells in reading order, the status */
+                static const uint8_t O[8] = {0, 1, 2, 3, 7, 4, 5, 6};
+                HF2_WANT("PLAY MODE");
+                for (i = 0; i < 8u; i++) if (host_pyc[O[i]][0]) HF2_WANT(host_pyc[O[i]]);
+                for (i = 0; i < PY_NK; i++) HF2_WANT(host_pys[i]);
+            } else if (pg == 1 || pg == 2) {   /* the run, the columns, the focus, the steps */
+                const int d = pg == 2;
+                static const uint8_t WS[2][4] = {{7, 8, 9, 11}, {6, 7, 8, 5}};   /* (1.26.7: the drums' INST, LEVEL before) */
+                for (i = 0; i < 4u; i++) {
+                    snprintf(x, sizeof x, "%s %s", d ? (WS[d][i] == 5u && DR_SELST ? "STEP" : DR_LB[WS[d][i]])
+                                                     : SQ_LB[WS[d][i]], host_sqc[d][WS[d][i]]);
+                    HF2_WANT(x);
+                }
+                if (hf2(e, sizeof e) >= 0) HF2_WANT(e);
+                if ((d ? DR_PATSH : SQ_PATSH) >= 0) { want++; if (hf2_steps(sp, why[0] ? x : why)) found++; }
+            } else if (pg == 3) {        /* the kit: the focus, the other row shown */
+                const uint32_t w0 = 5u;          /* (1.27.4: STACK's next block under the lit one; TABS, or the
+                                          * group's last block: no second row drawn) */
+                if (hf2(e, sizeof e) >= 0) HF2_WANT(e);
+                for (i = 1; i <= 4u && !bv_tabs() && kit_blk(5u) < KB_N; i++) {
+                    if (!host_kc[w0 + i].l[0]) continue;   /* (1.27.1: an empty column) */
+                    snprintf(x, sizeof x, "%s %s", host_kspoken(host_kc[w0 + i].l),
+                             host_kc[w0 + i].v);
+                    HF2_WANT(x);
+                }
+            } else if (pg == 4) {        /* the launcher: the focus, the rows shown under it, the volumes, the tempo */
+                if (hf2(e, sizeof e) >= 0) HF2_WANT(e);
+                for (i = 1; i < LN_SHOW && ln.sel + i < LN_ROWS; i++) {
+                    snprintf(x, sizeof x, "ROW %u", ln.sel + i + 1u);
+                    HF2_WANT(x);
+                    snprintf(x, sizeof x, ", %s.", host_lnc[i][4]);
+                    HF2_WANT(x);
+                }
+                snprintf(x, sizeof x, "TEMPO %u", (unsigned)ln_bpm());
+                HF2_WANT(x);
+            } else if (pg == 5) {        /* the sets: the focus, the sets shown */
+                const uint32_t top = lsd_top();
+                if (hf2(e, sizeof e) >= 0) HF2_WANT(e);
+                for (i = 0; i < LS_SHOW; i++) {
+                    const uint32_t k = LS_SLOTS - 1u - (top + i);
+                    snprintf(x, sizeof x, "SET %u, %s", k + 1u, host_lss[k][0]);
+                    HF2_WANT(x);
+                }
+            }
+#undef HF2_WANT
+            bad = !pg || found < want;
+            if (bad && strstr(sp, " MORE") && strlen(sp) > ANN_MAX - 20u && pg != 1 && pg != 2) bad = 0;   /* (cut with
+                                          * "AND n MORE": what fits) */
+            hf2_all[pg][2]++; hf2_ok[pg][2] += !bad;
+            all[8]++; ok[8] += !bad;
+            printf("%s rdw2 %s %d of %d in order%s%s \"%s\"\n", bad ? "FAIL" : "  ok", HF2_NAME[pg], found, want, why[0] ? ": " : "",
+                   why, sp);
+            return 1;
+        }
+        if (!strcmp(cmd, "rdnm")) {      /* SAVE's name editor as drawn (nm_body: nv): "LETTER k C" (no argument), the
+                                          * letter alone (v), after the page's name (pg), in the whole screen (wh) */
+            char e[96], c[8], nm[12];
+            int n = 0;
+            snprintf(c, sizeof c, "%s", nv.nm[nv.cur] == ' ' ? "SPACE" : (char[2]){nv.nm[nv.cur], 0});
+            for (k = 0; k < 10; k++) if (nv.nm[k] != ' ') n = k + 1;
+            memcpy(nm, nv.nm, 10); nm[n] = 0;
+            if (a && !strcmp(a, "v")) snprintf(e, sizeof e, "%s", c);
+            else if (a && !strcmp(a, "pg")) snprintf(e, sizeof e, "SAVE TO %s NAME. LETTER %d %s", nv.tag, nv.cur + 1, c);
+            else if (a && !strcmp(a, "wh")) snprintf(e, sizeof e, "SAVE TO %s NAME. %s. LETTER %d %s. SELECT LETTER", nv.tag, nm, nv.cur + 1, c);
+            else snprintf(e, sizeof e, "LETTER %d %s", nv.cur + 1, c);
+            bad = a && !strcmp(a, "wh") ? strncmp(sp, e, strlen(e)) != 0 : strcmp(sp, e) != 0;
+            k = a && !strcmp(a, "v") ? 2 : a && !strcmp(a, "pg") ? 3 : a && !strcmp(a, "wh") ? 4 : 1;
+            all[k]++; ok[k] += !bad;
+            printf("%s rdnm \"%s\" (drawn \"%s\")\n", bad ? "FAIL" : "  ok", sp, e);
+            return 1;
+        }
+        if (!strcmp(cmd, "rdkn")) {      /* a knob: the strip as drawn, name and value */
+            char e[96];
+            snprintf(e, sizeof e, "%s %s", host_sa, host_sv);
+            bad = strcmp(sp, e) != 0;
+            all[0]++; ok[0] += !bad;
+            printf("%s rdkn \"%s\" (strip \"%s\")\n", bad ? "FAIL" : "  ok", sp, e);
+            return 1;
+        }
+        {   /* the list's line under the cursor as drawn, matched in sp from its start (rdln), its value alone (rdval),
+             * after a page's name (rdpg), every line shown in order (rdwh) */
+            int cr = -1, r, nr;
+            uint32_t top = ls_top();
+            const uint32_t m = ls_foot ? LS_N - 1u : LS_N;
+            nr = ls.item ? (int)(ls.n - top < m ? ls.n - top : m) : 0;
+            for (r = 0; r < nr; r++) if (host_lsd[r].on && host_lsd[r].i == ls.cur) cr = r;
+#define RD_LNM(q, r) do { const char *q0 = (q); \
+                if (host_lsd[r].pre[0] && host_lsd[r].pre[0] != ' ') { size_t n_ = strlen(host_lsd[r].pre); \
+                    if (strncmp(q0, host_lsd[r].pre, n_) || (host_lsd[r].t[0] && q0[n_] != ' ')) { q = 0; break; } \
+                    q0 += n_ + (host_lsd[r].t[0] != 0); } \
+                if (strncmp(q0, host_lsd[r].t, strlen(host_lsd[r].t))) { q = 0; break; } q0 += strlen(host_lsd[r].t); \
+                if (host_lsd[r].v[0]) { if (q0[0] != ' ' || strncmp(q0 + 1, host_lsd[r].v, strlen(host_lsd[r].v))) { q = 0; break; } \
+                    q0 += 1 + strlen(host_lsd[r].v); } \
+                q = q0; } while (0)
+            if (!strcmp(cmd, "rdln") || !strcmp(cmd, "rdval")) {
+                const char *q = sp;
+                char fw[48] = "";
+                const int val = cmd[2] == 'v';
+                if (cr < 0) { all[val ? 2 : 1]++; printf("FAIL %s: no cursor line drawn\n", cmd); return 1; }
+                if (host_lsd[cr].fl & LS_EMPTY) strcat(fw, " EMPTY");
+                if (host_lsd[cr].fl & LS_LED) strcat(fw, host_lsd[cr].fl & LS_LIT ? " ON" : " OFF");
+                if (host_lsd[cr].fl & LS_DOT) strcat(fw, " EDITED");
+                if (host_lsd[cr].fl & LS_STAR) strcat(fw, " FAVORITE");
+                if (val && !sp[0]) {     /* (nothing said: right if nothing changed, the line as at rdclr) */
+                    char now_[64];
+                    snprintf(now_, sizeof now_, "%s|%s|%s", host_lsd[cr].pre, host_lsd[cr].t, host_lsd[cr].v);
+                    bad = strcmp(now_, keep) != 0;
+                    if (!bad) printf("  (rdval: no change, nothing said)\n");
+                } else if (val) bad = !host_lsd[cr].v[0] || strncmp(sp, host_lsd[cr].v, strlen(host_lsd[cr].v));
+                else {
+                    RD_LNM(q, cr);
+                    bad = !q || strlen(q) < strlen(fw) || strcmp(q + strlen(q) - strlen(fw), fw)
+                          || (!host_lsd[cr].v[0] && strlen(q) != strlen(fw));
+                }
+                all[val ? 2 : 1]++; ok[val ? 2 : 1] += !bad;
+                printf("%s %s \"%s\" (drawn \"%s\" \"%s\" \"%s\"%s)\n", bad ? "FAIL" : "  ok", cmd, sp, host_lsd[cr].pre,
+                       host_lsd[cr].t, host_lsd[cr].v, fw);
+                return 1;
+            }
+            if (!strcmp(cmd, "rdpg")) {  /* rdpg NAME: the page's name ("@a" the strip's left text as drawn, "@s" both its
+                                          * texts), then a block page's tab from the strip as drawn ("NAME, TAG, 2 OF 4"),
+                                          * or a list's line under the cursor */
+                char e[128];
+                const char *q;
+                if (!strcmp(w, "@a")) snprintf(e, sizeof e, "%s", host_sa);
+                else if (!strcmp(w, "@s")) snprintf(e, sizeof e, "%s %s", host_sa, host_sv);
+                else snprintf(e, sizeof e, "%s", w);
+                if (row_on() >= 0 && !ls.item) {   /* (the strip: "FILTER 1" "1/4") */
+                    char t[24], *sl;
+                    snprintf(t, sizeof t, "%s", host_sv);
+                    sl = strchr(t, '/');
+                    if (sl) *sl = 0;
+                    snprintf(e + strlen(e), sizeof e - strlen(e), ", %s, %s OF %s", host_sa, t, sl ? sl + 1 : "?");
+                    bad = strcmp(sp, e) != 0;
+                } else {
+                    bad = strncmp(sp, e, strlen(e)) != 0;
+                    q = sp + strlen(e);
+                    if (!bad && cr >= 0) { bad = strncmp(q, ". ", 2) != 0; q += 2; if (!bad) { RD_LNM(q, cr); bad = !q; } }
+                }
+                all[3]++; ok[3] += !bad;
+                printf("%s rdpg \"%s\" (\"%s\")\n", bad ? "FAIL" : "  ok", sp, e);
+                return 1;
+            }
+            if (!strcmp(cmd, "rdwh")) {  /* the whole screen: the list's lines shown, in order, or the lit row's knobs, each
+                                          * label and value as drawn (the value's start: the strip's words may go on) */
+                const char *q = sp;
+                int found = 0, want = 0;
+                if (ls.item) {
+                    for (r = 0; r < nr; r++) {
+                        const char *f = 0, *x;
+                        want++;
+                        for (x = q; *x && !f; x++) if (x == sp || x[-1] == ' ') { const char *y = x; RD_LNM(y, r); f = y; }
+                        if (f) { found++; q = f; }
+                        else if (strlen(sp) < ANN_MAX - 40u) printf("  rdwh: line %d \"%s %s %s\" not found\n", r,
+                                                                    host_lsd[r].pre, host_lsd[r].t, host_lsd[r].v);
+                    }
+                } else if (row_on() >= 0) {
+                    for (k = 0; k < 4; k++) {
+                        const u_param_t *p = host_rk[k].p;
+                        char e[48];
+                        const char *f;
+                        if (!p || !host_rk[k].l[0]) continue;
+                        want++;
+                        if (!strcmp(host_rk[k].v, "--") && (p_parta(p) || P_BTOFF(p))) {
+                            found += strstr(sp, P_BTOFF(p) ? "SHIMMER: BT OFF" : "CHANGE IN PART A") != 0;
+                            continue;
+                        }
+                        if (p->kind == V_DRY || (p->kind == V_SHAPE && host_rk[k].v[0] >= '0' && host_rk[k].v[0] <= '9'))
+                            snprintf(e, sizeof e, " %s ", p_label(p));
+                        else snprintf(e, sizeof e, " %s %s", p_label(p), host_rk[k].v);
+                        f = strstr(q, e);
+                        if (f) { found++; q = f + strlen(e); }
+                        else printf("  rdwh: knob %d \"%s\" \"%s\" not found\n", k + 1, host_rk[k].l, host_rk[k].v);
+                    }
+                }
+                bad = found < want && strlen(sp) < ANN_MAX - 40u;
+                all[4]++; ok[4] += !bad;
+                printf("%s rdwh %d of %d in order%s \"%s\"\n", bad ? "FAIL" : "  ok", found, want,
+                       found < want ? " (the SAY cut at its room)" : "", sp);
+                return 1;
+            }
+#undef RD_LNM
+        }
+    }
     if (!strcmp(cmd, "stripis")) {       /* (1.19.48) a check: the strip as drawn last reads a and b ("_" a space; b "-":
                                           * not checked); two controls held: a "N0 V0 | N1 V1" (V as three digits) */
         char wa[40] = "", wb[24] = "";
@@ -4240,6 +5991,88 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
                                           * editor's fv_play) a times since the last plload; FAIL else */
         printf("%s plload %u\n", host_pl != (uint32_t)atoi(a) ? "FAIL" : "  ok", (unsigned)host_pl);
         host_pl = 0;
+        return 1;
+    }
+    if (!strcmp(cmd, "bandis") || !strcmp(cmd, "ovis")) {   /* (1.26.7) the canvases drawn since the last one (bandis:
+                                          * all of bands(); ovis: the sequencers' overview and lane parts) and their
+                                          * pixels; a check: a ("-" any, "<n" fewer than n) and b likewise for the
+                                          * pixels; "clr" only resets */
+        const int ov = cmd[0] == 'o';
+        const uint32_t n = ov ? host_ovn : host_bn, px = ov ? host_ovpx : host_bpx;
+        if (strcmp(a, "clr")) {
+            const int bn = a[0] && a[0] != '-' && (a[0] == '<' ? n >= (uint32_t)atoi(a + 1) : n != (uint32_t)atoi(a));
+            const int bp = b[0] && b[0] != '-' && (b[0] == '<' ? px >= (uint32_t)atoi(b + 1) : px != (uint32_t)atoi(b));
+            printf("%s %s parts %u pixels %u\n", bn || bp ? "FAIL" : "  ok", cmd, (unsigned)n, (unsigned)px);
+        }
+        if (ov) host_ovn = host_ovpx = 0; else host_bn = host_bpx = 0;
+        return 1;
+    }
+    if (!strcmp(cmd, "slvis")) {         /* (1.31.2) a check: the SELECT line's value (the step) as drawn last is in the font
+                                          * a ("L", "M", "B", "S") and ends at or before x b in the line (- no check); FAIL
+                                          * else */
+        const int h = a[0] == 'L' ? FONT_L.h : a[0] == 'M' ? FONT_M.h : a[0] == 'B' ? FONT_B.h : FONT_S.h;
+        printf("%s slvis %s %s (height %d, want %d; x %d .. %d)\n",
+               host_slv[0] != h || (b[0] != '-' && host_slv[2] > atoi(b)) ? "FAIL" : "  ok", a, b, (int)host_slv[0], h,
+               (int)host_slv[1], (int)host_slv[2]);
+        return 1;
+    }
+    if (!strcmp(cmd, "slris")) {         /* (1.27.34) a check: the SELECT line's two lines at the right as drawn last
+                                          * are a and b ("_" a space, "-" none); FAIL else */
+        char w[2][24];
+        int j, k;
+        for (j = 0; j < 2; j++) {
+            const char *x = j ? b : a;
+            for (k = 0; x[k] && k < 23; k++) w[j][k] = x[k] == '_' ? ' ' : x[k];
+            w[j][k] = 0;
+            if (!strcmp(w[j], "-")) w[j][0] = 0;
+        }
+        printf("%s slris \"%s\" \"%s\"\n", strcmp(host_slr[0], w[0]) || strcmp(host_slr[1], w[1]) ? "FAIL" : "  ok",
+               host_slr[0], host_slr[1]);
+        return 1;
+    }
+    if (!strcmp(cmd, "sqcis")) {         /* (1.26.7) a check: the text the arp sequencer's (a 0) or the drums' (1) cell or
+                                          * SELECT line of column b drew last is c ("_" a space); FAIL else */
+        char w[24] = "";
+        uint32_t k;
+        for (k = 0; c[k] && k < sizeof w - 1u; k++) w[k] = c[k] == '_' ? ' ' : c[k];
+        w[k] = 0;
+        printf("%s sqcis %s %s %s (\"%s\")\n", strcmp(host_sqc[atoi(a) & 1][atoi(b) % 13], w) ? "FAIL" : "  ok", a, b, c,
+               host_sqc[atoi(a) & 1][atoi(b) % 13]);
+        return 1;
+    }
+    if (!strcmp(cmd, "insis")) {         /* (1.26.7) a check: the drums' instrument chosen is a (0 BD .. 10 CB) */
+        printf("%s insis %s (%u)\n", (int)sqv.ins != atoi(a) ? "FAIL" : "  ok", a, (unsigned)sqv.ins);
+        return 1;
+    }
+    if (!strcmp(cmd, "fbdiffin")) {      /* (1.26.7) a check: two "fbdump" files (OUTDIR's) differ only inside the
+                                          * rectangle c ("x0,y0,x1,y1", x1 / y1 excluded) and somewhere (d "same": not at
+                                          * all); FAIL else, with the pixels outside it */
+        char pa[600], pb[600];
+        static uint16_t fa[240 * 240], fb2[240 * 240];
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        uint32_t k, nin = 0, nout = 0, f0 = 0;
+        FILE *x, *y;
+        snprintf(pa, sizeof pa, "%s/%s", plat_host_dir, a);
+        snprintf(pb, sizeof pb, "%s/%s", plat_host_dir, b);
+        sscanf(c, "%d,%d,%d,%d", &x0, &y0, &x1, &y1);
+        x = fopen(pa, "rb"); y = fopen(pb, "rb");
+        if (!x || !y || fread(fa, 2, 240 * 240, x) != 240u * 240u || fread(fb2, 2, 240 * 240, y) != 240u * 240u) {
+            printf("FAIL fbdiffin %s %s: not read\n", a, b);
+            if (x) fclose(x);
+            if (y) fclose(y);
+            return 1;
+        }
+        fclose(x); fclose(y);
+        for (k = 0; k < 240u * 240u; k++)
+            if (fa[k] != fb2[k]) {
+                const int px = (int)(k % 240u), py = (int)(k / 240u);
+                if (px >= x0 && px < x1 && py >= y0 && py < y1) nin++;
+                else if (!nout++) f0 = k;
+            }
+        printf("%s fbdiffin %s %s %s (%u inside, %u outside", nout || (!strcmp(d, "same") ? nin != 0u : !nin) ? "FAIL" : "  ok",
+               a, b, c, (unsigned)nin, (unsigned)nout);
+        if (nout) printf(", the first at x %u y %u", (unsigned)(f0 % 240u), (unsigned)(f0 / 240u));
+        printf(")\n");
         return 1;
     }
     if (!strcmp(cmd, "fullis")) {        /* a check (0.97): a sequencer's page drawn whole a times and its knobs'
@@ -4500,8 +6333,9 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         if (text_w(fa, x) + wv > room) fa = &FONT_M;
         if (text_w(fa, x) + wv > room && y[0]) { fv = &FONT_M; wv = text_w(fv, y) + 10; }
         if (text_w(fa, x) + wv > room && y[0]) { fv = &FONT_B; wv = text_w(fv, y) + 10; }
-        printf("%s stripfit %s \"%s\" \"%s\" (%d of %d%s)\n", text_w(fa, x) + wv > room ? "FAIL" : "  ok", a, x, y,
-               (int)(text_w(fa, x) + wv), (int)room, fv == &FONT_L ? "" : fv == &FONT_M ? ", value FONT_M" : ", value FONT_B");
+        printf("%s stripfit %s \"%s\" \"%s\" (%d of %d%s%s)\n", text_w(fa, x) + wv > room ? "FAIL" : "  ok", a, x, y,
+               (int)(text_w(fa, x) + wv), (int)room, fa == &FONT_L ? "" : ", name FONT_M",
+               fv == &FONT_L ? "" : fv == &FONT_M ? ", value FONT_M" : ", value FONT_B");   /* (1.31.1: the name's font too) */
         return 1;
     }
     if (!strcmp(cmd, "glolcdhas")) {     /* (1.12) a check: GLO's strip's value holds a ("_" for a space), and b not (b
@@ -4545,6 +6379,16 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf("%s glonot %s (page %u)\n", i < GLO_PN[ui.gpage] ? "FAIL" : "  ok", a, ui.gpage);
         return 1;
     }
+    if (!strcmp(cmd, "gloisnt")) {       /* (1.27.2) a check: no line named a ("_" a space) on any GLO page; FAIL else */
+        uint32_t p, i;
+        char w[24] = "";
+        for (i = 0; i < 23u && a[i]; i++) w[i] = a[i] == '_' ? ' ' : a[i];
+        for (p = 0; p < GP_N; p++)
+            for (i = 0; i < GLO_PN[p]; i++)
+                if (!strcmp(G_NAME[GLO_PAGE[p][i]], w)) { printf("FAIL gloisnt %s: on page %u line %u\n", a, p, i); return 1; }
+        printf("  ok gloisnt %s\n", a);
+        return 1;
+    }
     if (!strcmp(cmd, "glopos")) {        /* GLO (0.81): the cursor to the line named a (one word: AUDIO, REVERB; "_" for a
                                           * space, 1.18C26: DRUM_ACC) on the page shown, whatever the build's order; FAIL
                                           * if it has none */
@@ -4553,7 +6397,29 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         for (i = 0; i < 23u && a[i]; i++) w[i] = a[i] == '_' ? ' ' : a[i];
         for (i = 0; i < GLO_PN[ui.gpage] && strcmp(G_NAME[GLO_PAGE[ui.gpage][i]], w); i++)
             ;
-        if (i == GLO_PN[ui.gpage]) { printf("FAIL glopos %s: not on page %u\n", a, ui.gpage); return 1; }
+        while (i == GLO_PN[ui.gpage]) {  /* (1.27.32, the menu tidied) not here: on a page below this one, opened the
+                                          * player's way (each page's line, REC), the first found in the tables' order;
+                                          * none below: a page up (HOME's way) and again */
+            uint32_t p, q, path[8], n;
+            for (p = 0; p < GP_N; p++) {
+                if (p == ui.gpage) continue;
+                for (i = 0; i < GLO_PN[p] && strcmp(G_NAME[GLO_PAGE[p][i]], w); i++)
+                    ;
+                if (i == GLO_PN[p]) continue;
+                for (n = 0, q = p; q != ui.gpage && q != GP_TOP && n < 8u; q = GLO_UP[q]) path[n++] = q;
+                if (q != ui.gpage || n == 8u) continue;
+                while (n--) {            /* (from the page shown down: its line, REC) */
+                    ui.gpos = (uint8_t)glo_line(ui.gpage, GLO_OPEN[path[n]]);
+                    glo_rec();
+                }
+                break;
+            }
+            if (p < GP_N) break;
+            if (ui.gpage == GP_TOP || ui.gch) { printf("FAIL glopos %s: not on page %u\n", a, ui.gpage); return 1; }
+            glo_up();
+            for (i = 0; i < GLO_PN[ui.gpage] && strcmp(G_NAME[GLO_PAGE[ui.gpage][i]], w); i++)
+                ;
+        }
         ui.gpos = (uint8_t)i;
         view_reset();
         return 1;
@@ -4687,12 +6553,36 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         drk.k[DR_BD].m909 = drk.k[DR_CH].m909 = drk.k[DR_OH].m909 = 0;
         return 1;
     }
+#ifdef HYB_MULTI
+    if (!strcmp(cmd, "setpeek")) {       /* (1.30.7) setpeek NAME [WANT]: the stored settings object's byte (velo0 ..
+                                          * velo6, vehi0 .. vehi6, ck_fl, bv; or an offset), printed; WANT given: a check */
+        static uint8_t w[sizeof(settings_t)];
+        const int n = plat_store_load(OBJ_SETTINGS, w, sizeof w);
+        int k = atoi(a);
+        if (!strncmp(a, "velo", 4)) k = (int)__builtin_offsetof(settings_t, ve_lo) + atoi(a + 4);
+        else if (!strncmp(a, "vehi", 4)) k = (int)__builtin_offsetof(settings_t, ve_hi) + atoi(a + 4);
+        else if (!strcmp(a, "ck_fl")) k = (int)__builtin_offsetof(settings_t, ck_fl);
+        else if (!strcmp(a, "bv")) k = (int)__builtin_offsetof(settings_t, bv);
+        else if (!strcmp(a, "syo")) k = (int)__builtin_offsetof(settings_t, syo);   /* (1.31.7: SYNC OUT) */
+        else if (!strcmp(a, "mtune")) k = (int)__builtin_offsetof(settings_t, mtune);   /* (1.31.6) */
+        else if (!strcmp(a, "md_pad")) k = (int)__builtin_offsetof(settings_t, md_pad);   /* (1.30.8: MD_DRSEL) */
+        else if (!strncmp(a, "ln", 2)) k = (int)__builtin_offsetof(settings_t, ln) + atoi(a + 2);   /* (1.32.0: "ln0" .. "ln8",
+                                          * MASTER FX's and MCOMP's stored bytes) */
+        else if (!strcmp(a, "mx_mode")) k = (int)__builtin_offsetof(settings_t, mx_mode);
+        {
+            const int v = k >= 0 && k < n ? w[k] : -1;
+            printf("%s setpeek %s = %d\n", b[0] && v != atoi(b) ? "FAIL" : "  ok", a, v);
+        }
+        return 1;
+    }
+#endif
     if (!strcmp(cmd, "setpoke")) {       /* (after 1.18C34) the settings object's byte a set to b in the store (a value an
                                           * older or a damaged object holds there: taken at the next reboot) */
         static uint8_t w[sizeof(settings_t)];
         const int n = plat_store_load(OBJ_SETTINGS, w, sizeof w);
         int k = atoi(a);
         if (!strcmp(a, "sq_def")) k = (int)__builtin_offsetof(settings_t, sq_def);   /* (1.18C48: a field by its name) */
+        else if (!strcmp(a, "md_pad")) k = (int)__builtin_offsetof(settings_t, md_pad);   /* (1.30.8) */
         else if (a[0] == 'p' && a[1] == 'm' && a[2] >= '0' && a[2] <= '9')   /* (1.19.11: "pmNN", PLAY mode's
                                           * assignments' byte NN: control k's low byte 2k, its high byte 2k + 1) */
             k = (int)__builtin_offsetof(settings_t, pm) + atoi(a + 2);
@@ -4721,6 +6611,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         else if (!strcmp(a, "osc_cl")) k = (int)__builtin_offsetof(settings_t, osc_cl);   /* (1.19.28) */
         else if (!strcmp(a, "ck_fl")) k = (int)__builtin_offsetof(settings_t, ck_fl);   /* (1.19.5: CLK LOCK's byte;
                                           * 1.19.17: USB LEVEL's bit too) */
+        else if (!strncmp(a, "velo", 4)) k = (int)__builtin_offsetof(settings_t, ve_lo) + atoi(a + 4);   /* (1.30.7:
+                                          * CALIBRATE's stored ends, key N's low and high: "velo0" .. "vehi6") */
+        else if (!strncmp(a, "vehi", 4)) k = (int)__builtin_offsetof(settings_t, ve_hi) + atoi(a + 4);
+        else if (!strncmp(a, "ln", 2)) k = (int)__builtin_offsetof(settings_t, ln) + atoi(a + 2);   /* (1.32.0) */
+        else if (!strcmp(a, "syo")) k = (int)__builtin_offsetof(settings_t, syo);   /* (1.31.7: SYNC OUT) */
+        else if (!strcmp(a, "mtune")) k = (int)__builtin_offsetof(settings_t, mtune);   /* (1.31.6: MASTER TUNE,
+                                          * half hertz from 440, a signed byte) */
+        else if (!strcmp(a, "ve_ok")) k = (int)__builtin_offsetof(settings_t, ve_ok);
         else if (!strcmp(a, "cs_off")) k = (int)__builtin_offsetof(settings_t, cs_off);   /* (1.19.48: CC SHOW, in the
                                           * map's padding) */
 #endif
@@ -4732,6 +6630,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf("%s vedrum %d\n", ((set.ve_fl & VE_DRUM) != 0) != atoi(a) ? "FAIL" : "  ok", (set.ve_fl & VE_DRUM) != 0);
         return 1;
     }
+#ifdef VE_CAL
     if (!strcmp(cmd, "vcstrip") || !strcmp(cmd, "vcsay") || !strcmp(cmd, "vcline")) {   /* checks (after 1.18C30):
                                           * GLO > VELOCITY > CALIBRATE's strip (name and value, the message aside),
                                           * the message said last ("vcsay": its two texts), line a's value; each holds
@@ -4755,6 +6654,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf("%s %s %s: \"%s\"\n", strstr(x, w) ? "  ok" : "FAIL", cmd, q, x);
         return 1;
     }
+#endif
     if (!strcmp(cmd, "topmodel")) {      /* (2026-11-14) the top row's probe as the host models it (fm1-base lib/touch.c):
                                           * a ms of rise from the contact, b counts of noise, c readings per press at most
                                           * (0: no limit), d the first reading's ms after the press (r: 0..3 at random) */
@@ -4777,6 +6677,13 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     if (!strcmp(cmd, "toppeak")) {       /* a check: top key a's latched peak is b (-1: none); FAIL else */
         const int p = touch_top_peak(VE_TOP0 + (uint32_t)atoi(a) % VE_NTOP);
         printf("%s toppeak %s %d\n", p != atoi(b) ? "FAIL" : "  ok", a, p);
+        return 1;
+    }
+    if (!strcmp(cmd, "vevel")) {         /* (1.30.7) vevel KEY PEAK [WANT]: the velocity top key KEY (0 C#5 .. 6 G5) plays
+                                          * for a probe peak PEAK through its ends now (stored or the row's), printed;
+                                          * WANT given: a check */
+        const int v = touch_top_vel(VE_TOP0 + (uint32_t)atoi(a) % VE_NTOP, (uint32_t)atoi(b));
+        printf("%s vevel %s %s = %d\n", c[0] && c[0] != '-' && v != atoi(c) ? "FAIL" : "  ok", a, b, v);
         return 1;
     }
     if (!strcmp(cmd, "vecal")) {         /* a check (1.18C26): GLO > VELOCITY > CALIBRATE, top key a (0 C#5 .. 6 G5): its
@@ -5608,18 +7515,26 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
                a, b, (unsigned)t, (unsigned)host_ltn);
         return 1;
     }
+    if (!strcmp(cmd, "probeis")) {       /* (1.27.35) a check: the top row's probe on a (1) or quiet (0) as the app set it
+                                          * last (ve_probe: plat_probe; the host's probe model reads regardless); FAIL
+                                          * else */
+#ifdef HYB_VELO
+        printf("%s probeis %d (want %s)\n", (int)ve_pq - 1 != atoi(a) ? "FAIL" : "  ok", (int)ve_pq - 1, a);
+#endif
+        return 1;
+    }
     if (!strcmp(cmd, "keydarkis")) {     /* a check (1.18C43): KEY LIGHTS is a (0 ON, 1 OFF, 2 NIGHT); FAIL else */
         printf("%s keydarkis %s (%u)\n", set.key_dark != (uint8_t)atoi(a) ? "FAIL" : "  ok", a, (unsigned)set.key_dark);
         return 1;
     }
     if (!strcmp(cmd, "btnis")) {         /* a check (1.05): button a (REC, HOME, SAVE, EDIT, PLAY, SEQ) lit (b 1) or not (0)
                                           * as input() last set the lights; FAIL else */
-        static const char *const nm[] = {"REC", "HOME", "SAVE", "EDIT", "PLAY", "SEQ"};
-        const uint32_t bi[] = {B_REC, B_HOME, B_SAVE, B_EDIT, B_PLAY, B_SEQ};
+        static const char *const nm[] = {"REC", "HOME", "SAVE", "EDIT", "PLAY", "SEQ", "SEL", "FX"};   /* (1.27.2: SEL, FX) */
+        const uint32_t bi[] = {B_REC, B_HOME, B_SAVE, B_EDIT, B_PLAY, B_SEQ, B_SEL, B_FX};
         uint32_t i;
-        for (i = 0; i < 6u && strcmp(nm[i], a); i++)
+        for (i = 0; i < 8u && strcmp(nm[i], a); i++)
             ;
-        if (i == 6u) { printf("FAIL btnis %s: no such button\n", a); return 1; }
+        if (i == 8u) { printf("FAIL btnis %s: no such button\n", a); return 1; }
         printf("%s btnis %s %d (%d)\n", (int)(host_lb >> bi[i] & 1u) != atoi(b) ? "FAIL" : "  ok", a, atoi(b),
                (int)(host_lb >> bi[i] & 1u));
         return 1;

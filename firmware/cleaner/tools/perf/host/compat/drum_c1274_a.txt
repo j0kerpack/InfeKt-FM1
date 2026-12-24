@@ -1,0 +1,11 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# part a of drum_c1274.sh (1.27.4)
+wait 1500
+kitset 0 drv 5
+kitset 6 cs 64
+kitsave
+kmis 0 1 5
+kcsis 6 64 -
+stdump c1274_down.bin

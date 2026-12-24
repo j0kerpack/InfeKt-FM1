@@ -210,7 +210,8 @@ static const float cln_rv_tune[CP_N] = {
     1.196f, 48.f, 7.212238f, 4.577542f,   /* LFO_HZ MOD_PP DAMP0 DAMP1 */
     3.29292f, 2.480171f, 1.f, 1.f,   /* DAMP2 DAMP3 K0 K1 */
     1.f, 1.f, 0.6f, 0.094f,   /* K2 K3 GAIN GLIDE */
-    6.88016f, 14.5441f, 4.616852f, 11.86554f,   /* COL_LP0 COL_LP1 COL_HP0 COL_HP1 */
+    6.88016f, 14.5441f, 4.3146f, 11.937473f,   /* COL_LP0 COL_LP1 COL_HP0 COL_HP1 (1.27.29: HP0 / HP1 by hand, the
+                                         * delay's high-pass law, see colour_coef in sy_fx.c) */
     0.09339686f, 0.03456969f, 0.05000946f, 0.01460362f,   /* DAMPH0 DAMPH1 DAMPH2 DAMPH3 */
     0.543f, 1.f, 0.03443767f, 0.2064299f,   /* LFOPH LSC T0_0 T0_1 */
     0.3417387f, 0.4552168f, 0.6523344f, 0.8370491f,   /* T0_2 T0_3 T0_4 T0_5 */
@@ -1485,14 +1486,28 @@ RVCOLD void rvlf_par(const rv_par *q, const uint8_t *p)
         RVL.m[k][2] = sc * (float)RVLF_W[room][k][0]; RVL.m[k][3] = sc * (float)RVLF_W[room][k][1];
         RVL.m[k][4] = sc * (float)RVLF_W[room][k][2]; RVL.m[k][5] = sc * (float)RVLF_W[room][k][3];
     }
-    /* the colour at 732 Hz: the trapezoidal one pole with g = pi fc / fs, unwarped (its corner may lie above this
-     * rate's Nyquist frequency; below 300 Hz the analog one pole's response within ~1 dB); a low pass above 3 kHz off */
+    /* the colour at 732 Hz: the low pass the trapezoidal one pole with g = pi fc / fs, unwarped (its corner may lie
+     * above this rate's Nyquist frequency; below 300 Hz the analog one pole's response within ~1 dB), off above 3 kHz;
+     * the high pass below */
     RVL.ca = 0.f; RVL.chp = 0; RVL.cg = 1.f;
     fc = c < 63.5f ? FEXP2(CP(COL_LP0) + c / 63.f * (CP(COL_LP1) - CP(COL_LP0)))
                    : FEXP2(CP(COL_HP0) + (c - 65.f) / 62.f * (CP(COL_HP1) - CP(COL_HP0)));
-    if ((c < 63.5f && fc < 3000.f) || c > 64.5f) {
+    if (c < 63.5f && fc < 3000.f) {
         const float g = SY_PI * fc / fs;
-        RVL.ca = g / (1.f + g); RVL.chp = c > 64.5f;
+        RVL.ca = g / (1.f + g);
+    } else if (c > 64.5f) {
+        /* (1.27.29) the high pass: the unwarped one pole left 0.2 - 2 dB less loss than the network's bilinear one at
+         * 130 - 260 Hz for corners of 140 Hz and up (MEASURED: the per-pass method, an RV_LF_TEST build). Instead a
+         * first order with its zero at DC, its pole p and gain G chosen so its power gain equals the network's colour
+         * (1 / (1 + (tan(pi fc / 46875) / tan(pi f / 46875))^2)) at f1 = 100 and f2 = 220 Hz: within 0.16 dB of it from
+         * 40 to 260 Hz at every colour (DESIGN, closed form: with c_i = cos(2 pi f_i / fs), A_i = 2 (1 - c_i) / that
+         * gain, D = (A1 - A2) / (2 (c1 - c2)), G^2 = u = 2 / (A1 - 2 D c1 + sqrt((2 D c1 - A1)^2 - 4 D^2)), p = -u D).
+         * The loop's section is that filter with ca = (1 - p) / 2 and the gain cg = 2 G / (1 + p): parameters only */
+        const float tg = tpt_g(fc, RVF_RATE), r = tg / (1.f - tg);   /* (tan(pi fc / 46875)) */
+        const float A1 = 0.69189090f * (1.f + r * r * 22262.32f), A2 = 2.62249412f * (1.f + r * r * 4599.118f);
+        const float D = (A1 - A2) * 0.51797282f, b = 2.f * D * 0.65405455f - A1;   /* (1 / (2 (c1 - c2)); c1) */
+        const float u = 2.f / (SY_FAR(sy_sqrt)(b * b - 4.f * D * D) - b), pp = -u * D;
+        RVL.ca = 0.5f * (1.f - pp); RVL.cg = 2.f * SY_FAR(sy_sqrt)(u) / (1.f + pp); RVL.chp = 1;
     }
     RVL.gfb = q->gfb; RVL.m4 = q->mode4;
 }

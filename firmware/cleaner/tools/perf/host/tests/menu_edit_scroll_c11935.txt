@@ -1,6 +1,7 @@
-# requires: nofactory
+# requires: nofactory nomasterfx
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 J0KERPACK
+# (1.32.0: MASTER FX is out of the release, HYB_MASTERFX 0: FX ends with LEVEL again; the script with its blocks: v1.31.9's)
 # 1.19.35: the block menus' SELECT scrolls on past the last block into the menu's EDIT list (app.c qa_select,
 # rl_n, rl_item), as HOME's does into the slots' list since 1.19.34: the cursor on the first group, a line a detent;
 # left from the first line the last block; a fast turn lands where the count says, no wrap. No EDIT place (REC to

@@ -1,0 +1,13 @@
+# 1.27.3's downgrade check, part C (1.27.3 again): CP BRT, COMP PUNCH, the sends and AMOUNT as part A set them, SD's
+# LEVEL as part B turned it
+wait 1500
+stload c1273_down.bin
+reboot
+wait 1500
+kmis 6 1 32
+kcsis 0 30 -
+kcsis 6 64 -
+kcsis 1 127 -
+busis - 40 9,10,100 -
+csbytes 6100000000003f0000000028090a64c5
+kitlev 1 90

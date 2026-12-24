@@ -1,0 +1,117 @@
+# requires: multi
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.9 (a player's wish): the drums' EDIT > STEP SOUND ON / OFF (GLO's settings, set.ck_fl CK_FL_NOSTEP). OFF: no
+# hit heard (dr.prev, drpvis) as a step is placed, removed or turned, nor as an instrument is chosen with a black key,
+# running or stopped; a black key RECORD records (running) stays heard. ON (as shipped, what an older settings object
+# reads): as before. Kept over a reboot. drpvis N INS ACC LEN
+gl47
+wait 1500
+listen
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+echo == ON (as shipped): a step tapped on heard, an instrument chosen heard
+pvclr
+tapkey w1
+wait 100
+drpvis 1 0 0 4
+tapkey w1
+wait 100
+tapkey b2
+wait 100
+drpvis 2 1 1 4
+tapkey b0
+wait 100
+echo == the list: STEP SOUND ON, REC: OFF
+tap EDIT
+wait 300
+turn SELECT 7
+wait 100
+selcdis DRUM_EDIT STEP_SOUND_ON
+tap REC
+wait 200
+said STEP SOUND OFF
+selcdis DRUM_EDIT STEP_SOUND_OFF
+tap EDIT
+wait 200
+seonis 0
+echo == OFF, running: a step placed, removed, turned, an instrument chosen: nothing heard; the steps still play
+press PLAY
+release PLAY
+wait 500
+pvclr
+tapkey w1
+wait 100
+drpvis 0 0 0 4
+tapkey w1
+wait 100
+key w0 down
+wait 200
+turn K1 1
+wait 300
+key w0 up
+wait 100
+drpvis 0 0 0 4
+tapkey b2
+wait 100
+drpvis 0 0 0 4
+echo == RECORD on, running: a black key recorded and heard
+tap REC
+wait 300
+said Record ON
+tapkey b2
+wait 100
+drpvis 1 1 1 4
+tap REC
+wait 300
+press PLAY
+release PLAY
+wait 300
+echo == OFF, stopped: nothing heard either
+pvclr
+tapkey b0
+wait 100
+tapkey w2
+wait 100
+tapkey w2
+wait 100
+drpvis 0 0 0 4
+echo == ON again (K4 a detent): heard
+tap EDIT
+wait 300
+turn SELECT 7
+wait 100
+turn K4 1
+wait 200
+selcdis DRUM_EDIT STEP_SOUND_ON
+tap EDIT
+wait 200
+tapkey w2
+wait 100
+drpvis 1 0 0 4
+tapkey w2
+wait 100
+echo == OFF, stored by itself, kept over a reboot
+tap EDIT
+wait 300
+turn SELECT 7
+wait 100
+tap REC
+wait 200
+tap EDIT
+wait 200
+tap HOME
+wait 3000
+edzero
+reboot
+wait 1500
+seqlast 2
+tap SEQ
+wait 300
+tap EDIT
+wait 300
+turn SELECT 7
+wait 100
+selcdis DRUM_EDIT STEP_SOUND_OFF

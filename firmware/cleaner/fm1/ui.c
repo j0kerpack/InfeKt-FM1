@@ -148,11 +148,24 @@ enum { V_NUM, V_BI, V_SEMI, V_ENUM, V_BPM, V_OFFON,
        V_DRY,                            /* B 58, the dry path's level (0.84; the engine's HYB_OUT2, 0 = 0 dB, 127
                                           * silent, the delay's / reverb's wet path kept): 0-127, the knob the number,
                                           * the strip its dB (strip_text) */
+#ifdef HYB_MASTERFX
+       V_GL, V_GLHZ, V_GLC, V_GLDB, V_GLMS, V_GLMK,   /* (1.27.25) MASTER FX's and MASTER COMP's knobs: no patch byte,
+                                          * the global mf_v[byte - MF_B0] (app.c mf_*; P_GL): an amount (OFF at 0),
+                                          * FREQ (Hz), COMP's type (DC_NAME), THRESH (-dB), REL (x 10 ms), MAKEUP (dB,
+                                          * MF_MK0 the 0) */
+#endif
        V_SXAMT, V_SXEN, V_SXMS, V_SXKHZ, V_SXS, V_SXGL };   /* (0.89, HYB_SHIMMER) the patch's extension, FX >
                                           * SHIMMER: byte the value's index past the patch (shadow[256 + byte], p_byte):
                                           * AMOUNT (OFF at 0; 1.18C47 WIDTH too), a list (en: LAYERS; 0.91 TAIL), GRAIN
                                           * (20-200 ms), TONE (1.5-10 kHz), SWELL (0.91, OFF, 0.01-3.00 s), W GLIDE
                                           * (1.18C47, 0.50-4.00 s); the strip with the unit. Kinds V_SXAMT.. only */
+#ifdef HYB_MASTERFX
+#define P_GL(p) ((uint32_t)(p)->kind - V_GL <= V_GLMK - V_GL)
+#define MF_SH(p) (P_GL(p) ? (uint32_t)mf_v[(p)->byte - MF_B0] : (uint32_t)shadow[p_byte(p)])   /* (a knob's value: MASTER
+                                          * FX's the global one, else its byte) */
+#else
+#define MF_SH(p) shadow[p_byte(p)]
+#endif
 #ifdef HYB_SHIMMER
 #define P_EXT(p) ((p)->kind >= V_SXAMT)
 #define P_BYTE0(p) (P_EXT(p) ? 256u + (p)->byte : (uint32_t)(p)->byte)   /* (its byte in shadow, the wave / PW's
@@ -181,7 +194,7 @@ static const char *const EN_DLYMODE[] = {"OFF", "DELAY", "REVERB", "REV+FB 1", "
     "SYNC 1+1", "SYNC 2+1", "SYNC 3+1", "SYNC 4+1", "SYNC 5+1", "SYNC 2+3", "SYNC 2+5", "SYNC 3+2", "SYNC 3+3",
     "SYNC 3+4", "SYNC 3+5", "SYNC 4+3", "SYNC 4+5", "SYNC 5+2", "SYNC 5+3", "SYNC 5+4", "SYNC 5+5", 0};   /* (26+: as 1) */
 static const char *const EN_ARP[] = {"OFF", "UP", "DOWN", "UP/DOWN", "PLAYED", "RANDOM", "CHORD", 0};
-static const char *const EN_FILT[] = {"LP", "HP", "BP", "BS", "MUTE", "ANALOG 2", "BYPASS", "ANALOG 4", 0};
+static const char *const EN_FILT[] = {"LP", "HP", "BP", "BS", "ANALOG 1", "ANALOG 2", "ANALOG 3", "ANALOG 4", 0};
 static const char *const EN_SAT[] = {"OFF", "LIGHT", "SOFT", "MIDDLE", "HARD", "DIGITAL", "SHAPER", "RECTIFY",
     "BIT RED", "RATE RED", "RATE+FLW", "LOWPASS", "LP+FLW", "HIGHPASS", "HP+FLW", 0};
 static const char *const EN_CLOCK[] = {"OFF", "1/64", "1/32", "1/16", "1/8", "1/4", "1/2", "3/64", "3/32", "3/16",
@@ -400,7 +413,12 @@ static const u_param_t P_POV = {0, V_OFFON, 0, 1, "PLAY OV", "Play Over"};   /* 
 static const u_param_t P_ARP = {PB_(1), V_OFFON, 0, 1, "ARP", "Arp On/Off"};   /* (1.19.70) the arpeggiator on / off:
                                           * the patch's Arp Mode (byte 129) OFF or back to its mode (app.c sw_turn);
                                           * shown ON for any mode (V_OFFON: v != 0; the knob's arc held at 1, p_max) */
-#define P_VAL(p, patch) ((p) == &P_MODW ? mw_get() : (p) == &P_POV ? pov_get() : (patch)[p_byte(p)])   /* (1.19.68) a
+#ifdef HYB_MASTERFX
+#define P_VAL(p, patch) (P_GL(p) ? (uint32_t)mf_v[(p)->byte - MF_B0] : (p) == &P_MODW ? mw_get() : (p) == &P_POV ? pov_get() \
+                         : (patch)[p_byte(p)])   /* (1.27.25: MASTER FX's, the global value) */
+#else
+#define P_VAL(p, patch) ((p) == &P_MODW ? mw_get() : (p) == &P_POV ? pov_get() : (patch)[p_byte(p)])
+#endif   /* (1.19.68) a
                                           * row's knob's value: MOD WHEEL's the addressed part's wheel (a USER knob on
                                           * it), 1.19.70 PLAY OVER's its state, the rest the byte (ARP ON/OFF: 129) */   /* (1.19.67) PLAY mode's MOD WHEEL
                                           * choice: CC 1 to the engine (app.c mw_turn; not a patch byte: pv_v) */
@@ -415,11 +433,37 @@ _Static_assert(U_NBLK == QA_NSEC, "the quick-access list's blocks (app.c QA_NSEC
 static const u_param_t P_NONE = {0, V_NUM, 0, 0, 0, 0};
 static const u_param_t *ub_p[UB_NB][4] PLAT_POOL;
 static const char *const UB_TAG[UB_NB] = {"USER 1", "USER 2", "USER 3", "USER 4"};
+#ifdef HYB_MASTERFX
+/* (1.27.25) FX's MASTER FX and MASTER COMP blocks: rows past the USER blocks' (ROW_MF + n; not in U_ROW: no patch
+ * byte, no quick-access slot, PLAY mode's list, USER knob, CC map line or POT line takes them), FX's last blocks
+ * (FX_BLK). Their knobs the global values (app.c mf_v, MF_B0 + the index; own addition, not in the reference) */
+#define ROW_MF (ROW_USER + UB_NB)
+static const u_row_t U_MROW[] = {
+    {"MASTER FX", {{MF_B0 + MF_SAT, V_GL, 0, 127, "SAT", "Master Sat"}, {MF_B0 + MF_EXC, V_GL, 0, 127, "EXCITE", "Master Excite"},
+                   {MF_B0 + MF_WID, V_GL, 0, 127, "WIDTH", "Master Width"}, {MF_B0 + MF_FRQ, V_GLHZ, 0, 127, "FREQ", "Width Freq"}}},
+#ifdef HYB_MASTERCOMP
+    {"MASTER COMP", {{MF_B0 + MF_CMP, V_GLC, 0, DC_N - 1u, "COMP", "Master Comp"},
+                     {MF_B0 + MF_THR, V_GLDB, 0, DX_TMAX, "THRESH", "Master Thresh"},
+                     {MF_B0 + MF_REL, V_GLMS, 0, DX_RMAX, "REL", "Master Release"},
+                     {MF_B0 + MF_MKP, V_GLMK, 0, 2u * MF_MK0, "MAKEUP", "Master Makeup"}}},
+#endif
+};
+#define MF_NROW (sizeof U_MROW / sizeof U_MROW[0])
+static const u_param_t *row_par(uint32_t r, uint32_t k)   /* row r's knob k */
+{
+    return r >= ROW_MF ? &U_MROW[r - ROW_MF].p[k] : r >= ROW_USER ? ub_p[r - ROW_USER][k] : &U_ROW[r].p[k];
+}
+static const char *row_tag(uint32_t r)
+{
+    return r >= ROW_MF ? U_MROW[r - ROW_MF].tag : r >= ROW_USER ? UB_TAG[r - ROW_USER] : U_ROW[r].tag;
+}
+#else
 static const u_param_t *row_par(uint32_t r, uint32_t k)   /* row r's knob k */
 {
     return r >= ROW_USER ? ub_p[r - ROW_USER][k] : &U_ROW[r].p[k];
 }
 static const char *row_tag(uint32_t r) { return r >= ROW_USER ? UB_TAG[r - ROW_USER] : U_ROW[r].tag; }
+#endif
 static const u_group_t U_GRP[] = {
     {"DELAY/REVERB", 1}, {"PHASER", 1}, {"CHORUS", 1}, {"EQ", 2}, {"INPUT", 1},   /* (1.19.42: what the blocks hold
                                           * taken out; DIST/BOOST, OUTPUT gone) */
@@ -455,13 +499,23 @@ static uint32_t fx_class(const uint8_t *patch)
 }
 /* FX's blocks by the mode: DLY/REV first, then the mode's own (none when off), then PHASER, CHORUS, DIST, LEVEL
  * (U_ROW) */
-#ifdef HYB_SHIMMER
-static const uint8_t FX_BLK[3][7] = {{2, 4, 5, 6, ROW_LEVEL}, {2, 0, 3, 4, 5, 6, ROW_LEVEL},
-                                     {2, 1, ROW_SHIM, 4, 5, 6, ROW_LEVEL}};   /* (SHIMMER after REVERB, 0.89) */
-static const uint8_t FX_NB[3] = {5, 7, 7};
+#ifdef HYB_MASTERFX                      /* (1.27.25: MASTER FX, MASTER COMP after LEVEL, in every mode) */
+#ifdef HYB_MASTERCOMP
+#define FX_MR , ROW_MF, ROW_MF + 1u
 #else
-static const uint8_t FX_BLK[3][7] = {{2, 4, 5, 6, ROW_LEVEL}, {2, 0, 3, 4, 5, 6, ROW_LEVEL}, {2, 1, 4, 5, 6, ROW_LEVEL}};
-static const uint8_t FX_NB[3] = {5, 7, 6};
+#define FX_MR , ROW_MF
+#endif
+#else
+#define FX_MR
+#endif
+#ifdef HYB_SHIMMER
+static const uint8_t FX_BLK[3][7 + MF_NR] = {{2, 4, 5, 6, ROW_LEVEL FX_MR}, {2, 0, 3, 4, 5, 6, ROW_LEVEL FX_MR},
+                                     {2, 1, ROW_SHIM, 4, 5, 6, ROW_LEVEL FX_MR}};   /* (SHIMMER after REVERB, 0.89) */
+static const uint8_t FX_NB[3] = {5 + MF_NR, 7 + MF_NR, 7 + MF_NR};
+#else
+static const uint8_t FX_BLK[3][7 + MF_NR] = {{2, 4, 5, 6, ROW_LEVEL FX_MR}, {2, 0, 3, 4, 5, 6, ROW_LEVEL FX_MR},
+                                     {2, 1, 4, 5, 6, ROW_LEVEL FX_MR}};
+static const uint8_t FX_NB[3] = {5 + MF_NR, 7 + MF_NR, 6 + MF_NR};
 #endif
 /* (1.19.36) ENV's blocks: AMP ENV, FILT ENV (U_MENU's nb: its run in U_ROW), then SLOPES past the menus' runs */
 static const uint8_t ENV_BLK[3] = {16, 17, ROW_SLOPE};
@@ -656,7 +710,11 @@ static const char LB_SHORT[] =
     "HI FREQ\0HI F\0SELECT\0SEL\0LAYERS\0LAYR\0SWELL\0SWEL\0GRAIN\0GRN\0WIDTH\0WID\0W GLIDE\0GLIDE\0"
     "FE>PITCH\0F>PIT\0FE>FM\0F>FM\0PHASE\0PHS\0PUNCH\0PNCH\0VOICES\0VOIC\0LFO PH\0LFO P\0PORTA\0PORT\0"
     "MOD WH\0MWH\0PLAY OV\0P.OV\0TRANSP\0TRSP\0SMOOTH\0SMTH\0BEND UP\0B UP\0BEND DN\0B DN\0F SLOPE\0F SLP\0A SLOPE\0A SLP\0TRIGGER\0TRIG\0"
-    ">OSC 1\0>O1\0>OSC 2\0>O2\0>CUT 1\0>CT1\0>CUT 2\0>CT2\0>GAIN\0>GN\0FADE IN\0FADE\0SOURCE\0SRC\0";
+    ">OSC 1\0>O1\0>OSC 2\0>O2\0>CUT 1\0>CT1\0>CUT 2\0>CT2\0>GAIN\0>GN\0FADE IN\0FADE\0SOURCE\0SRC\0"
+#ifdef HYB_MASTERFX
+    "EXCITE\0EXC\0THRESH\0THR\0MAKEUP\0MKUP\0"   /* (1.27.25: MASTER FX's, MASTER COMP's) */
+#endif
+    ;
 static UI_SMALL const char *p_short(const u_param_t *p)   /* a block's label for knob p: its short name, else its label */
 {
     const char *l = p_label(p), *t = LB_SHORT;
@@ -672,6 +730,10 @@ static UI_SMALL const char *p_short(const u_param_t *p)   /* a block's label for
 static void p_name(const u_param_t *p, char *s)   /* its name after s (wave / PW: the one the knob changes now) */
 {
     if (p->kind == V_FXT) { text_cat(s, fx_class(shadow) == 2u ? "Pre-Delay" : "Delay Time"); return; }
+#ifdef HYB_MCOMP_TGT
+    if (mf_tg && (uint32_t)p->kind - V_GLC <= V_GLMK - V_GLC) { text_cat(s, "Drums"); text_cat(s, p->name + 6); return; }   /* (1.30.6:
+                                          * MASTER COMP's knobs with the target DRUMS: "Drums Comp LIGHT") */
+#endif
     text_cat(s, p->name);
     if (p->kind == V_WPW) { text_cat(s, " "); text_cat(s, p_byte(p) == p->byte ? "Wave" : "PW"); }
 }
@@ -794,6 +856,16 @@ static UI_LATE void value_text(const u_param_t *p, uint32_t v, char *s)   /* (UI
         break;
     }
 #endif
+#ifdef HYB_MASTERFX
+    case V_GL: if (v) put_sint(s, (int32_t)v, 0); else text_cat(s, "OFF"); break;   /* (1.27.25, MASTER FX) */
+    case V_GLHZ: put_sint(s, (int32_t)mf_hz(v), 0); break;
+#ifdef HYB_MASTERCOMP
+    case V_GLC: text_cat(s, DC_NAME[v < DC_N ? v : 0u]); break;
+    case V_GLDB: put_sint(s, -(int32_t)v, 0); break;
+    case V_GLMS: put_sint(s, 10 * (int32_t)(v ? v : 1u), 0); break;
+    case V_GLMK: put_sint(s, (int32_t)v - (int32_t)MF_MK0, 1); break;
+#endif
+#endif
     default: put_sint(s, (int32_t)v, 0); break;
     }
 }
@@ -811,6 +883,13 @@ static UI_LATE void strip_text(const u_param_t *p, uint32_t v, char *s)   /* a v
     if (p->kind == V_SXKHZ) { text_cat(s, " kHz"); return; }
     if (p->kind == V_SXS) { if (v) text_cat(s, " s"); return; }
     if (p->kind == V_SXGL) { text_cat(s, " s"); return; }
+#endif
+#ifdef HYB_MASTERFX
+    if (p->kind == V_GLHZ) { text_cat(s, " Hz"); return; }   /* (1.27.25) */
+#ifdef HYB_MASTERCOMP
+    if (p->kind == V_GLDB || p->kind == V_GLMK) { text_cat(s, " dB"); return; }
+    if (p->kind == V_GLMS) { text_cat(s, " ms"); return; }
+#endif
 #endif
     if (p->kind != V_DRY) return;
     if (v >= 127u) { s[0] = 0; text_cat(s, "OFF"); return; }
@@ -1069,6 +1148,38 @@ static UI_SMALL void ink_text(int32_t cx, int32_t y, const felucca_font_t *f, co
     ink_rows(f, '0', &t, &h);
     cv_text(cx - w / 2 - l, y - t, f, s, c);
 }
+#ifdef APP_HOST_CMD
+static struct { const u_param_t *p; char l[12], v[16]; } host_rk[4];   /* (1.26.4, the host: the lit row's knobs as
+                                          * last drawn whole: hostcmd.c "rdwh") */
+#endif
+#ifdef HYB_MCOMP_VIEW
+static uint8_t bl_nok PLAT_POOL;         /* (1.30.6) the block drawn has no knob drawings (MASTER COMP's: its level view
+                                          * in their place, app.c mcv_*) */
+static uint8_t mcv_inv PLAT_POOL;        /* (1.30.6) MASTER COMP's block drawn: its level view drawn again whole */
+#define BL_KNOB !bl_nok
+#else
+#define BL_KNOB 1
+#endif
+static UI_SMALL void bl_col_draw(int32_t cx, float k01, int bi, int pon, const char *lb, char *s, int big, uint16_t vc)
+                                                     /* (1.27.4, out of row_body_col: the kit's page draws its columns
+                                                     * with it too) a block's column at cx: the knob at k01, the label,
+                                                     * the value s (FONT_L where it fits and big, else smaller; s cut to
+                                                     * the column) in vc, at bl_g's places */
+{
+    if (BL_KNOB) knob(cx - bl_g->kd / 2, bl_g->ky, k01, bi, pon, bl_g->kd);
+    ink_text(cx, bl_g->ly, &FONT_M, lb, pon ? RGB(242, 242, 243) : RGB(150, 150, 156));
+    {                                    /* the value: FONT_L where it fits, else smaller (as u_col_knob) */
+        const felucca_font_t *f = big ? &FONT_L : &FONT_M;
+        int32_t t, h, tl, hl2;
+        if (text_w(f, s) > UI_VAL_W) f = &FONT_B;
+        if (text_w(f, s) > UI_VAL_W) f = &FONT_S;
+        if (text_w(f, s) > UI_VAL_W) f = &FONT_XS;
+        while (text_w(f, s) > UI_VAL_W) s[text_len(s) - 1u] = 0;
+        ink_rows(f, '0', &t, &h);
+        ink_rows(&FONT_L, '0', &tl, &hl2);
+        ink_text(cx, bl_g->vy + (hl2 - h) / 2, f, s, vc);
+    }
+}
 static UI_SMALL void row_body_col(uint32_t row, int on, const uint8_t *patch, int32_t hl, int32_t col)   /* one row of knobs,
                                                      * its own coordinates (draw_row draws it in bands); col >= 0: that
                                                      * column alone, in a canvas of its width */
@@ -1120,6 +1231,13 @@ static UI_SMALL void row_body_col(uint32_t row, int on, const uint8_t *patch, in
     }
 #endif
 #endif
+#ifdef APP_HOST_CMD
+    if (on && col < 0) for (k = 0; k < 4u; k++) { host_rk[k].p = 0; host_rk[k].l[0] = host_rk[k].v[0] = 0; }
+#endif
+#ifdef HYB_MCOMP_VIEW
+    bl_nok = row == ROW_MF + 1u;         /* (1.30.6: MASTER COMP: no knobs; its level view drawn after, mcv_frame) */
+    if (bl_nok && on) mcv_inv = 1;
+#endif
     for (k = 0; k < 4u; k++) {
         const u_param_t *p = row_par(row, k);
         const int pon = on && !p_idle(p) && !p_parta(p) && !P_BTOFF(p);   /* (the knob lit) */
@@ -1136,28 +1254,30 @@ static UI_SMALL void row_body_col(uint32_t row, int on, const uint8_t *patch, in
         mx = p_max(p);
         if ((int32_t)k == hl || (hl >= 0 && on && p == u_hp2)) {   /* the parameter turned last: a frame
                                           * round its column (1.19.48: the other one held too, u_hp2) */
-            cv_rect(cx - 27, 2, 55, 1, U_LCDTXT); cv_rect(cx - 27, H - 3, 55, 1, U_LCDTXT);
-            cv_rect(cx - 27, 2, 1, H - 4, U_LCDTXT); cv_rect(cx + 27, 2, 1, H - 4, U_LCDTXT);
+#ifdef HYB_MCOMP_VIEW
+            const int32_t ft = bl_nok ? bl_g->ly - 5 : 2;   /* (1.30.6: under the level view: the label and value) */
+#else
+            const int32_t ft = 2;
+#endif
+            cv_rect(cx - 27, ft, 55, 1, U_LCDTXT); cv_rect(cx - 27, H - 3, 55, 1, U_LCDTXT);
+            cv_rect(cx - 27, ft, 1, H - 2 - ft, U_LCDTXT); cv_rect(cx + 27, ft, 1, H - 2 - ft, U_LCDTXT);
         }
         value_text(p, v, s);
         if (p_parta(p) || P_BTOFF(p)) { s[0] = s[1] = '-'; s[2] = 0; }
+#ifdef APP_HOST_CMD
+        if (on && (col < 0 || (int32_t)k == col)) host_rk[k].p = p;
+#endif
         if (p->kind == V_SHAPE && text_w(&FONT_XS, s) > UI_VAL_W) put_sint(s, (int32_t)v, 0);   /* (the words in the
                                                      * strip) */
-        knob(cx - bl_g->kd / 2, bl_g->ky, (float)(v > mx ? mx : v) / (float)mx, p->kind == V_BI || p->kind == V_SEMI, pon,
-             bl_g->kd);
-        ink_text(cx, bl_g->ly, &FONT_M, p_short(p), pon ? RGB(242, 242, 243) : RGB(150, 150, 156));
-        {                                /* the value: FONT_L where it fits, else smaller (as u_col_knob) */
-            const felucca_font_t *f = big >> k & 1u ? &FONT_L : &FONT_M;
-            int32_t t, h, tl, hl2;
-            if (text_w(f, s) > UI_VAL_W) f = &FONT_B;
-            if (text_w(f, s) > UI_VAL_W) f = &FONT_S;
-            if (text_w(f, s) > UI_VAL_W) f = &FONT_XS;
-            while (text_w(f, s) > UI_VAL_W) s[text_len(s) - 1u] = 0;
-            ink_rows(f, '0', &t, &h);
-            ink_rows(&FONT_L, '0', &tl, &hl2);
-            ink_text(cx, bl_g->vy + (hl2 - h) / 2, f, s, pon ? U_VALON : RGB(176, 176, 182));
-        }
+        bl_col_draw(cx, (float)(v > mx ? mx : v) / (float)mx, p->kind == V_BI || p->kind == V_SEMI, pon, p_short(p), s,
+                    (int)(big >> k & 1u), pon ? U_VALON : RGB(176, 176, 182));
+#ifdef APP_HOST_CMD
+        if (on && (col < 0 || (int32_t)k == col)) { snprintf(host_rk[k].l, sizeof host_rk[k].l, "%s", p_short(p)); snprintf(host_rk[k].v, sizeof host_rk[k].v, "%s", s); }
+#endif
     }
+#ifdef HYB_MCOMP_VIEW
+    bl_nok = 0;
+#endif
 }
 
 static void row_body(uint32_t row, int on, const uint8_t *patch, int32_t hl)
@@ -1204,11 +1324,18 @@ static void draw_row_col(uint32_t sec, int on, const uint8_t *patch, int32_t y0,
 
 /* the space of the two rows (or a part of it) drawn by body(h) in bands of the canvas, as draw_row does: y0 its top on
  * the screen, h its height */
+#ifdef APP_HOST_CMD
+static uint32_t host_bn, host_bpx;       /* (1.26.7, the host: the canvases bands() sent and their pixels, "bandis") */
+#endif
 static UI_LATE void bands(int32_t x, int32_t y, int32_t wd, int32_t h, void (*body)(int32_t))   /* (1.03: one loop
                                           * for draw_body and a sequencer's or the kit's part alone) x, y on the
                                           * screen, wd wide */
 {
     int32_t b0;
+#ifdef APP_HOST_CMD
+    host_bn++;
+    host_bpx += (uint32_t)(wd * h);
+#endif
     for (b0 = 0; b0 < h; b0 += UI_BAND) {
         const int32_t bh = h - b0 < UI_BAND ? h - b0 : UI_BAND;
         cv_begin((uint32_t)wd, (uint32_t)bh, U_BG);
@@ -1407,6 +1534,13 @@ static int32_t home_item(int32_t x, int32_t y, int on, const char *v)   /* a squ
     home_led(x, y, on);
     return cv_text(x + 18, y, &FONT_M, v, on ? U_TEXT : U_HLAB);
 }
+#ifdef APP_HOST_CMD
+static char host_hc[96];                 /* (1.26.5, the host: HOME's three lines as last drawn: "MIDI USB* TRS BT|LINK USB*
+                                          * BT WAIT|PART A B LAYER", * lit; hostcmd.c "rdw2") */
+#define HOST_HC(t, on) do { strcat(host_hc, " "); strcat(host_hc, t); if (on) strcat(host_hc, "*"); } while (0)
+#else
+#define HOST_HC(t, on) ((void)0)
+#endif
 static void home_conn(int32_t h)         /* MIDI in by port; USB and Bluetooth; the parts */
 {
     static const uint8_t ORDER[NPORTS] = {PORT_USB, PORT_TRS, PORT_BLE};
@@ -1415,6 +1549,9 @@ static void home_conn(int32_t h)         /* MIDI in by port; USB and Bluetooth; 
     int32_t i, y;
     (void)h;
     cv_rect(0, 0, 232, 1, U_RULE);
+#ifdef APP_HOST_CMD
+    strcpy(host_hc, "MIDI");
+#endif
     cv_text(4, HOME_LY(0) + 4, &FONT_S, "MIDI", U_HLAB);
     for (i = 0; i < NPORTS; i++) {       /* a square a port, lit a moment when a message comes in */
         const uint32_t p = ORDER[i];
@@ -1422,8 +1559,12 @@ static void home_conn(int32_t h)         /* MIDI in by port; USB and Bluetooth; 
         if (p == PORT_BLE) continue;     /* (the USB build: no Bluetooth) */
 #endif
         home_item(COL[i], HOME_LY(0), hm.act >> p & 1u, P[p]);
+        HOST_HC(P[p], hm.act >> p & 1u);
     }
     y = HOME_LY(1);
+#ifdef APP_HOST_CMD
+    strcat(host_hc, "|LINK");
+#endif
     cv_text(4, y + 4, &FONT_S, HOME_LINK, U_HLAB);
     if (hm.usb >= 2u) {                  /* (the port a USB MIDI host: its colour, a frame without a device, filled with
                                           * one; 1.19.57's "HOST"; 1.19.65 .. 1.19.68 the frame also while it waited
@@ -1431,8 +1572,11 @@ static void home_conn(int32_t h)         /* MIDI in by port; USB and Bluetooth; 
         if (hm.usb == 3u) cv_rect(HOME_C1, y + 4, 14, 14, U_HOST);
         else { cv_rect(HOME_C1, y + 4, 14, 14, U_HOST); cv_rect(HOME_C1 + 2, y + 6, 10, 10, U_BG); }
         cv_text(HOME_C1 + 18, y, &FONT_M, "USB", U_HOST);   /* (the word in the host's colour too: the owner's idea) */
-    } else
+        HOST_HC(hm.usb == 3u ? "USB(HOST*)" : "USB(HOST)", 0);
+    } else {
         home_item(HOME_C1, y, hm.usb, "USB");   /* (a computer: lit) */
+        HOST_HC("USB", hm.usb);
+    }
 #if FM1B_BLE
     {
         const int bt = !hm.bt_off && hm.bt == BLE_READY;
@@ -1440,6 +1584,7 @@ static void home_conn(int32_t h)         /* MIDI in by port; USB and Bluetooth; 
         text_cat(u, hm.bt_off ? "OFF" : hm.bt == BLE_STARTING ? "START" : hm.bt == BLE_FAILED ? "FAILED"
                  : !bt ? "OFF" : hm.bt_host == 2u ? "CONN" : hm.bt_host ? "LINKED" : "WAIT");
         home_item(HOME_C2, y, bt && hm.bt_host == 2u, u);
+        HOST_HC(u, bt && hm.bt_host == 2u);
     }
 #endif
     y = HOME_LY(2);
@@ -1453,7 +1598,11 @@ static void home_conn(int32_t h)         /* MIDI in by port; USB and Bluetooth; 
             text_cat(lb, "CH ");
             if (hm.mx_ch > 16u) text_cat(lb, "OMNI"); else if (hm.mx_ch) put_sint(lb + 3, hm.mx_ch, 0); else text_cat(lb, "OFF");
         } else
-            text_cat(lb, hm.mx_mode == 1u ? "LAYER" : hm.mx_mode == 2u ? "SPLIT" : "OFF");
+            text_cat(lb, hm.mx_mode == 1u ? "LAYER" : hm.mx_mode == 2u ? "SPLIT" : HYB_MIDIPART && hm.mx_mode == 4u ? "MIDI" : "OFF");   /* (1.27.11:
+                                          * 4 SINGLE+MIDI, app.c draw_home) */
+#ifdef APP_HOST_CMD
+        strcat(host_hc, "|PART A B "); strcat(host_hc, lb);
+#endif
         cv_text(i + 6, y, &FONT_M, lb, U_HLAB);   /* (1.19.69, the owner: FONT_M as the rest of the three lines, on
                                           * their line, grey as before; FONT_S 4 px lower up to 1.19.68. The widest,
                                           * "CH OMNI" 77 px from x 147, ends at 224 of the body's 232) */
@@ -1580,6 +1729,10 @@ static UI_LATE void ls_star(int32_t x, int32_t y, uint16_t c)   /* (1.18C33) a f
         for (i = 0; i < 15; i++)
             cv_blend(x + i, y + j, c, (ST[j] >> (2 * i) & 3u) * 86u);
 }
+#ifdef APP_HOST_CMD
+static struct { char t[40], pre[6], v[24]; uint32_t fl; uint16_t i; uint8_t on; } host_lsd[LS_N];   /* (1.26.4, the
+                                          * host: the lines as last drawn, a screen row each: hostcmd.c "rdln", "rdwh") */
+#endif
 static void ls_line(uint32_t i, int32_t y, int32_t run)
 {
     char t[40], pre[6], *v;
@@ -1590,6 +1743,16 @@ static void ls_line(uint32_t i, int32_t y, int32_t run)
     t[0] = pre[0] = 0;
     ls.item(i, t, pre, &fl);
     v = ls_val(t);
+#ifdef APP_HOST_CMD
+    if (y >= 0 && y / LS_H < LS_N && run >= 0 && (y || i == ls_top() || on)) {   /* (ls_cur_body draws the cursor's at 0) */
+        const uint32_t r = i >= ls_top() ? i - ls_top() : 0u;
+        if (r < LS_N) {
+            snprintf(host_lsd[r].t, sizeof host_lsd[r].t, "%s", t); snprintf(host_lsd[r].pre, 6, "%s", pre);
+            snprintf(host_lsd[r].v, sizeof host_lsd[r].v, "%s", v);
+            host_lsd[r].fl = fl; host_lsd[r].i = (uint16_t)i; host_lsd[r].on = (uint8_t)on;
+        }
+    }
+#endif
     ls_win(pre, fl, v, &x0, &x1);
     u_frame(0, y, 232, LS_H - 2, on ? U_CUR : U_BORDER, bg);
     if (fl & LS_EMPTY) {                 /* (an empty slot: its box, after its text if any: SAVE's "C012") */
@@ -1860,31 +2023,53 @@ static UI_LATE void pv_batt(int b)       /* b: plat_battery's (HOME's bar, thin:
 }
 
 /* ------------------------------------------------------ the sequencer --- */
-/* the SEQ page (app.c sq_*): at the top the progress row (a field per block of 16 steps the
- * pattern's LENGTH has, each of four quarters, filled as the step playing moves on: the quarter playing bright, the
- * blocks played dim; the block the white keys show framed; pg_*), below it two blocks of knobs: the step held (or the
- * last one held), EVENT, LENGTH, ALIGN, VEL (K1..K4) and OFFSET (SELECT), lit while a step key is held; the sequencer,
- * LENGTH, TIME DIV, PATTERN, CLEAR (K1..K4) and BASE NOTE (SELECT), lit otherwise. The steps are not drawn (the white
- * keys' lights show them, and the step playing). Each part is drawn again only when what it shows changed: a progress
- * field (its quarter, not each step), a knob's column. 0.94: the blocks without the tags up their left side (17
- * pixels; their columns over the whole width, larger knobs); the step held in the strip ("STEP 12", sq_lcd). 0.94's
- * info box right of the progress row (the tempo, STEP n: too small to read) is gone in 0.96, the progress fields over
- * the whole width again (the tempo is in the status line) */
-#define SQ_PG 4u                         /* the progress row's fields: the parts before the blocks' */
-#define SQ_PG_H 26                       /* the progress row's height (the drums' page: DR_PG_H) */
-#define SQ_PG_W 232                      /* the progress fields' width (0.94-0.95: 189, an info box right of them) */
-#define SQ_B1_Y 29                       /* the blocks' tops, their height, the knobs' size */
-#define SQ_B2_Y 101
-#define SQ_B_H 70
-#define SQ_COL_X(k) ((int32_t)(k) * 232 / 5)   /* a block's column k of 5 (0.94: over the whole width, 46-47 wide) */
-#define SQ_NPART (SQ_PG + 12u)           /* the progress fields, a part unused (block 1's tag up to 0.93, the info box
-                                          * in 0.94-0.95) and block 1's 5 columns, a part unused (block 2's tag up to
-                                          * 0.93) and block 2's 5 columns */
-#define DR_NPART (SQ_PG + DR_NI + 11u)   /* the drums' page: the progress fields, the instruments, a part unused (as
-                                          * the arp sequencer's) and block 1's 4 columns, a part unused and block 2's
-                                          * 5 columns */
+/* the sequencers' pages (app.c sq_*, dr_*; 1.26.7, the owner's design on mockups, later-ideas.md "Sequencer pages
+ * redesigned"): under the strip an overview of all 64 steps (the arp sequencer's a small piano roll: a bar a step on,
+ * its height the OFFSET, its width the LENGTH, brighter the higher its VEL; the drums' eleven rows, BD at the bottom, the
+ * chosen instrument's row a grey band with white hits, the others dim by their ACCENT), the part past the pattern's
+ * LENGTH darker, a line in the page's colour around the 16 steps on the white keys (OCT- / OCT+ move it), the step
+ * held lit (no frame); under it the position lane, a white block at the step playing; then the SELECT line (the arp
+ * sequencer's KEY, a step held its OFFSET and the note it gives; the drums' instrument, SELECT and the black keys
+ * choose it, a step held SELECT locked) and four cells for K1..K4 (no step held LEN DIV PTN CLR; a step held the
+ * arp sequencer's EVT LEN POS VEL, the drums' ACC LEN POS STP, framed in the page's colour). The owner's cost rule:
+ * while a sequencer runs only the lane's block is drawn again (the old one's place, the new one); a step changed its
+ * column (ov_mark: app.c sq_dirty / dr_dirty name it); OCT- / OCT+ the frame's lines; another instrument its two rows;
+ * the whole overview at the page's entry, another pattern, LENGTH, CLEAR / UNDO and any change ov_mark cannot name.
+ * Up to 1.26.6: a progress row of fields (pg_*), two rows of five columns (the drums': the instruments' strip and two
+ * rows of four) */
+#define OV_H 52                          /* the overview's height (its frame's rows included), the lane's under it */
+#define LN_H 6
+#define SL_Y 63                          /* the SELECT line: its top in the body, its height, its label's width */
+#define SL_H 50
+#define SL_LW 46
+#define CL_Y 118                         /* the four cells: their top, height, width (4 px apart) */
+#define CL_H 53
+#define CL_W 55
+#define OV_X(s) (2 + (int32_t)((uint32_t)(s) * (uint32_t)bw / 16u))   /* step s's left in the overview (s 0 .. 64;
+                                          * bw the width of a block of 16 steps: ov_bw) */
+#define OV_BX(b) (1 + bw * (int32_t)(b))  /* the line left of block b (b ov_bw's blocks: right of the last) */
+#define DR_RY(r) (4 + (int32_t)(DR_NI - 1u - (r)) * 4)   /* the drums' instrument r's row (4 px; BD at the bottom) */
+#define OV_ALL 0x100u                    /* P_HINT: more than one step changed */
+#define P_OV 0u                          /* SQ_PART: the overview's signature (ov_sig), the change named (ov_mark: a
+                                          * step + 1, OV_ALL), the block framed + 1, the step lit + 1, the instrument + 1,
+                                          * the lane's step + 1 (0 none), the SELECT line's, the cells' four */
+#define P_HINT 1u
+#define P_BLK 2u
+#define P_HL 3u
+#define P_INS 4u
+#define P_POS 5u
+#define P_SEL 6u
+#define P_CL 7u
+#define SQ_NPART 11u
+#define DR_NPART SQ_NPART                /* (the roll's signature and time after them: RL_SIG) */
 static const uint8_t SQ_KEY[SQ_N] = PLAT_WHITE_KEYS;   /* step i's key (of the block shown) */
-static const uint8_t DR_KEY[DR_NI] = PLAT_BLACK_KEYS;  /* instrument i's key */
+static const uint8_t DR_KEY[DR_NI] = {1, 5, 13, 15, 17, 20, 3, 8, 10, 22, 25};   /* instrument i's key (1.27.14, the
+                                          * owner's order on the black keys, left to right: BD CP SD CH OH LT MT HT RS
+                                          * CY CB, DR_KORD; the instruments' indices, their patterns, kits and MIDI notes
+                                          * as before; up to 1.27.13 PLAT_BLACK_KEYS {1, 3, 5, 8, 10, 13, 15, 17, 20,
+                                          * 22, 25} in index order) */
+static const uint8_t DR_KORD[DR_NI] = {0, 6, 1, 7, 8, 2, 3, 4, 5, 9, 10};   /* (1.27.14) the black keys' instruments,
+                                          * left to right: SELECT steps in this order */
 static const char *const DR_NAME[DR_NI] = {"BD", "SD", "LT", "MT", "HT", "RS", "CP", "CH", "OH", "CY", "CB"};
 static struct {
     uint8_t key;                         /* the step key held + 1 (its white key's index), 0 none */
@@ -1927,9 +2112,12 @@ static struct {
     uint8_t lin;                         /* (1.18C31) the step key let go after a change: its view (STEP n, the
                                           * roll, its columns) kept until lin_t + SQ_TT_MS (app.c sq_idle), CHORD
                                           * ENTRY on: kept until REC / HOME; 0: held (or none) */
+    uint8_t sdef;                        /* (1.27.3) the drums' page shows STEP DEFAULTS (ENV; app.c dr_sd) */
     uint8_t aud;                         /* (1.18C44) the step held's audition (app.c sq_aud_idle): 0 not yet,
                                           * SQ_AUD_TRY tried (nothing heard), SQ_AUD_ON heard (its release toggles
                                           * nothing); in lin's padding */
+    uint8_t dk;                          /* (1.30.8, app.c HYB_DRHOLD) the drums' page: the step key down + 1, its edit
+                                          * look (key) not yet shown (DR_HOLD_MS); in lin_t's padding */
     uint16_t lin_t, cek;                 /* (1.18C31) let go then; EVENT's last turn that opened CHORD ENTRY or was
                                           * swallowed after it (| 1; 0 none: SQ_CE_REST, app.c sq_knob) */
 #ifdef HYB_MULTI
@@ -1948,6 +2136,10 @@ static struct {
 #define SQ_CECH (sqv.chn || (sqv.ce & SQ_CEE))   /* (1.07) CHORD ENTRY's choice stands (notes chosen or all out) */
 #define SQ_HELD (sqv.key && (!sqv.lin || SQ_CE))   /* (1.18C31) a step key held (or CHORD ENTRY's place kept),
                                           * not a step's view kept a while after it was let go (sqv.lin) */
+#define SQ_LOOK (sqv.key && (!ST_ON || SQ_CE))   /* (1.27.35, the owner) the SELECT line and the cells framed and tinted
+                                          * as for a step held: not for STEP RECORD's cursor (st_go keeps sqv.key as
+                                          * its step's view; 1.27.31 .. 1.27.34 drawn so); CHORD ENTRY's place kept,
+                                          * there too, as anywhere */
 #define PL_T uint8_t                     /* (PLAY mode's list: a row x 4 + knob, PL_ENC) */
 /* (1.18C48 .. 1.19.41: EDIT > OUTPUT, LEVEL's bytes again, was skipped and not counted here (ROW_OUT); 1.19.42: no such
  * row any more, the EDIT groups hold only what no block does: 7 rows fewer to count) */
@@ -1982,74 +2174,25 @@ static union {                           /* (RAM is short: two buffers never in 
                                           * nine rows) */
 #define SQ_PART sq_ush.part
 static const char *const SQ_DIVT[SQ_NDIV] = {"0.25x", "0.5x", "1x", "2x", "4x"};
-static const char *const SQ_LB[12] = {"", "EVENT", "LENGTH", "ALIGN", "VEL", "OFFSET", "", "LENGTH", "DIV",
-                                      "PATTERN", "CLEAR", "BASE"};   /* the columns' labels (43 pixels a column:
+static const char *const SQ_LB[13] = {"", "EVENT", "LENGTH", "ALIGN", "VEL", "OFFSET", "VEL", "LENGTH", "DIV",
+                                      "PATTERN", "CLEAR", "BASE", "STEP"};   /* the columns' labels (43 pixels a column:
                                           * DIV for TIME DIV, BASE for BASE NOTE); the strip's title too */
-static const char *const DR_LB[11] = {"", "ACCENT", "LENGTH", "ALIGN", "STEP", "", "LENGTH", "DIV", "PATTERN",
+static const char *const DR_LB[11] = {"", "ACCENT", "LENGTH", "ALIGN", "STEP", "INST", "LENGTH", "DIV", "PATTERN",
                                       "CLEAR", "LEVEL"};   /* (the full names: the title while turning) */
-static const char *const SQ_SH[12] = {"", "EVT", "LEN", "POS", "VEL", "OFS", "", "LEN", "DIV", "PTN", "CLR", "KEY"};
+static const char *const SQ_SH[13] = {"", "EVT", "LEN", "POS", "VEL", "OFS", "VEL", "LEN", "DIV", "PTN", "CLR", "KEY",
+                                      "STEP"};   /*
+                                          * (6: STEP RECORD's VEL, 1.27.34) */
 static const char *const DR_SH[11] = {"", "ACC", "LEN", "POS", "STP", "", "LEN", "DIV", "PTN", "CLR", "LVL"};
                                           /* the columns' labels, 3 letters (1.18C24: the full ones above are the
                                            * title's; LEVEL has no column any more) */
 
-/* the progress row: field w of a pattern of LENGTH lc (16 << lc steps, 1 << lc fields side by side), the block b
- * the keys show, the step playing st (run: 1 while it runs); its signature (2 | ...; 1: no field there) changes only
- * when its quarter does */
-static UI_LATE uint32_t pg_sig(uint32_t w, uint32_t lc, uint32_t b, uint32_t run, uint32_t st)
-{
-    const uint32_t n = 1u << lc, pb = st >> 4;
-    uint32_t f = 0;
-    if (w >= n) return 1u;
-    if (run) f = w < pb ? 5u : w == pb ? 1u + (st >> 2 & 3u) : 0u;   /* (5: played; 1..4: the quarter playing + 1) */
-    return 2u | lc << 2 | (w == b ? 16u : 0u) | f << 5;
-}
-static UI_LATE void pg_place(uint32_t w, uint32_t lc, int32_t *x, int32_t *wd)   /* field w's left and width (with
-                                          * the gap after it) */
-{
-    const uint32_t n = 1u << lc;
-    *x = (int32_t)(w * (uint32_t)SQ_PG_W / n);
-    *wd = (int32_t)((w + 1u) * (uint32_t)SQ_PG_W / n) - *x;
-}
-static UI_LATE void pg_field(uint32_t w, uint32_t g, int32_t h)   /* field w (signature g) in a canvas of its place */
-{
-    const uint32_t lc = g >> 2 & 3u, n = 1u << lc, f = g >> 5 & 7u, shown = (g & 16u) != 0;
-    const felucca_font_t *fn = h >= 24 ? &FONT_XS : &FONT_T;
-    const int32_t sh = h >= 24 ? 7 : 4, sy = h - 3 - sh;
-    int32_t x, wd, bw, j, sx, sw;
-    char s[8];
-    pg_place(w, lc, &x, &wd);
-    bw = w + 1u < n ? wd - 3 : wd;       /* (the box; a gap of 3 to the next) */
-    u_frame(0, 0, bw, h, shown ? u_acc : U_BORDER, U_ROWOFF);
-    if (shown) u_frame(1, 1, bw - 2, h - 2, u_acc, U_ROWOFF);
-    put_sint(s, (int32_t)(w * SQ_N + 1u), 0);
-    text_cat(s, "-");
-    put_sint(s + text_len(s), (int32_t)((w + 1u) * SQ_N), 0);
-    cv_text((bw - text_w(fn, s)) / 2, h >= 24 ? 1 : 2, fn, s, shown ? U_TEXT : U_DIMTXT);
-    sw = (bw - 8 - 3 * 2) / 4;           /* (four quarters, 2 apart, 4 in from the sides) */
-    sx = (bw - (4 * sw + 3 * 2)) / 2;
-    for (j = 0; j < 4; j++) {
-        const uint16_t c = f == 5u ? mix565(U_BG, u_acc, 96u)   /* (a block played: dim) */
-                         : f && (uint32_t)j + 1u < f ? u_acc     /* (its quarters played) */
-                         : f && (uint32_t)j + 1u == f ? mix565(u_acc, C_WHITE, 150u)   /* (the one playing) */
-                         : U_TRACK;
-        cv_rect(sx + j * (sw + 2), sy, sw, sh, c);
-    }
-}
-static UI_LATE void pg_body(int32_t h) { pg_field(sqv.what, SQ_PART[sqv.what], h); }
-static UI_LATE void pg_part(uint32_t w, int32_t h)   /* field w alone (its signature in SQ_PART), in bands */
-{
-    int32_t x, wd;
-    pg_place(w, SQ_PART[w] >> 2 & 3u, &x, &wd);
-    sqv.what = (uint8_t)w;
-    part_bands(x, 0, wd, h, pg_body);
-}
-
-#define sq_evoff(ev) ((sqp.pad & SQ_POV) && ((ev) == SQ_POLY || (uint32_t)(ev) - SQ_FING < 8u))   /* (1.19.39) */
+#define sq_evoff(ev) ((sqp.pad & SQ_POV) && ((ev) == SQ_POLY || (uint32_t)(ev) - SQ_FING - 1u < 7u))   /* (1.19.39;
+                                          * 1.27.35: FING 1 as NOTE, not dim) */
 static UI_LATE void sq_ev_text(uint32_t ev, char *s)   /* CHORD, NOTE, FING n, F POLY (1.02: FINGER POLY, the
                                           * column's room; POLY up to 1.01) */
 {
     s[0] = 0;
-    if (ev == SQ_NOTE) text_cat(s, "NOTE");
+    if (SQ_EVN(ev) == SQ_NOTE) text_cat(s, "NOTE");   /* (1.27.35: FING 1 shown as NOTE) */
     else if (ev == SQ_CHORD) text_cat(s, "CHORD");
     else if (ev == SQ_POLY) text_cat(s, "F POLY");
     else {
@@ -2082,6 +2225,9 @@ static UI_LATE uint32_t sq_live(void)   /* KEY LATCH (app.c sq_latch): the notes
         }
     return n;
 }
+#ifdef HYB_SEQFIND
+static UI_LATE uint32_t rl_notes(const sq_step_t *t, int32_t *p);
+#endif
 static UI_LATE uint32_t sq_cv(uint32_t w, char *s, uint32_t *mx, uint32_t *bi)   /* column w's value (its knob's
                                           * position of *mx, *bi bipolar) and its text (s, empty first) */
 {
@@ -2090,7 +2236,7 @@ static UI_LATE uint32_t sq_cv(uint32_t w, char *s, uint32_t *mx, uint32_t *bi)  
     *mx = 1;
     *bi = 0;
     s[0] = 0;
-    if (w == 1u) { v = SQ_EVU(t->ev & 15u); *mx = SQ_NEV - 1u; sq_ev_text(t->ev & 15u, s); }   /* (the list's place,
+    if (w == 1u) { v = sq_evp(t->ev & 15u); *mx = SQ_NEVL - 1u; sq_ev_text(t->ev & 15u, s); }   /* (the list's place,
                                           * 1.02) */
     else if (w == 2u) {
         const uint32_t n = SQ_LEN(t->la & 31u) / 8u;   /* (in steps: "40/16"; whole bars past one "2 BARS") */
@@ -2105,12 +2251,26 @@ static UI_LATE uint32_t sq_cv(uint32_t w, char *s, uint32_t *mx, uint32_t *bi)  
         v = (uint32_t)(t->off + SQ_OMAX); *mx = 2u * SQ_OMAX; *bi = 1;   /* (keyrange: SQ_OMAX, 24 up to 1.19.56) */
         if (!SQ_OFS(t->ev & 15u)) { v = SQ_OMAX; text_cat(s, "--"); } else put_sint(s, t->off, 1);
     }
+#ifdef HYB_STEPREC
+    else if (w == 6u) { v = st_vel(); *mx = 127u; put_sint(s, (int32_t)v, 0); }   /* (1.27.34: STEP RECORD's K3) */
+#endif
     else if (w == 7u) { v = sqp.lc; *mx = SQ_NLC - 1u; put_sint(s, (int32_t)SQ_STEPS(v), 0); }
     else if (w == 8u) { v = sqp.div; *mx = SQ_NDIV - 1u; *bi = 1; text_cat(s, SQ_DIVT[v]); }
     else if (w == 9u) {                  /* (NONE: no pattern, PLAY leaves the sequencer out) */
         v = (uint32_t)(SQ_QPAT(UN_SQI, SQ_PATSH) + 1); *mx = SQ_PATS;   /* (0.96: the one waiting for the line) */
         if (v) put_sint(s, (int32_t)v, 0); else text_cat(s, "NONE");
-    } else if (w == 10u) { s[0] = '\x01'; s[1] = (char)('0' + sqv.clr); s[2] = 0; }   /* (1.19.62: the undo arrow and
+    } else if (w == 10u) { s[0] = '\x01'; s[1] = (char)('0' + sqv.clr); s[2] = 0; }
+#ifdef HYB_SEQFIND
+    else if (w == 12u) {                 /* (1.30.6: the finder's step, "12 C4"; an empty step "12 --") */
+        const sq_step_t *const f = &sqp.st[SQF_CUR];
+        int32_t p[SQ_CHV];
+        v = SQF_CUR; *mx = SQ_STEPS(sqp.lc) - 1u;
+        put_sint(s, (int32_t)v + 1, 0);
+        text_cat(s, " ");
+        if ((f->ev & SQ_ON) && rl_notes(f, p) && p[0] >= 0 && p[0] < 128) note_text((uint32_t)p[0], s);
+        else text_cat(s, "--");
+    }
+#endif   /* (1.19.62: the undo arrow and
                                           * the X, sq_colbox; up to 1.19.61 "--" / "REC?") */
     else {                               /* (the base note: OFF, C1 .. C7; KEY LATCH: the note latched, "E3*", a
                                           * chord its lowest, "E3+", the knob at the setting) */
@@ -2123,9 +2283,7 @@ static UI_LATE uint32_t sq_cv(uint32_t w, char *s, uint32_t *mx, uint32_t *bi)  
 }
 static UI_LATE uint32_t sq_sig(uint32_t w)       /* what part w shows (never 0) */
 {
-    const uint32_t k = sqv.key ? 1u : 0u;
-    if (w < SQ_PG) return pg_sig(w, sqp.lc, sqv.blk[0], sq.run, sq.step);
-    w -= SQ_PG;
+    const uint32_t k = SQ_LOOK ? 1u : 0u;   /* (1.27.35: the look, sq_colbox's frame; STEP RECORD's on / off changes it) */
     if (w == 0u) return 1u;              /* (unused: nothing drawn; the info box in 0.94-0.95) */
     if (w <= 5u) {
         const sq_step_t *t = &sqp.st[sqv.sel];
@@ -2133,38 +2291,34 @@ static UI_LATE uint32_t sq_sig(uint32_t w)       /* what part w shows (never 0) 
                          : w == 4u ? t->vel : (uint32_t)(t->off + SQ_OMAX) | (t->ev & 15u) << 7;
         return 1u | k << 1 | (uint32_t)sqv.sel << 2 | v << 8;
     }
+#ifdef HYB_STEPREC
+    if (w == 6u) return 1u | (uint32_t)srs.cur << 2 | st_vel() << 9 | (uint32_t)srs.end << 16;   /* (1.27.34: STEP
+                                          * RECORD's VEL) */
+#endif
     if (w == 6u) return 1u;              /* (unused: nothing drawn) */
+#ifdef HYB_SEQFIND
+    if (w == 12u) return 1u | (uint32_t)SQF_CUR << 2 | (uint32_t)sqp.st[SQF_CUR].ev << 8 | (uint32_t)(uint8_t)sqp.st[SQF_CUR].off << 16
+                         | (uint32_t)SQ_BASEV << 24;   /* (1.30.6: the finder's step, its note) */
+#endif
     return 1u | k << 1 | (w == 7u ? sqp.lc : w == 8u ? sqp.div : w == 9u ? (SQ_PADV & SQ_DISARM ? 255u : SQ_PATV)
                                                                               | sq_qt[UN_SQI] << 8
                           : w == 10u ? sqv.clr : SQ_BASEV | sq_live() << 8) << 2;
 }
-static UI_LATE void sq_colbox(int32_t wd, int32_t H, int on, int ed, uint32_t v, uint32_t mx, int bi,
-                              const char *lb, const char *s, int hot)   /* a column of a sequencer's block, its place in
-                                          * the canvas: a thin strip at its top (the value's fraction, from the centre
-                                          * for a bipolar one; hot, CLEAR asking or a pattern waiting: the strip and
-                                          * the value in the accent, else the strip dim), its 3-letter label and its
-                                          * value large; ed bit 0 the block's first column (its left side), bit 1 its
-                                          * last (its right). The label in FONT_M, the value in the largest of FONT_L
-                                          * (tall blocks), FONT_M, FONT_B, FONT_S, FONT_XS it fits in */
+static UI_LATE void sq_colbox(int32_t wd, int32_t H, uint32_t on, const char *lb, const char *s, int hot)   /* a
+                                          * cell of K1..K4 (1.26.7; a column of a block up to 1.26.6), its place in the
+                                          * canvas: its frame (on bit 0, a step held: in the page's colour, the inside
+                                          * tinted), its 3-letter label and its value large (bit 1: dim, not acting;
+                                          * hot, CLEAR asking or a pattern waiting: the accent). The label in FONT_M,
+                                          * the value in the largest of FONT_L, FONT_M, FONT_B, FONT_S, FONT_XS it fits
+                                          * in (up to 1.26.6 a thin strip at the top: the value's fraction) */
 {
-    const int32_t x = 0, y = 0, sx = 5 + (ed & 1), sw = wd - 10 - (ed & 1) - (ed >> 1 & 1), cx = sx + sw / 2;
-    const uint16_t bd = on ? u_acc : U_BORDER, ac = on || hot ? u_acc : RGB(120, 120, 126);
+    const int32_t x = 0, y = 0, cx = wd / 2;
     const felucca_font_t *lf = text_w(&FONT_M, lb) <= wd - 4 ? &FONT_M : &FONT_B;
-    const felucca_font_t *f = H >= SQ_B_H && text_w(&FONT_L, s) <= wd - 4 ? &FONT_L
+    const felucca_font_t *f = text_w(&FONT_L, s) <= wd - 4 ? &FONT_L
                             : text_w(&FONT_M, s) <= wd - 4 ? &FONT_M : text_w(&FONT_B, s) <= wd - 4 ? &FONT_B
                             : text_w(&FONT_S, s) <= wd - 4 ? &FONT_S : &FONT_XS;
-    int32_t a = (int32_t)(v * (uint32_t)sw / mx), b = 0;   /* (the fill: from the left, or from the centre) */
-    cv_rect(x, y, wd, H, on ? mix565(U_BG, u_acc, 28u) : U_ROWOFF);
-    cv_rect(x, y, wd, 1, bd);
-    cv_rect(x, y + H - 1, wd, 1, bd);
-    if (ed & 1) cv_rect(x, y, 1, H, bd);
-    if (ed & 2) cv_rect(x + wd - 1, y, 1, H, bd);
-    cv_rect(sx, y + 5, sw, 3, U_TRACK);
-    if (bi) { b = sw / 2; if (a < b) { int32_t t = a; a = b; b = t; } }
-    else if (a > sw) a = sw;
-    if (a > b) cv_rect(sx + b, y + 5, a - b, 3, ac);
-    if (bi) cv_rect(sx + sw / 2, y + 3, 1, 7, on ? C_WHITE : RGB(142, 142, 148));   /* (the centre's tick) */
-    cv_text(cx - text_w(lf, lb) / 2, y + 9, lf, lb, on ? RGB(242, 242, 243) : RGB(150, 150, 156));
+    u_frame(x, y, wd, H, on & 1u ? u_acc : U_BORDER, on & 1u ? mix565(U_BG, u_acc, 28u) : U_ROWOFF);
+    cv_text(cx - text_w(lf, lb) / 2, y + 2, lf, lb, on & 2u ? RGB(120, 120, 126) : RGB(200, 200, 206));
     if (s[0] == '\x01') {               /* (1.19.62) CLEAR's column (s[1]: sqv.clr): K4 turned left offers UNDO, right
                                           * CLEAR; the undo arrow on the left, the X on the right, the one asked (REC
                                           * takes it) in the accent */
@@ -2174,7 +2328,7 @@ static UI_LATE void sq_colbox(int32_t wd, int32_t H, int on, int ed, uint32_t v,
         static const uint32_t CLR_BM[18] = {0x00000, 0x1C00E, 0x1E01E, 0x1F03E, 0x0F87C, 0x07CF8, 0x03FF0, 0x01FE0,
                                             0x00FC0, 0x00FC0, 0x01FE0, 0x03FF0, 0x07CF8, 0x0F87C, 0x1F03E, 0x1E01E,
                                             0x1C00E, 0x00000};
-        const uint16_t dim = on ? U_VALON : RGB(176, 176, 182);
+        const uint16_t dim = on & 2u ? RGB(120, 120, 126) : U_VALON;
         const uint16_t cu = s[1] == '2' ? u_acc : dim, cc = s[1] == '1' ? u_acc : dim;
         const int32_t yb = y + H - 7, xu = x + wd / 4 - 9, xc = x + 3 * wd / 4 - 9;   /* (1.19.68, the owner after the
                                           * device: "the symbol shall fill the space better": 18 x 18 with 3-4 px
@@ -2185,14 +2339,11 @@ static UI_LATE void sq_colbox(int32_t wd, int32_t H, int on, int ed, uint32_t v,
                                           * neighbours' digits' bottom row (the baseline: the value below drawn at
                                           * H - 3 - f->h + 4 in FONT_L, its digits' ink rows 4 .. 24, 21 rows; + 2 in
                                           * FONT_M, rows 6 .. 21, 16 rows: both end at y + H - 7). Each symbol's ink
-                                          * rows stand on yb, 18 rows tall but no taller than the digits (nearest row:
-                                          * the arp sequencer's page, FONT_L, the arrow 18, the X's 16 ink rows 18, the
-                                          * tops 3 rows under the digits' 21; the drums' page, FONT_M, both 16, the
-                                          * digits' band exactly) */
-        const uint32_t hd = H >= SQ_B_H ? 21u : 16u;
+                                          * rows stand on yb, 18 rows (the arrow 18, the X's 16 ink rows 18; 1.26.7:
+                                          * both pages' cells FONT_L, the drums' FONT_M before, 16 rows) */
         uint32_t k, c;
         for (k = 0; k < 2u; k++) {
-            const uint32_t *bm = k ? CLR_BM : UNDO_BM, r0 = k ? 1u : 0u, ni = k ? 16u : 18u, n = 18u < hd ? 18u : hd;
+            const uint32_t *bm = k ? CLR_BM : UNDO_BM, r0 = k ? 1u : 0u, ni = k ? 16u : 18u, n = 18u;
             const int32_t x0 = k ? xc : xu;
             const uint16_t col = k ? cc : cu;
             uint32_t i;
@@ -2205,7 +2356,7 @@ static UI_LATE void sq_colbox(int32_t wd, int32_t H, int on, int ed, uint32_t v,
         return;
     }
     cv_text(cx - text_w(f, s) / 2, y + H - 3 - f->h + (f == &FONT_L ? 4 : f == &FONT_M ? 2 : 0), f, s,
-            hot ? u_acc : on ? U_VALON : RGB(176, 176, 182));
+            hot ? u_acc : on & 2u ? RGB(120, 120, 126) : U_VALON);
 }
 /* the piano roll (0.78): a step held and turned (sqv.edited), the whole body shows 8 steps
  * around it (3 before, 4 after, wrapping at the pattern's LENGTH; earlier steps long enough reach in), a bar per step
@@ -2394,7 +2545,7 @@ static UI_LATE void rl_body(int32_t h)
                        rh, c, i ? 0 : on ? 1 : 2);
         }
         if (x < 0) continue;
-        if (ev != SQ_NOTE && ev != SQ_CHORD) {   /* (FING POLY "P", FING n "F2") */
+        if (SQ_EVN(ev) != SQ_NOTE && ev != SQ_CHORD) {   /* (FING POLY "P", FING n "F2"; 1.27.35: FING 1 none, as NOTE) */
             s[0] = ev == SQ_POLY ? 'P' : 'F';
             s[1] = (char)('1' + ev - SQ_FING);
             s[ev == SQ_POLY ? 1 : 2] = 0;
@@ -2445,32 +2596,34 @@ static UI_LATE int rl_draw(int *all, uint32_t (*sig)(void), void (*body)(int32_t
     return 1;
 }
 
-/* the drums' page (app.c dr_*): the progress row as the arp sequencer's (slimmer), below it the
- * 11 instruments in a row (lit: chosen; grey: with steps within the pattern's length; what the step sounding strikes
- * is on the black keys' lights, and the steps on the white keys', not on the screen), below them the blocks, large:
- * the step held (ACCENT, LENGTH, ALIGN, STEP), the drum sequencer (LENGTH, TIME DIV, PATTERN, CLEAR; LEVEL on SELECT).
- * Drawn as the arp sequencer's page: a part again only when its signature changed */
-#define DR_PG_H 22                       /* the progress row's height */
-#define DR_IY 24                         /* the instruments' row: its top, a cell's width and height */
-#define DR_IW 21
-#define DR_IH 20
-#define DR_B1_Y 46                       /* the blocks' tops (DR_B_H high) */
-#define DR_B2_Y 109
-#define DR_B_H 62
+/* the drums' page (app.c dr_*): as the arp sequencer's (the overview, the lane, the SELECT line, the four cells:
+ * ACCENT, LENGTH, ALIGN, STEP of the step held; LENGTH, TIME DIV, PATTERN, CLEAR of the drum sequencer). 1.26.7: SELECT
+ * chooses the instrument (as the black keys), LEVEL on SHIFT + ALGO (and GLO > DRUM KIT's BUS); up to 1.26.6 SELECT
+ * the LEVEL, the instruments a strip of cells */
 static const char *const DR_LENT[DR_NLEN] = {"15%", "25%", "40%", "60%", "100%", "140%", "200%", "300%"};
 static UI_LATE uint32_t dr_has(uint32_t i);
 static UI_LATE uint32_t dr_cv(uint32_t w, char *s, uint32_t *mx, uint32_t *bi)   /* column w's value and text */
 {
     static const char *const ACT[DR_NACC] = {"OFF", "ACC", "ACC+"};
-    const uint32_t b = DR_ST(sqv.ins, sqv.sel);
+    const uint32_t b = sqv.sdef ? DR_SDB(sqv.ins) : DR_ST(sqv.ins, sqv.sel);   /* (1.27.3: STEP DEFAULTS') */
     uint32_t v = 0;
     *mx = 1;
     *bi = 0;
     s[0] = 0;
     if (w == 1u) { v = b & 3u; *mx = DR_NACC - 1u; text_cat(s, ACT[v > 2u ? 2u : v]); }
     else if (w == 2u) { v = b >> 2 & 7u; *mx = DR_NLEN - 1u; text_cat(s, DR_LENT[v]); }
-    else if (w == 3u) { v = (uint32_t)(DR_AL(sqv.ins, sqv.sel) + 7); *mx = 14u; *bi = 1; put_align(s, (int32_t)v - 7); }
-    else if (w == 4u) { v = DR_ON(sqv.ins, sqv.sel); text_cat(s, v ? "ON" : "OFF"); }
+    else if (w == 3u) {
+        v = sqv.sdef ? 7u : (uint32_t)(DR_AL(sqv.ins, sqv.sel) + 7); *mx = 14u; *bi = 1; put_align(s, (int32_t)v - 7);
+    } else if (w == 4u) { v = !sqv.sdef && DR_ON(sqv.ins, sqv.sel); text_cat(s, sqv.sdef ? "--" : v ? "ON" : "OFF"); }
+#ifdef HYB_DRSELST
+    else if (w == 5u && DR_SELST) {      /* (1.30.8: SELECT STEP's cursor, "12 BD"; the instrument not on there "12 --") */
+        v = dr_fc; *mx = SQ_STEPS(drp.lc) - 1u;
+        put_sint(s, (int32_t)v + 1, 0);
+        text_cat(s, " ");
+        text_cat(s, DR_ON(sqv.ins, v) ? DR_NAME[sqv.ins] : "--");
+    }
+#endif
+    else if (w == 5u) { v = sqv.ins; *mx = DR_NI - 1u; text_cat(s, DR_NAME[v]); }   /* (1.26.7: SELECT's) */
     else if (w == 6u) { v = drp.lc; *mx = SQ_NLC - 1u; put_sint(s, (int32_t)SQ_STEPS(v), 0); }
     else if (w == 7u) { v = drp.div; *mx = SQ_NDIV - 1u; *bi = 1; text_cat(s, SQ_DIVT[v]); }
     else if (w == 8u) {                  /* (NONE: no pattern) */
@@ -2482,32 +2635,23 @@ static UI_LATE uint32_t dr_cv(uint32_t w, char *s, uint32_t *mx, uint32_t *bi)  
 }
 static UI_LATE uint32_t dr_sig(uint32_t w)       /* what part w shows (never 0) */
 {
-    const uint32_t k = sqv.key ? 1u : 0u, b = DR_ST(sqv.ins, sqv.sel), on = DR_ON(sqv.ins, sqv.sel);
-    if (w < SQ_PG) return pg_sig(w, drp.lc, sqv.blk[1], dr.run, dr.step);
-    w -= SQ_PG;
-    if (w < DR_NI)
-        return 1u | (dr_has(w) ? 2u : 0u) | (sqv.ins == w ? 4u : 0u);
-    w -= DR_NI;
+    const uint32_t k = sqv.key || sqv.sdef ? 1u : 0u, b = sqv.sdef ? DR_SDB(sqv.ins) | 0x100u : DR_ST(sqv.ins, sqv.sel),
+                   on = DR_ON(sqv.ins, sqv.sel);
     if (w == 0u) return 1u;              /* (unused: nothing drawn; the info box in 0.94-0.95) */
     if (w <= 4u)
         return 1u | k << 1 | (uint32_t)sqv.sel << 2
                | (w == 1u ? b & 3u : w == 2u ? b >> 2 & 7u : w == 3u ? (uint32_t)(DR_AL(sqv.ins, sqv.sel) + 7) : on) << 8;
-    if (w == 5u) return 1u;              /* (unused: nothing drawn) */
+    if (w == 5u) return 1u | (uint32_t)sqv.ins << 2
+#ifdef HYB_DRSELST
+                        | (DR_SELST ? 1u << 8 | (uint32_t)dr_fc << 9 | DR_ON(sqv.ins, dr_fc) << 16 : 0u)
+#endif
+                        ;   /* (1.26.7: the instrument, SELECT's; 1.30.8 SELECT STEP's cursor) */
     if (w == 10u) return 1u | (uint32_t)set.dr_lev << 2;   /* (1.18C24: LEVEL has no column, its knob works; 1.19.7:
                                           * its value in the signature, so the strip's title follows each detent
                                           * (sq_tt_sig); up to 1.19.6 it kept the first detent's value) */
     return 1u | k << 1 | (w == 6u ? drp.lc : w == 7u ? drp.div : w == 8u ? (set.sq_pad & DR_DISARM ? 255u : set.dr_pat)
                                                                               | sq_qt[2] << 8
                           : sqv.clr) << 2;
-}
-static UI_LATE void dr_cell(uint32_t i)          /* an instrument's cell */
-{
-    const uint32_t g = dr_sig(SQ_PG + i);
-    const int has = (g & 2u) != 0, sel = (g & 4u) != 0;
-    const uint16_t bg = sel ? u_acc : has ? U_TRACK : U_ROWOFF, tx = sel ? U_ONACC : has ? U_TEXT : U_DIMTXT;
-    const felucca_font_t *f = text_w(&FONT_B, DR_NAME[i]) <= DR_IW - 2 ? &FONT_B : &FONT_T;
-    cv_rect(0, 0, DR_IW - 1, DR_IH, bg);
-    cv_text((DR_IW - 1 - text_w(f, DR_NAME[i])) / 2, (DR_IH - f->h) / 2, f, DR_NAME[i], tx);
 }
 /* the drums' roll (0.79; rl_*): a step held and turned, the body shows the 8 steps around it
  * as the arp sequencer's roll does, a row per instrument (BD at the bottom, as a drum grid's notes go), each hit a bar
@@ -2544,81 +2688,556 @@ static UI_LATE uint32_t dl_sig(void)
     const uint32_t n = SQ_STEPS(drp.lc);
     return fnv(&drp, sizeof drp) ^ ((uint32_t)sqv.sel << 8 | (uint32_t)sqv.ins << 16 | rl_play(dr.step, dr.run, n) << 20);
 }
-static UI_LATE void seq_part_body(int32_t hh)   /* a sequencer's page's part sqv.what (the drums' on V_DRUM): a knob's
-                                          * column (the drums': an instrument's cell too; 1.03: one for both pages) */
+#ifdef APP_HOST_CMD
+static char host_sqc[2][13][16];         /* (1.26.5, the host: the arp sequencer's and the drums' columns' values as last
+                                          * drawn, hostcmd.c "rdf", "rdw2"; 1.26.7: the cells' and the SELECT line's) */
+static uint32_t host_ovn, host_ovpx;     /* (1.26.7, the host: the overview's and the lane's parts drawn, their pixels;
+                                          * hostcmd.c "ovis") */
+#endif
+static UI_LATE void ov_mark(uint32_t d, uint32_t st)   /* (1.26.7) app.c sq_dirty / dr_dirty: the pattern of the page
+                                          * shown (d: the drums') changed at step st (SQ_NMAX: its settings, the
+                                          * overview's signature has LENGTH; else all of it): its column drawn again,
+                                          * two different steps or more the whole overview. SQ_PART is the pages' only
+                                          * while one is up (else PLAY mode's list) */
 {
-    const uint32_t d = ui.view == V_DRUM, w = sqv.what - SQ_PG - (d ? DR_NI : 0u), e = !d;
-    char s[12];
-    uint32_t mx, bi, v;
-    int on;
+    uint32_t h, v;
+    if (ui.view != (d ? V_DRUM : V_SEQ) || st == SQ_NMAX) return;
+    h = SQ_PART[P_HINT];
+    v = st < SQ_NMAX ? st + 1u : OV_ALL;
+    SQ_PART[P_HINT] = !h || h == v ? v : OV_ALL;
+}
+#ifdef HYB_DRCUR
+#define DR_CUR (DR_SELST ? dr_fc + 1u : 0u)   /* (1.31.1, the owner) no step held: SELECT STEP's cursor lit as a step
+                                          * held is (the accent; empty a dim accent); HYB_DRCUR 2 a column too */
+#define DR_CURC mix565(U_ROWOFF, u_acc, 72u)   /* (HYB_DRCUR 2: the column; across the selected row's band the
+                                          * colour of an empty step held, so an empty cursor reads as the column) */
+#define DR_CURB mix565(U_TRACK, u_acc, 110u)
+#else
+#define DR_CUR 0u
+#endif
+#ifdef HYB_SEQFIND
+#define SQ_HL(d) (sqv.key ? sqv.sel + 1u : (d) ? DR_CUR : SQF_CUR + 1u)   /* (1.30.7, the owner: the step lit in the
+                                          * overview + 1: a step held's; no step held, the arp sequencer's finder's
+                                          * cursor, drawn as a step held is (white; empty: grey at the base) */
+#else
+#define SQ_HL(d) (sqv.key ? sqv.sel + 1u : (d) ? DR_CUR : 0u)
+#endif
+static UI_LATE uint32_t ov_sig(void)     /* what the overview shows as a whole: the page, the pattern, its LENGTH */
+{
+    const uint32_t d = ui.view == V_DRUM;
+#ifdef HYB_MULTI
+    const uint32_t m = sq_mi;
+#else
+    const uint32_t m = 0;
+#endif
+    return d ? 2u | (uint32_t)drp.lc << 2 | (uint32_t)(DR_PATSH + 1) << 4
+             : 1u | (uint32_t)sqp.lc << 2 | (uint32_t)(SQ_PATSH + 1) << 4 | m << 12;
+}
+static UI_LATE int32_t ov_bw(void)      /* (1.26.8, the owner's request) a block of 16 steps' width in the overview:
+                                          * the whole width (228 px) the pattern's blocks of 16 (its LENGTH / 16
+                                          * rounded up: 16 steps 228 px, 32 114, 64 57 as up to 1.26.7) */
+{
+    const uint32_t n = SQ_STEPS(ui.view == V_DRUM ? drp.lc : sqp.lc);
+    return 228 / (int32_t)((n + SQ_N - 1u) / SQ_N);
+}
+static UI_LATE void ov_body(int32_t h)   /* the overview and the lane, the canvas at sqv.ox, sqv.oy of them (a part of
+                                          * them: everything clipped to it) */
+{
+    const uint32_t d = ui.view == V_DRUM, n = SQ_STEPS(d ? drp.lc : sqp.lc), b = sqv.blk[d];
+    const uint32_t hl = SQ_HL(d) - 1u, run = d ? dr.run : sq.run, ps = d ? dr.step : sq.step;
+    const int32_t ox = sqv.ox, bw = ov_bw(), nb = 228 / bw, xe = OV_X(n) - 1;
+    const uint16_t end = RGB(7, 7, 8);
+    int32_t s, s0, s1, k;
+    (void)h;
+    cv_oy -= sqv.oy;                     /* (bands: the band's rows; here also the part's top) */
+#define OR(x, y, w, hh, c) cv_rect((x) - ox, (y), (w), (hh), (c))
+    OR(0, 0, 232, OV_H, U_BORDER);
+    OR(1, 1, 230, OV_H - 2, U_ROWOFF);
+    OR(1, OV_H + 1, 230, LN_H - 1, U_TRACK);   /* the lane */
+    if (n < (uint32_t)nb * SQ_N) {       /* (past the pattern's LENGTH in its last block: darker; 1.26.8: the
+                                          * LENGTHs are whole blocks, never so) */
+        OR(xe, 1, 231 - xe, OV_H - 2, end);
+        OR(xe, OV_H + 1, 231 - xe, LN_H - 1, RGB(22, 22, 25));
+    }
+    for (k = 1; k < nb; k++) {           /* (the blocks' lines) */
+        OR(OV_BX(k), 1, 1, OV_H - 2, U_BORDER);
+        OR(OV_BX(k), OV_H + 1, 1, LN_H - 1, U_BG);
+    }
+    if (run && ps < n) OR(OV_X(ps) - 1, OV_H + 1, OV_X(ps + 1u) - OV_X(ps) + 2, LN_H - 1, C_WHITE);   /* (the step
+                                          * playing) */
+    s0 = ox <= 2 ? 0 : (ox - 2) * 16 / bw;
+    s1 = (ox + (int32_t)cv_w - 2) * 16 / bw + 1;
+    if (s1 > nb * (int32_t)SQ_N) s1 = nb * (int32_t)SQ_N;   /* (the steps past the blocks shown: none) */
+    if (d) {                             /* the drums: the chosen instrument's row a grey band, white hits; the others
+                                          * dim by their ACCENT (as the roll's) */
+        uint32_t r;
+        OR(1, DR_RY(sqv.ins), 230, 4, U_TRACK);
+#if defined(HYB_DRCUR) && HYB_DRCUR == 2
+        if (DR_SELST && hl == dr_fc && hl < (uint32_t)nb * SQ_N) {   /* (1.31.1, the owner: SELECT STEP's cursor a
+                                          * column in the theme's dark accent through the overview, lighter across
+                                          * the selected row's band; its cell there lit as a step held's: the accent,
+                                          * empty none. Another step held: that step lit alone, as before) */
+            const int32_t cw = OV_X(hl + 1u) - OV_X(hl) - 1;
+            OR(OV_X(hl), 1, cw, OV_H - 2, DR_CURC);
+            OR(OV_X(hl), DR_RY(sqv.ins), cw, 4, DR_CURB);
+        }
+#endif
+        for (r = 0; r < DR_NI; r++)
+            for (s = s0; s < s1; s++) {
+                const uint32_t st = (uint32_t)s, on = DR_ON(r, st), me = r == sqv.ins;
+                uint16_t c;
+                if (!on && !(me && st == hl)) continue;
+                c = me ? (st == hl ? (on ? u_acc : mix565(U_TRACK, u_acc, 110u)) : C_WHITE)
+                       : mix565(RGB(60, 60, 64), u_acc, 70u + 60u * (DR_ST(r, st) & 3u));
+                if (st >= n) c = mix565(end, c, 90u);
+                OR(OV_X(st), DR_RY(r), OV_X(st + 1u) - OV_X(st) - 1, 3, c);
+            }
+    } else                               /* the arp sequencer: a bar a step on (OFFSET up, LENGTH wide, at most 4 steps:
+                                          * ov_column; ALIGN not shown; 2 px a semitone, out of the view on its
+                                          * edge), brighter by VEL; the step held white */
+        for (s = s0 < 4 ? 0 : s0 - 4; s < s1; s++) {
+            const uint32_t st = (uint32_t)s;
+            const sq_step_t *t = &sqp.st[st];
+            const uint32_t ev = t->ev & 15u, on = t->ev & SQ_ON, v = t->vel;
+            int32_t y = OV_H / 2 - 2 - 2 * (SQ_OFS(ev) ? t->off : 0), w = (int32_t)(SQ_LEN(t->la & 31u) * (uint32_t)bw / 128u) - 1;
+            uint16_t c;
+            if (!on && st != hl) continue;
+            if (y < 2) y = 2;
+            if (y > OV_H - 5) y = OV_H - 5;
+            if (w < 2) w = 2;
+            if (w > bw / 4) w = bw / 4;   /* (4 steps at most: 14 px at 64 steps) */
+            c = st == hl ? (on ? C_WHITE : RGB(90, 90, 96))
+              : v < 96u ? mix565(RGB(60, 60, 64), u_acc, 96u + v) : mix565(u_acc, C_WHITE, (v - 96u) * 2u);
+            if (st >= n) c = mix565(end, c, 90u);
+            if (st == hl) OR(OV_X(st), y - 1, w, 5, c);   /* (1.30.7: the step lit 5 rows high: the cursor at a glance) */
+            else OR(OV_X(st), y, w, 3, c);
+        }
+    k = OV_BX(b + 1u) - OV_BX(b) + 1;    /* the frame around the block on the keys */
+    OR(OV_BX(b), 0, k, 1, u_acc);
+    OR(OV_BX(b), OV_H - 1, k, 1, u_acc);
+    OR(OV_BX(b), 0, 1, OV_H, u_acc);
+    OR(OV_BX(b + 1u), 0, 1, OV_H, u_acc);
+#undef OR
+}
+static UI_LATE void ov_part(int32_t x, int32_t y, int32_t w, int32_t h)   /* the overview's (and the lane's) part x, y,
+                                          * w x h drawn again alone */
+{
+    if (x < 0) { w += x; x = 0; }
+    if (x + w > 232) w = 232 - x;
+    if (w <= 0) return;
+    sqv.ox = (int16_t)x;
+    sqv.oy = (int16_t)y;
+#ifdef APP_HOST_CMD
+    host_ovn++;
+    host_ovpx += (uint32_t)(w * h);
+#endif
+    part_bands(x, y, w, h, ov_body);
+}
+static UI_LATE void ov_column(uint32_t s)   /* step s's column (the arp sequencer's: its bar's 4 steps at most) */
+{
+    const int32_t bw = ov_bw();
+    if (s < SQ_NMAX) ov_part(OV_X(s), 0, ui.view == V_DRUM ? OV_X(s + 1u) - OV_X(s) : bw / 4 + 2, OV_H);
+}
+static UI_LATE void ov_frame(uint32_t b)   /* the frame's four lines around block b */
+{
+    const int32_t bw = ov_bw();
+    ov_part(OV_BX(b), 0, 1, OV_H);
+    ov_part(OV_BX(b + 1u), 0, 1, OV_H);
+    ov_part(OV_BX(b), 0, OV_BX(b + 1u) - OV_BX(b) + 1, 1);
+    ov_part(OV_BX(b), OV_H - 1, OV_BX(b + 1u) - OV_BX(b) + 1, 1);
+}
+static UI_LATE void ov_lane(uint32_t p)  /* the lane at step p - 1 (0: none) */
+{
+    const int32_t bw = ov_bw();
+    if (p) ov_part(OV_X(p - 1u) - 1, OV_H, OV_X(p) - OV_X(p - 1u) + 2, LN_H);
+}
+static UI_LATE uint32_t cl_w(uint32_t j)  /* cell j's column (sq_cv, dr_cv): a step held its values, else the
+                                          * sequencer's (1.27.34: STEP RECORD K3 VEL, K4 CLEAR) */
+{
+#ifdef HYB_STEPREC
+    if (srs.on && j >= 2u && ui.view == V_SEQ && !SQ_CE) return j == 2u ? 6u : 10u;
+#endif
+#ifdef HYB_SEQFIND
+    if (!sqv.key && ui.view == V_SEQ && j == 1u) return 11u;   /* (1.30.6: K2 the base note, KEY) */
+#endif
+    return sqv.key || (sqv.sdef && ui.view == V_DRUM) ? 1u + j : (ui.view == V_DRUM ? 6u : 7u) + j;
+}
+static UI_LATE uint32_t sl_w(void)       /* the SELECT line's column: the drums' instrument, the arp sequencer's KEY or a
+                                          * step held's OFFSET */
+{
+#ifdef HYB_SEQFIND
+    return ui.view == V_DRUM ? 5u : sqv.key ? 5u : 12u;   /* (1.30.6: the finder's step) */
+#else
+    return ui.view == V_DRUM ? 5u : sqv.key ? 5u : 11u;
+#endif
+}
+#ifdef APP_HOST_CMD
+static char host_slr[2][24];             /* (1.27.34, the host: the SELECT line's two lines at the right as drawn) */
+static int32_t host_slv[3];              /* (1.31.2, the host: the SELECT line's value as drawn last: its font's height,
+                                          * its left and right edge in the line, hostcmd.c "slvis") */
+#endif
+#define SL_H2 "OCT- + REC"
+static UI_LATE int32_t sl_hx(const char *t)   /* the SELECT line's two lines at the right (t over SL_H2): their left
+                                          * edge (1.27.35, the owner: both lines from one left edge, the wider one's,
+                                          * ending where they ended; 1.27.34 each ended at the right) */
+{
+    int32_t hx = 232 - 6 - text_w(&FONT_B, t);
+#ifdef HYB_STEPREC
+    const felucca_font_t *hf = text_w(&FONT_B, SL_H2) <= 86 ? &FONT_B : &FONT_S;
+    if (232 - 6 - text_w(hf, SL_H2) < hx) hx = 232 - 6 - text_w(hf, SL_H2);
+#endif
+    return hx;
+}
+static UI_LATE void sl_body(int32_t hh)  /* the SELECT line */
+{
+    const uint32_t d = ui.view == V_DRUM, w = sl_w(), held = sqv.key != 0 || (d && sqv.sdef), st = !d && ST_ON;
+    const uint32_t ch = held && !d && !st && (sqp.st[sqv.sel].ev & 15u) == SQ_CHORD;   /* (1.26.8: a CHORD step held: "CHORD"
+                                          * and its notes, SELECT opens CHORD ENTRY: app.c sq_knob) */
+    const uint32_t lk = held && (!st || SQ_CE);   /* (1.27.35: a step held's look, not STEP RECORD's cursor: SQ_LOOK) */
+    const uint16_t lc = !lk ? RGB(170, 170, 176) : d ? RGB(62, 62, 68) : C_WHITE;   /* (1.26.8: no step held the
+                                          * grey of TOGGLE: / EDIT:, 160 up to 1.26.7; the arp sequencer's, a step
+                                          * held, white: SELECT edits the step) */
+    const uint16_t rim = lk && !d ? u_acc : U_BORDER;   /* (1.26.8: a step held, the arp sequencer's line framed and
+                                          * tinted as the cells under it) */
+    const felucca_font_t *f = &FONT_L;
+    char s[16];
+    uint32_t mx, bi;
+    int32_t x;
+#ifdef HYB_SEQFIND
+    const char *nt = 0;                  /* (1.30.8: the finder's note, drawn right-aligned at rx) */
+    int32_t rx = 232 - 6;
+    uint32_t k = 0;
+    const felucca_font_t *lf = &FONT_M;  /* (the label's) */
+#endif
     (void)hh;
-    if (d && w >= 0u - DR_NI) { dr_cell(w + DR_NI); return; }   /* (the drums' instruments) */
-    v = d ? dr_cv(w, s, &mx, &bi) : sq_cv(w, s, &mx, &bi);
-    on = w <= 4u + e ? sqv.key != 0 : !sqv.key;
-    if (e && w == 5u && !SQ_OFS(sqp.st[sqv.sel].ev & 15u)) on = 0;   /* (OFFSET: NOTE's and FING n's, 1.18C31) */
-    if (e && w == 1u && sq_evoff(sqp.st[sqv.sel].ev & 15u)) on = 0;   /* (1.19.39: a fingers' event, PLAY OVER ON:
+    if (d) dr_cv(w, s, &mx, &bi); else sq_cv(w, s, &mx, &bi);
+#ifdef HYB_DRSTEPL
+    if (d && DR_SELST) { mx = 0; while (s[mx] && s[mx] != ' ') mx++; s[mx] = 0; }   /* (1.31.2, the owner:
+                                          * SELECT STEP's line "STEP 12", the instrument in the title) */
+#endif
+#ifdef HYB_SEQFIND
+    if (w == 12u && !held && !st) {      /* (1.30.8, the owner: the finder's note right-aligned, the step where it was;
+                                          * beside RECORD's hint the fonts smaller until both fit, the label too) */
+        static const uint8_t FL[5] = {0x10, 0x11, 0x21, 0x22, 0x23};   /* (label, step / note: 0 L, 1 M, 2 B, 3 S) */
+        static const felucca_font_t *const FF[4] = {&FONT_L, &FONT_M, &FONT_B, &FONT_S};
+        uint32_t i;
+        while (s[k] && s[k] != ' ') k++;
+#ifdef HYB_SEQTITLE
+        if (!d && sqv.arec) s[k] = 0;    /* (1.31.1, the owner: LIVE REC's line the step alone, "STEP 2" in the line's
+                                          * own fonts beside the hint; the finder and STEP REC with their note) */
+#endif
+        if (s[k]) {
+            i = 0;
+            if (!d && sqv.arec) { rx = sl_hx("LIVE REC") - 10; i = 2; }   /* (beside the hint the label always
+                                          * smaller: it does not jump while scrolling) */
+            s[k] = 0;
+            for (; i < 4u; i++) {
+                lf = FF[FL[i] >> 4]; f = FF[FL[i] & 15u];
+                if (SL_LW + 16 + text_w(lf, "STEP") + text_w(f, s) + 8 + text_w(f, s + k + 1) <= rx) break;
+            }
+            if (i == 4u) { lf = FF[2]; f = FF[3]; }
+            s[k] = ' ';
+        }
+    }
+#endif
+    u_frame(0, 0, 232, SL_H, rim, rim == U_BORDER ? U_ROWOFF : mix565(U_BG, u_acc, 28u));
+    cv_rect(1, 1, SL_LW - 1, SL_H - 2, rim == U_BORDER ? RGB(28, 28, 31) : mix565(U_BG, u_acc, 48u));
+    cv_rect(SL_LW, 1, 1, SL_H - 2, rim);
+    cv_text((SL_LW - text_w(&FONT_XS, "SELECT")) / 2, d && !DR_SELST ? 8 : 17, &FONT_XS, "SELECT", lc);
+    if (d && !DR_SELST) cv_text((SL_LW - text_w(&FONT_XS, "BLK KEYS")) / 2, 26, &FONT_XS, "BLK KEYS", lc);
+    x = SL_LW + 8;
+    {
+#ifdef HYB_SEQFIND
+        const char *l = d ? (DR_SELST ? "STEP" : "INST") : st || !held ? "STEP" : ch ? "CHORD" : "OFS";   /* (1.30.6: the
+                                          * finder's step; 1.30.8 the drums' SELECT STEP) */
+#else
+        const char *l = d ? (DR_SELST ? "STEP" : "INST") : st ? "STEP" : ch ? "CHORD" : held ? "OFS" : "KEY";
+#endif
+#ifdef HYB_SEQFIND
+        cv_text(x, 14 + FONT_M.h - lf->h, lf, l, RGB(176, 176, 182));
+        x += text_w(lf, l) + 8;
+#else
+        cv_text(x, 14, &FONT_M, l, RGB(176, 176, 182));
+        x += text_w(&FONT_M, l) + 8;
+#endif
+    }
+    if (ch) {                            /* (its notes, lowest first, if they fit; else "CHORD" alone) */
+        int32_t p[SQ_CHV];
+        char cs[SQ_CHV * 5 + 1];
+        uint32_t i, n = rl_notes(&sqp.st[sqv.sel], p);
+        cs[0] = 0;
+        for (i = 0; i < n; i++)
+            if (p[i] >= 0 && p[i] < 128) { if (cs[0]) text_cat(cs, " "); note_text((uint32_t)p[i], cs); }
+        if (text_w(&FONT_M, cs) <= 228 - x) cv_text(x, 14, &FONT_M, cs, u_acc);
+        return;
+    }
+#ifdef HYB_STEPREC
+    if (st) {                            /* (1.27.34, the owner's design: STEP RECORD, the cursor's step: "STEP 5",
+                                          * "STEP END"; its note in the strip's title, app.c sq_step_title) */
+        s[0] = 0;
+        if (srs.end) text_cat(s, "END"); else put_sint(s, (int32_t)srs.cur + 1, 0);
+    }
+#endif
+#ifdef APP_HOST_CMD
+    snprintf(host_sqc[d][w], sizeof host_sqc[0][0], "%s", s);
+    host_slr[0][0] = host_slr[1][0] = 0;  /* (1.27.34: the two lines at the right as drawn, hostcmd.c "slris") */
+#endif
+#ifdef HYB_SEQFIND
+    if (k && s[k]) { s[k] = 0; nt = s + k + 1; }   /* (the finder's: fonts chosen above) */
+#ifdef HYB_SRFONT
+    else if (st || (!held && (d || sqv.arec) && (sqv.arec || DR_SELST || text_w(f, s) > 232 - 92 - x))) f = &FONT_M;
+                                          /* (1.31.2, the owner: beside the hints at the right the step always FONT_M,
+                                          * no jump at 10: STEP RECORD (the owner's case), LIVE REC and the drums'
+                                          * SELECT STEP alike; the drums' INST as before) */
+#else
+    else if ((st || (!held && (d || sqv.arec))) && text_w(f, s) > 232 - 92 - x) f = &FONT_M;   /* (beside the two lines at
+                                          * the right; 1.30.6: the finder's step alone, FONT_L) */
+#endif
+#else
+    if ((!held || st) && text_w(f, s) > 232 - 92 - x) f = &FONT_M;   /* (beside the two lines at the right) */
+#endif
+#ifdef APP_HOST_CMD
+    host_slv[0] = f->h; host_slv[1] = x; host_slv[2] = x + text_w(f, s);
+#endif
+#ifdef HYB_SEQFIND
+    cv_text(x, f == &FONT_L ? 11 : 14 + FONT_M.h - f->h, f, s, U_VALON);
+#else
+    cv_text(x, f == &FONT_L ? 11 : 14, f, s, U_VALON);
+#endif
+    x += text_w(f, s) + 16;
+    if (st || (!d && !held && sqv.arec)) {   /* (1.27.34, the owner's design: RECORD armed, STEP RECORD on: which,
+                                          * and how to reach STEP RECORD (OCT- held, + REC); without STEP RECORD
+                                          * built, "LIVE REC" alone) */
+        const char *const t = st ? "STEP REC" : "LIVE REC";
+        const int32_t hx = sl_hx(t);
+#ifdef HYB_STEPREC
+        const felucca_font_t *hf = text_w(&FONT_B, SL_H2) <= 86 ? &FONT_B : &FONT_S;
+        static const char *const H = SL_H2;
+        cv_text(hx, 27, hf, H, lc);
+#ifdef APP_HOST_CMD
+        snprintf(host_slr[1], sizeof host_slr[1], "%s%s", H, hf == &FONT_B ? "" : " (small)");
+#endif
+#endif
+#ifdef APP_HOST_CMD
+        snprintf(host_slr[0], sizeof host_slr[0], "%s", t);
+#endif
+        cv_text(hx, 7, &FONT_B, t, u_acc);
+#ifdef HYB_SEQFIND
+    } else if (!held && d) {             /* (no step held: what a step key does; 1.30.6, the arp sequencer's page: its
+                                          * place the finder's step and note, which would not fit beside it) */
+#else
+    } else if (!held) {                  /* (no step held: what a step key does) */
+#endif
+        static const char *const L[2][2] = {{"TOGGLE:", "TAP"}, {"EDIT:", "HOLD"}};
+        uint32_t i;
+        for (i = 0; i < 2u; i++) {
+#ifdef APP_HOST_CMD
+            snprintf(host_slr[i], sizeof host_slr[i], "%s %s", L[i][0], L[i][1]);
+#endif
+            cv_text(232 - 88, 7 + 20 * (int32_t)i, &FONT_B, L[i][0], lc);
+            cv_text(232 - 6 - text_w(&FONT_B, L[i][1]), 7 + 20 * (int32_t)i, &FONT_B, L[i][1], U_VALON);
+        }
+    } else if (held && !d && !st) {      /* (OFFSET: the note it gives, as the strip's "+5 (F4)": rl_notes) */
+        int32_t p[SQ_CHV];
+        if (rl_notes(&sqp.st[sqv.sel], p) && p[0] >= 0 && p[0] < 128) {
+            s[0] = 0;
+            note_text((uint32_t)p[0], s);
+            cv_text(x, 11, &FONT_L, s, u_acc);
+        }
+    }
+#ifdef HYB_SEQFIND
+    if (nt) {
+        const int32_t nw = text_w(f, nt);
+        cv_text(rx - nw < x - 8 ? x - 8 : rx - nw, f == &FONT_L ? 11 : 14 + FONT_M.h - f->h, f, nt, U_VALON);
+    }
+#endif
+}
+static UI_LATE uint32_t sl_sig(void)
+{
+    const uint32_t d = ui.view == V_DRUM, w = sl_w();
+    return (d ? dr_sig(w) | (sqv.key || sqv.sdef ? 2u : 0u) : sq_sig(w) ^ (sqv.key ? (uint32_t)rl_base() << 21 : 0u)
+            ^ (uint32_t)sqv.arec << 31
+#ifdef HYB_STEPREC
+            ^ (ST_ON ? 1u << 30 | (uint32_t)srs.end << 29 | (uint32_t)srs.cur << 20 : 0u)
+#endif
+            ) ^ w << 28;   /*
+                                          * (1.27.34: RECORD, STEP RECORD and its cursor: the two lines at the right,
+                                          * the step) */
+}
+static UI_LATE void seq_part_body(int32_t hh)   /* cell sqv.what of K1..K4 (1.03: one for both pages) */
+{
+    const uint32_t d = ui.view == V_DRUM, w = cl_w(sqv.what), e = !d;
+    char s[12];
+    uint32_t mx, bi, on = SQ_LOOK ? 1u : 0u;   /* (1.27.35: not for STEP RECORD's cursor) */
+    (void)hh;
+    if (d) dr_cv(w, s, &mx, &bi); else sq_cv(w, s, &mx, &bi);
+#ifdef APP_HOST_CMD
+    snprintf(host_sqc[d][w], sizeof host_sqc[0][0], "%s", s);   /* (1.26.5: the columns as drawn, "rdf") */
+#endif
+    if (e && w == 1u && sq_evoff(sqp.st[sqv.sel].ev & 15u)) on |= 2u;   /* (1.19.39: a fingers' event, PLAY OVER ON:
                                           * dim, played as NOTE) */
-    sq_colbox(sqv.ox, d ? DR_B_H : SQ_B_H, on, (w == 1u || w == 6u + e) | (w == (d ? 9u : 11u)) << 1,
-              v, mx, (int)bi, d ? DR_SH[w] : SQ_SH[w], s,
+    sq_colbox(CL_W, CL_H, on, d ? DR_SH[w] : SQ_SH[w], s,
               (w == 9u + e && sqv.clr) || (w == 8u + e && sq_qt[d ? 2u : UN_SQI]));   /* (0.96: a pattern waiting,
                                           * the accent) */
 }
-static UI_LATE void seq_draw(int all)            /* a sequencer's page (the drums' on V_DRUM): all of it, or the parts
-                                          * that changed, each alone in a canvas of its size, in bands (1.03: one for
-                                          * both pages, sq_draw and dr_draw up to 1.02) */
+#ifdef HYB_DRDEF
+/* (1.31.3, the owner: "rather a block with the knobs") the drums' STEP DEFAULTS (ENV): a block in the kit's look, K1
+ * ACC and K2 LEN of the chosen instrument's defaults (app.c dr_sd), K3 / K4 empty as the kit's empty knobs (ALIGN and
+ * the step's ON have no default); no overview, no SELECT line, no step, no hint (SELECT and the black keys choose
+ * the instrument, named in the strip: "STEP DEFAULTS" and "BD", app.c sq_lcd) */
+#define SD_MARK 0x80000000u              /* (SQ_PART[P_OV] while shown: ov_sig never has it, so the page's own parts are
+                                          * drawn whole again once it is left) */
+static UI_LATE void kit_tag(uint32_t w);
+static void bl_set(int on);
+static UI_LATE void sd_part(int32_t h)   /* part sqv.what: 0 the block's left side, 1 .. 4 a column */
 {
-    const uint32_t d = ui.view == V_DRUM, u = SQ_PG + (d ? DR_NI : 0u);
-    uint32_t i, g;
-    int32_t x, y, wd, h;
-    if (rl_draw(&all, d ? dl_sig : rl_sig, d ? dl_body : rl_body)) return;   /* (a step held and turned: the roll) */
-    for (i = 0; i < (d ? DR_NPART : SQ_NPART); i++) {
-        if ((g = d ? dr_sig(i) : sq_sig(i)) == SQ_PART[i]) continue;
-        SQ_PART[i] = g;
-        if (i < SQ_PG) { if (g != 1u) pg_part(i, d ? DR_PG_H : SQ_PG_H); continue; }
-        if (i == u || i == u + 6u - d || (d && i == u + 10u)) continue;   /* (unused: the info box, 0.94-0.95; block 2's tag, up to 0.93) */
+    const uint32_t w = sqv.what;
+    const int32_t H = bl_g->h, wd = w == 4u ? 232 - UI_COL_X(3) : UI_COL_W;
+    char s[12];
+    uint32_t mx, bi, v;
+    (void)h;
+    if (!w) { kit_tag(0u); return; }     /* (kv's lit block: the frame's side lit) */
+    cv_rect(0, 0, wd, H, mix565(U_BG, u_acc, 28u));
+    cv_rect(0, 0, wd, 1, u_acc);
+    cv_rect(0, H - 1, wd, 1, u_acc);
+    if (w == 4u) cv_rect(wd - 1, 0, 1, H, u_acc);
+    if (w > 2u) return;
+    v = dr_cv(w, s, &mx, &bi);
 #ifdef APP_HOST_CMD
-        if (i >= u) sq_ncol++;           /* (the host: a knob's column, hostcmd.c fullis) */
+    snprintf(host_sqc[1][w], sizeof host_sqc[0][0], "%s", s);
 #endif
-        if (i < u) { x = (int32_t)(i - SQ_PG) * DR_IW; y = DR_IY; wd = DR_IW - 1; h = DR_IH; }   /* (the drums'
-                                          * instruments) */
-        else {                           /* (the blocks: the arp sequencer's 5 + 5 columns; the drums' 4 of 58 over
-                                          * the width (0.94; 53 beside the tag before), then 5) */
-            const uint32_t w = i - u, b = w <= 5u - d;
-            h = d ? DR_B_H : SQ_B_H;
-            y = b ? (d ? DR_B1_Y : SQ_B1_Y) : d ? DR_B2_Y : SQ_B2_Y;
-            x = SQ_COL_X(w - (b ? 1u : 7u - d));
-            wd = SQ_COL_X(w - (b ? 0u : 6u - d)) - x;
-            if (d) { x = (int32_t)(w - (b ? 1u : 6u)) * 58; wd = 58; }   /* (1.18C24: block 2 four of 58 too) */
-        }
+    bl_col_draw(UI_COL_C, (float)v / (float)mx, (int)bi, 1, DR_SH[w], s, text_w(&FONT_L, s) <= UI_VAL_W, U_VALON);
+}
+static UI_LATE void sd_draw(int all)
+{
+    const uint32_t g = SD_MARK | (DR_SDB(sqv.ins) & 0x1Fu) | (uint32_t)sqv.ins << 8;
+    uint32_t i;
+    if (!all && SQ_PART[P_OV] == g) return;
+    if (!(SQ_PART[P_OV] & SD_MARK) || all) lcd_fill(4, UI_ROW0_Y, 232, UI_BODY_H, U_BG);
+    SQ_PART[P_OV] = g;
+    bl_set(1);
+    for (i = 0; i < 5u; i++) {
         sqv.what = (uint8_t)i;
-        sqv.ox = (int16_t)wd;            /* (its width for seq_part_body; the canvas is the part's) */
-        part_bands(x, y, wd, h, seq_part_body);
+        part_bands(i ? UI_COL_X(i - 1u) : 0, 0, i == 4u ? 232 - UI_COL_X(3) : i ? UI_COL_W : 2, bl_g->h, sd_part);
+    }
+}
+#endif
+static UI_LATE void seq_draw(int all)            /* a sequencer's page (the drums' on V_DRUM): all of it, or the parts
+                                          * that changed (1.26.7: the overview's parts by the cost rule above; the
+                                          * SELECT line and the cells by their signatures) */
+{
+    const uint32_t d = ui.view == V_DRUM, run = d ? dr.run : sq.run, ps = d ? dr.step : sq.step;
+    const uint32_t pos = run && ps < SQ_NMAX ? ps + 1u : 0u, hl = SQ_HL(d);
+    uint32_t i, g;
+#ifdef HYB_DRDEF
+    if (d && sqv.sdef) { sd_draw(all); return; }
+    if (SQ_PART[P_OV] & SD_MARK) {       /* (STEP DEFAULTS left: the page whole) */
+        lcd_fill(4, UI_ROW0_Y, 232, UI_BODY_H, U_BG);
+        SQ_PART[P_OV] = SQ_PART[P_SEL] = 0;
+        for (i = 0; i < 4u; i++) SQ_PART[P_CL + i] = 0;
+    }
+#endif
+    if (rl_draw(&all, d ? dl_sig : rl_sig, d ? dl_body : rl_body)) return;   /* (a step held and turned: the roll) */
+    if ((g = ov_sig()) != SQ_PART[P_OV]) {   /* the whole overview and lane */
+        SQ_PART[P_OV] = g;
+        SQ_PART[P_HINT] = 0;
+        ov_part(0, 0, 232, OV_H + LN_H);
+    } else {
+        if ((g = SQ_PART[P_HINT]) != 0u) {   /* (the steps changed: ov_mark) */
+            SQ_PART[P_HINT] = 0;
+            if (g == OV_ALL) { ov_part(0, 0, 232, OV_H); SQ_PART[P_HL] = hl; }   /* (the step lit drawn with it) */
+            else ov_column(g - 1u);
+        }
+        if (g && g != OV_ALL && SQ_PART[P_HL] != hl && (SQ_PART[P_HL] == g || hl == g)) {   /* (a step tapped: its
+                                          * column drawn once, lit or not) */
+            if (SQ_PART[P_HL] && SQ_PART[P_HL] != g) ov_column(SQ_PART[P_HL] - 1u);
+            if (hl && hl != g) ov_column(hl - 1u);
+            SQ_PART[P_HL] = hl;
+        }
+        if (SQ_PART[P_BLK] != sqv.blk[d] + 1u) { ov_frame(SQ_PART[P_BLK] - 1u); ov_frame(sqv.blk[d]); }
+        if (d && SQ_PART[P_INS] != sqv.ins + 1u) {
+            ov_part(0, DR_RY(SQ_PART[P_INS] - 1u), 232, 4);
+            ov_part(0, DR_RY(sqv.ins), 232, 4);
+        }
+        if (SQ_PART[P_HL] != hl) {
+            if (SQ_PART[P_HL]) ov_column(SQ_PART[P_HL] - 1u);
+            if (hl) ov_column(hl - 1u);
+        }
+        if (SQ_PART[P_POS] != pos) { ov_lane(SQ_PART[P_POS]); ov_lane(pos); }
+    }
+    SQ_PART[P_BLK] = sqv.blk[d] + 1u;
+    SQ_PART[P_INS] = sqv.ins + 1u;
+    SQ_PART[P_HL] = hl;
+    SQ_PART[P_POS] = pos;
+    if ((g = sl_sig()) != SQ_PART[P_SEL]) {
+        SQ_PART[P_SEL] = g;
+        part_bands(0, SL_Y, 232, SL_H, sl_body);
+    }
+    for (i = 0; i < 4u; i++) {
+        const uint32_t w = cl_w(i);
+        if ((g = (d ? dr_sig(w) : sq_sig(w)) ^ w << 27) == SQ_PART[P_CL + i]) continue;
+        SQ_PART[P_CL + i] = g;
+#ifdef APP_HOST_CMD
+        sq_ncol++;                       /* (the host: a cell, hostcmd.c fullis) */
+#endif
+        sqv.what = (uint8_t)i;
+        part_bands((int32_t)i * (CL_W + 4), CL_Y, CL_W, CL_H, seq_part_body);
     }
 }
 
-/* the drum kit's page (app.c kit_*): three blocks of four knobs in the menus' look (a block's
- * tag up its left side, the knob, its label, its value large), the one K1..K4 act on lit: the instrument's SOUND
- * (LEVEL, TUNE, DECAY, ATTACK or CLICK) and VOICE (TONE or SWEEP, MODEL, PAN, SEND), the drums' BUS (LEVEL, DRIVE,
- * COMP) with the instrument's RESET on K4 (0.88; up to 0.87 VOICE's K4, BUS's empty). Two rows: blocks kv.top and kv.top + 1. A part (a tag, a column) is drawn again only when what it
- * shows changed (kit_sig; the signatures in SQ_PART: one page at a time) */
-#define KIT_NPART 10u                    /* the first row's tag and four columns, the second row's */
+/* the drum kit's page (app.c kit_*): blocks of four knobs in the menus' look, the one K1..K4 act on lit: the
+ * instrument's SOUND (LEVEL, TUNE, DECAY, ATTACK or CLICK; the BD's SWEEP, 1.27.4), VOICE (TONE or SWEEP, MODEL, PAN)
+ * and SENDS (SEND, C SEND; 1.27.2, the drums' page's SEL: SOUND, VOICE; FX: SENDS, BUS, BUS COMP), the drums' BUS
+ * (LEVEL, DRIVE, COMP) with the instrument's RESET on K4 (0.88; up to 0.87 VOICE's K4, BUS's empty). (1.27.4) Laid out
+ * as the menus' pages under GLO's BLOCK VIEW: the lit block at the top (TABS: the taller one, bl_set) and under it
+ * STACK's next block of the group, dim (none after the group's last), or TABS' row of the group's names (tb_draw).
+ * The columns drawn by the menus' code (bl_col_draw). A part (a tag, a column, the tabs) is drawn again only when what
+ * it shows changed (kit_sig; the signatures in SQ_PART: one page at a time). (1.31.0, HYB_KITVS) Sorted into the
+ * instrument's and the kit's: VOICE (TONE, MODEL, PAN, SEND), FX the BUS block alone (LEVEL, DRIVE, AMOUNT, K4 empty;
+ * TABS: a row of one tab), no SENDS block, no RESET */
+#define KIT_NPART 11u                    /* the first row's tag and four columns, the second row's; the tabs (TABS) */
 #define KIT_TAG_W 2                      /* the row's left part: the frame's left side and a pixel (0.87: the tag
                                           * up the left side gone; its room the columns', as the menus' rows) */
-static UI_LATE uint32_t kit_blk(uint32_t w) { return kv.top + (w >= 5u); }   /* the block part w shows */
+static void bl_set(int on);
+static void tb_draw(void);
+static int text_eq(const char *a, const char *b);
+static int bv_tabs(void);
+static UI_LATE uint32_t kit_blk(uint32_t w)      /* the block part w shows (KB_N: none, the group's end) */
+{
+    const uint32_t b = kv.blk + (w >= 5u);
+    return w >= 5u && b > (kv.grp ? KB_N - 1u : KB_VOICE) ? KB_N : b;
+}
 static UI_LATE uint32_t kit_val(uint32_t w)   /* column w's value (w 1..4 the first row, 6..9 the second) */
 {
     const dr_kp_t *q = &drk.k[sqv.ins];
     const uint32_t b = kit_blk(w), c = w % 5u;
-    if (b == KB_SOUND) return c == 1u ? q->lev : c == 2u ? q->tune : c == 3u ? q->dec : q->att;
-    if (b == KB_VOICE) return c == 1u ? q->tone : c == 2u ? q->m909 : c == 3u ? (uint32_t)(q->pan + DR_KPAN) : q->snd;
-    return c == 1u ? set.dr_lev : c == 2u ? (drk.drv & 15u) : c == 3u ? (uint32_t)(drk.drv >> 4) : kv.ask;
+    if (b == KB_SOUND) return c == 1u ? q->lev : c == 2u ? q->tune : c == 3u ? q->dec : sqv.ins == DR_BD ? q->tone : q->att;
+    if (b == KB_VOICE && c < 4u) return c == 1u ? (sqv.ins == DR_BD ? 0u : q->tone) : c == 2u ? kit_mv(sqv.ins)
+                            : (uint32_t)(q->pan + DR_KPAN);   /* (1.27.4: the BD's SWEEP on SOUND K4) */
+#ifdef HYB_DRCOMP
+    if (b == KB_COMP) return c == 1u ? q->snd : c == 2u ? drcs[sqv.ins] : 0u;   /* (1.27.2 SENDS: SEND, C SEND) */
+    if (b == KB_BCOMP) return kit_bus_val(2u + c);   /* (1.27.1: COMP, THRESH, REL, RETURN) */
+#elif !defined(HYB_KITVS)
+    if (b == KB_COMP) return c == 1u ? q->snd : 0u;   /* (1.27.36, no HYB_DRCOMP: SENDS: SEND) */
+#endif
+#ifdef HYB_KITVS
+    if (b == KB_VOICE) return q->snd;    /* (1.31.0: VOICE K4 the SEND; BUS's K4 empty) */
+    return c == 4u ? 0u : kit_bus_val(c - 1u);
+#elif defined(HYB_KITFX)
+    if (b == KB_VOICE) return kv.ask;    /* (1.30.8: VOICE K4 RESET) */
+    return c == 4u ? q->snd : kit_bus_val(c - 1u);   /* (LEVEL, DRIVE, AMOUNT; 1.30.8 SEND) */
+#else
+    return c == 4u ? kv.ask : kit_bus_val(c - 1u);   /* (LEVEL, DRIVE, AMOUNT 1.27.1; RESET) */
+#endif
 }
-static UI_LATE uint32_t kit_sig(uint32_t w)      /* what part w shows (never 0) */
+static UI_LATE uint32_t kit_sig(uint32_t w)      /* what part w shows (never 0; 1.27.4: the tabs' 0 in STACK, the
+                                                 * second row's 0 in TABS: not drawn) */
 {
-    const uint32_t b = kit_blk(w), on = b == kv.blk, g = 1u | on << 1 | b << 2 | (uint32_t)sqv.ins << 4;
-    return w % 5u == 0u ? g : g | kit_val(w) << 8;
+    const uint32_t b = kit_blk(w), on = b == kv.blk, g = 1u | on << 1 | b << 2 | (uint32_t)sqv.ins << 5;
+    if (w == 10u || (w >= 5u && bv_tabs())) return w == 10u && bv_tabs() ? 1u | (uint32_t)kv.blk << 2 : 0u;
+    return b == KB_N ? 2u : w % 5u == 0u ? g : g | kit_val(w) << 12;
 }
-static UI_LATE void kit_place(uint32_t w, int32_t *x, int32_t *y, int32_t *wd)   /* part w's place (UI_ROW_H high) */
+static UI_LATE void kit_place(uint32_t w, int32_t *x, int32_t *y, int32_t *wd)   /* part w's place */
 {
     const uint32_t c = w % 5u;
     *y = w < 5u ? 0 : UI_ROW1_Y - UI_ROW0_Y;
@@ -2629,19 +3248,21 @@ static UI_LATE void kit_tag(uint32_t w)          /* a row's left part: the frame
                                                  * labels; the instrument: the strip) */
 {
     const int on = kit_blk(w) == kv.blk;
-    const int32_t H = UI_ROW_H;
+    const int32_t H = bl_g->h;
     const uint16_t bg = on ? mix565(U_BG, u_acc, 28u) : U_ROWOFF;
     u_frame(0, 0, KIT_TAG_W + 1, H, on ? u_acc : U_BORDER, bg);
 }
+#ifdef APP_HOST_CMD
+static struct { char l[8], v[12]; } host_kc[KIT_NPART];   /* (1.26.5, the host: the kit's columns as last drawn) */
+#endif
 static UI_LATE void kit_col(uint32_t w)          /* a knob's column: its knob, label and value */
 {
     const uint32_t ins = sqv.ins, sw = DR_SWEPT(ins), v = kit_val(w), b = kit_blk(w), c = w % 5u;
-    const int32_t H = UI_ROW_H;
+    const int32_t H = bl_g->h;
     int32_t x, y, wd, cx;
     uint32_t mx = DR_KN;
     int on = b == kv.blk, bi = 1;
     const char *lb;
-    const felucca_font_t *f;
     uint16_t bg, bd, vc;
     char s[12];
     kit_place(w, &x, &y, &wd);
@@ -2652,25 +3273,56 @@ static UI_LATE void kit_col(uint32_t w)          /* a knob's column: its knob, l
     cv_rect(0, H - 1, wd, 1, bd);
     if (c == 4u) cv_rect(wd - 1, 0, 1, H, bd);
     s[0] = 0;
-    if (b == KB_BUS && c < 4u) {         /* (the drums' bus: LEVEL as the drum sequencer's, DRIVE, COMP; K4 the
-                                          * instrument's RESET, 0.88) */
-        lb = c == 1u ? "LEVEL" : c == 2u ? "DRIVE" : "COMP";
-        mx = c == 1u ? DR_LMAX : c == 2u ? DV_N - 1u : DC_N - 1u;
-        bi = 0;
-        kit_bus_text(c - 1u, s);
-    } else if ((b == KB_SOUND && c == 1u) || (b == KB_VOICE && c == 4u)) {   /* (LEVEL; SEND 0.88: into part A's
-                                          * delay / reverb) */
-        lb = b == KB_SOUND ? "LEVEL" : "SEND";
+#ifdef HYB_KITVS
+    if ((b == KB_BUS && c == 4u) || (b == KB_VOICE && c == 1u && ins == DR_BD)) {   /* (1.31.0: BUS's K4 empty; the BD's
+                                          * VOICE K1) */
+#else
+    if ((b == KB_COMP && c > KB_SNK) || (b == KB_VOICE && (KIT_VK4E || (c == 1u && ins == DR_BD)))) {   /* (1.27.2: SENDS' K3,
+                                          * K4 and VOICE's K4: empty; 1.27.4 the BD's VOICE K1, its SWEEP on SOUND K4) */
+#endif
+#ifdef APP_HOST_CMD
+        host_kc[w].l[0] = host_kc[w].v[0] = 0;
+#endif
+        return;
+    }
+#ifdef HYB_KITVS
+    if ((b == KB_SOUND && c == 1u) || (b == KB_VOICE && c == 4u)) {   /* (LEVEL; 1.31.0 VOICE's K4 SEND) */
+#else
+    if (b == KB_COMP || (b == KB_SOUND && c == 1u) || (KIT_BSND && b == KB_BUS && c == 4u)) {   /* (LEVEL; SENDS
+                                          * 1.27.2: SEND, 0.88, into part A's delay / reverb; 1.30.8 BUS K4 too;
+                                          * reverb; C SEND, 1.27.1, the instrument's share into DRUM COMP, the rest dry) */
+#endif
+        lb = b == KB_SOUND ? "LEVEL" : c == 1u || c == 4u ? "SEND" : "C SEND";
         mx = 127u;
         bi = 0;
         put_sint(s, (int32_t)v, 0);
-    }
-    else if (c == 2u - (b == KB_VOICE)) {   /* (TUNE, TONE: -12 .. +12) */
-        lb = b == KB_SOUND ? "TUNE" : sw ? "SWEEP" : "TONE";
+#ifdef HYB_DRCOMP
+    } else if ((b == KB_BUS && c < 4u) || b == KB_BCOMP) {
+#else
+    } else if (b == KB_BUS && c < 4u) {
+#endif   /* (the drums' bus: LEVEL as the drum sequencer's, DRIVE,
+                                          * AMOUNT (1.27.1); K4 the instrument's RESET, 0.88. 1.27.1, BUS COMP: COMP,
+                                          * THRESH, REL, RETURN) */
+#ifdef HYB_DRCOMP
+        static const char *const L[KIT_NBUS] = {"LEVEL", "DRIVE", "AMOUNT", "COMP", "THRESH", "REL", "RETURN"};
+        static const uint8_t M[KIT_NBUS] = {DR_LMAX, DV_NL - 1u, DX_AMAX, DC_N - 1u, DX_TMAX, DX_RMAX, 127u};
+        const uint32_t x = b == KB_BUS ? c - 1u : c + 2u;
+#else
+        static const char *const L[KIT_NBUS] = {"LEVEL", "DRIVE", "AMOUNT"};
+        static const uint8_t M[KIT_NBUS] = {DR_LMAX, DV_NL - 1u, DX_AMAX};
+        const uint32_t x = c - 1u;
+#endif
+        lb = L[x];
+        mx = M[x];
+        bi = 0;
+        kit_bus_text(x, s);
+    } else if (c == 2u - (b == KB_VOICE) || (b == KB_SOUND && c == 4u && ins == DR_BD)) {   /* (TUNE, TONE: -12 ..
+                                          * +12; the BD's SWEEP on SOUND K4, 1.27.4) */
+        lb = b == KB_SOUND && c == 2u ? "TUNE" : sw ? "SWEEP" : "TONE";
         if (v != DR_K0) put_sint(s, (int32_t)v - (int32_t)DR_K0, 1); else text_cat(s, "0");
     } else if (b == KB_SOUND && c == 3u) {   /* (DECAY: the factor in %) */
         lb = "DECAY";
-        put_sint(s, (int32_t)(100.f * DR_SEMI[v] * DR_SEMI[v] + 0.5f), 0);
+        put_sint(s, (int32_t)(100.f * dr_decf(ins, v) + 0.5f), 0);
         text_cat(s, "%");
     } else if (b == KB_SOUND) {          /* (ATTACK: 2 ms a step; CLICK: 4 % a step) */
         lb = sw ? "CLICK" : "ATTACK";
@@ -2681,39 +3333,71 @@ static UI_LATE void kit_col(uint32_t w)          /* a knob's column: its knob, l
     } else if (c == 2u) {                /* (MODEL: BD SD and the toms; the hats with their sample's table: SYN the
                                           * synthesized, SMP the sample, 0.98; the others have one voice) */
         lb = "MODEL";
-        mx = 1u;
+        mx = kit_mn(ins) - 1u;           /* (1.27.34: the added models) */
         bi = 0;
-        if (ins <= DR_HT) text_cat(s, v ? "909" : "808");
-        else if (KIT_MODEL(ins)) text_cat(s, v ? "SMP" : "SYN");
+        if (KIT_MODEL(ins)) text_cat(s, kit_mname(ins));
         else { text_cat(s, "--"); on = 0; }
+#ifdef HYB_KITVS
+    } else {                             /* (PAN: C, L n, R n) */
+#else
     } else if (c == 3u) {                /* (PAN: C, L n, R n) */
+#endif
         lb = "PAN";
         mx = 2u * DR_KPAN;
         text_cat(s, v == DR_KPAN ? "C" : v < DR_KPAN ? "L" : "R");
         if (v != DR_KPAN) put_sint(s + 1, v < DR_KPAN ? DR_KPAN - (int32_t)v : (int32_t)v - DR_KPAN, 0);
-    } else {                             /* (RESET: turned, REC? for SQ_CLR_MS; REC resets) */
+    }
+#ifndef HYB_KITVS
+    else {                               /* (RESET: turned, REC? for SQ_CLR_MS; REC resets) */
         lb = "RESET";
         mx = 1u;
         bi = 0;
         text_cat(s, v ? "REC?" : "--");
     }
+#endif
+#ifdef APP_HOST_CMD
+    snprintf(host_kc[w].l, sizeof host_kc[0].l, "%s", lb);   /* (1.26.5: the column as drawn, hostcmd.c "rdf") */
+    snprintf(host_kc[w].v, sizeof host_kc[0].v, "%s", s);
+#endif
     cx = UI_COL_C;
-    f = text_w(&FONT_L, s) <= UI_VAL_W ? &FONT_L : &FONT_M;
-    vc = b == KB_BUS && c == 4u && v ? u_acc : on ? U_VALON : RGB(176, 176, 182);
-    u_col_knob(cx, H, (float)(v > mx ? mx : v) / (float)mx, bi, on, lb, s, f, vc);
+    if (text_w(&FONT_M, lb) > UI_COL_W - 6) {   /* (1.27.4: the menus' label font, FONT_M: a long label short, as the
+                                          * menus' p_short; the reader says the whole word, rd_kitk; 1.30.9 MODEL
+                                          * too: 1.30.7 ran into TONE, 1.30.8 cut at its left) */
+        static const char *const KL[][2] = {{"DECAY", "DCY"}, {"SWEEP", "SWP"}, {"AMOUNT", "AMT"},
+#ifndef HYB_KITVS
+                                            {"RESET", "RST"},
+#endif
+                                            {"DRIVE", "DRV"}, {"ATTACK", "ATK"}, {"CLICK", "CLK"}, {"MODEL", "MDL"},
+#ifdef HYB_DRCOMP
+                                            {"C SEND", "CSND"}, {"THRESH", "THR"}, {"RETURN", "RET"}
+#endif
+        };
+        uint32_t k;
+        for (k = 0; k < sizeof KL / sizeof KL[0]; k++)
+            if (text_eq(lb, KL[k][0])) { lb = KL[k][1]; break; }
+    }
+    vc = b == KIT_RSTB && c == 4u && v ? u_acc : on ? U_VALON : RGB(176, 176, 182);   /* (RESET asked: lit) */
+    bl_col_draw(cx, (float)(v > mx ? mx : v) / (float)mx, bi, on, lb, s, text_w(&FONT_L, s) <= UI_VAL_W, vc);   /* (1.27.4:
+                                          * the menus' column; up to 1.27.3 u_col_knob) */
     (void)y;
 }
 static UI_LATE void kit_part_body(int32_t h)
 {
     (void)h;
+    if (kit_blk(sqv.what) == KB_N) return;   /* (STACK past the group's last block: the row empty) */
     if (sqv.what % 5u == 0u) kit_tag(sqv.what); else kit_col(sqv.what);
 }
 static UI_LATE void kit_part(uint32_t w)         /* one part alone, in a canvas of its size, in bands */
 {
     int32_t x, y, wd;
+    if (w == 10u) {                      /* (TABS: the group's names under the lit block, the menus' row) */
+        tb_draw();
+        return;
+    }
+    bl_set(w < 5u);
     kit_place(w, &x, &y, &wd);
     sqv.what = (uint8_t)w;
-    part_bands(x, y, wd, UI_ROW_H, kit_part_body);
+    part_bands(x, y, wd, bl_g->h, kit_part_body);
 }
 static UI_LATE void kit_draw(int all)            /* the page: all of it, or the parts that changed */
 {
@@ -2723,7 +3407,7 @@ static UI_LATE void kit_draw(int all)            /* the page: all of it, or the 
         for (i = 0; i < KIT_NPART; i++) SQ_PART[i] = 0;
     }
     for (i = 0; i < KIT_NPART; i++)
-        if ((g = kit_sig(i)) != SQ_PART[i]) { SQ_PART[i] = g; kit_part(i); }
+        if ((g = kit_sig(i)) != SQ_PART[i]) { SQ_PART[i] = g; if (g) kit_part(i); }
 }
 #ifdef HYB_MULTI
 /* (1.18C10) the pattern launcher's page (app.c ln_*): LN_SHOW rows in the big font, the row
@@ -2736,8 +3420,10 @@ static UI_LATE void kit_draw(int all)            /* the page: all of it, or the 
 #define LN_BUDGET 4u                     /* the cells drawn a frame at most (each its own blit; the scan runs in the TIMER5 interrupt, so the draw never blocks it) */
 #define LN_RH 28                         /* a row's height (LN_SHOW of them, then the knobs) */
 #define LN_KY (LN_RH * (int32_t)LN_SHOW + 1)   /* the knobs' strip */
-#define LN_X0 28                         /* the first pattern column; each LN_CW wide, then the mode's */
-#define LN_CW 50
+#define LN_X0 40                         /* the first pattern column; each LN_CW wide, then the mode's (1.27.35, the
+                                          * owner's decision: 40 / 44 / 60; up to 1.27.34 28 / 50 / 54: the row number
+                                          * now in FONT_L as the patterns, "16" 32 px; "REP" 49 px fits the mode's) */
+#define LN_CW 44
 #define LN_XM (LN_X0 + 3 * LN_CW)
 static const char *const LN_MNAME[LN_NMODE] = {"NO", "REP", "1x", "2x", "4x", "8x"};
 #define LN_NSG (LN_SHOW * 5u + 5u)       /* the cells, the knobs, then the tempo and the battery */
@@ -2768,12 +3454,22 @@ static UI_LATE void ln_rim(int32_t x, int32_t y, int32_t w, int32_t h, int32_t t
     cv_rect(x, y, t, h, c);
     cv_rect(x + w - t, y, t, h, c);
 }
-static UI_LATE void ln_big(int32_t x, int32_t w, const char *s, uint16_t c)   /* s centred in a cell, the big font
-                                          * where it fits */
+static UI_LATE void ln_ink(int32_t x, int32_t w, int32_t h, const felucca_font_t *f, const char *s, uint16_t c)   /* s
+                                          * centred by its ink in the box x, 0, w, h: across by its inked width, down
+                                          * by its first glyph's inked rows (digits and capitals alike: FONT_L rows
+                                          * 4 .. 24, 21; FONT_M 3 .. 18, 16; "-" its own). 1.27.35: up to 1.27.34 the
+                                          * font's line height (the digits 3 px from a cell's top, 7 from its bottom) */
 {
-    const felucca_font_t *f = text_w(&FONT_L, s) <= w - 4 ? &FONT_L : &FONT_M;
-    cv_text(x + (w - text_w(f, s)) / 2, f == &FONT_L ? LN_RH - 2 - 32 + 2 : LN_RH - 2 - 24 - 2, f, s, c);
+    int32_t l, t, n;
+    const int32_t iw = ink_w(f, s, &l);
+    ink_rows(f, (uint8_t)s[0], &t, &n);
+    cv_text(x + (w - iw) / 2 - l, (h - n) / 2 - t, f, s, c);
 }
+#define ln_big(x, w, s, c) ln_ink(x, w, LN_RH, &FONT_L, s, c)   /* (a cell's text: FONT_L in every row, the row
+                                          * selected's too; the digits' ink rows 3 .. 23 of the row's 28) */
+#ifdef APP_HOST_CMD
+static char host_lnc[LN_SHOW][5][16];    /* (1.26.5, the host: the launcher's cells as last drawn, a row shown each) */
+#endif
 static UI_LATE void ln_cell(int32_t h)   /* the cell ln_dw, ln_dc of the table (canvas: the cell alone; the band callback gets the height, the width is the column's) */
 {
     int32_t wd, x0;
@@ -2787,19 +3483,26 @@ static UI_LATE void ln_cell(int32_t h)   /* the cell ln_dw, ln_dc of the table (
     s[0] = 0;
     if (c == 0u) {
         put_sint(s, (int32_t)r + 1, 0);
-        cv_text((wd - text_w(&FONT_M, s)) / 2, H - 26, &FONT_M, s, ln_dw ? U_DIMTXT : U_TEXT);
+        ln_big(0, wd, s, ln_dw ? U_DIMTXT : U_TEXT);   /* (1.27.35: FONT_L as the patterns; FONT_M up to 1.27.34) */
     } else if (c < 4u) {                 /* (the part's colour filled, none grey) */
-        const uint32_t q = c - 1u, v = set.ln[r][q], mo = q == 1u && SQ_BMO, mu = ln_mute >> q & 1u;
+        const uint32_t q = c - 1u, mo = q == 1u && SQ_BMO, v = mo && SQ_BHID ? 0u : set.ln[r][q], mu = ln_mute >> q & 1u;   /* (1.27.11:
+                                          * plain SINGLE, SEQ B's column empty) */
         cv_rect(2, 1, wd - 4, H, !v && !mu ? RGB(44, 44, 49) : mu ? RGB(178, 178, 184)
                                  : mo ? U_THEMES[U_TH_GREY].lcdrim : U_THEMES[q].acc);   /* (1.18C21: muted: light grey;
                                           * 1.19.3: SEQ B MIDI only in SINGLE, a mid grey) */
         if (v) put_sint(s, (int32_t)v, 0); else text_cat(s, "-");
+#ifdef APP_HOST_CMD
+        snprintf(host_lnc[ln_dw][c], sizeof host_lnc[0][0], "%s%s", s, mu ? "(mute)" : "");   /* (1.26.5, "rdf") */
+#endif
         ln_big(2, wd - 4, s, mu ? RGB(36, 36, 40) : !v ? U_DIMTXT : mo ? U_THEMES[U_TH_GREY].valon : U_THEMES[q].onacc);
     } else {
         const uint32_t m = set.ln[r][3] < LN_NMODE ? set.ln[r][3] : 0u;
         cv_rect(2, 1, wd - 4, H, ln.play == r + 1u ? RGB(110, 190, 255) : RGB(58, 58, 64));   /* (the row playing: light blue, black text) */
         if (ln.next == r + 1u && ln.next != ln.play) ln_rim(2, 1, wd - 4, H, 2, RGB(60, 220, 90));
         ln_big(2, wd - 4, LN_MNAME[m], ln.play == r + 1u ? RGB(0, 0, 0) : m == LN_NO ? U_DIMTXT : U_TEXT);
+#ifdef APP_HOST_CMD
+        snprintf(host_lnc[ln_dw][4], sizeof host_lnc[0][0], "%s", LN_MNAME[m]);
+#endif
     }
     if (!ln_dw) {                        /* (the row selected: framed, its edges in the cells) */
         cv_rect(0, 0, wd, 2, U_TEXT);
@@ -2815,9 +3518,12 @@ static UI_LATE void ln_knob1(int32_t h)  /* part ln_dc's volume as a knob (muted
     const u_theme_t *t = u_th;
     if (LN_EP == c) cv_rect(0, 0, LN_CW, h, U_THEMES[c].lcdglow);   /* (1.18C21: the part edited: its colour half lit behind) */
     u_th = &U_THEMES[c];                 /* (its arc in the part's colour) */
-    if (c == 1u && SQ_BMO)               /* (1.19.3: SEQ B MIDI only in SINGLE: "MIDI" for part B's volume) */
-        cv_text((LN_CW - text_w(&FONT_M, "MIDI")) / 2, (h - FONT_M.h) / 2, &FONT_M, "MIDI",
-                ln_mute >> 1 & 1u ? U_DIMTXT : U_THEMES[U_TH_GREY].valon);
+    if (c == 1u && SQ_BMO) {             /* (1.19.3: SEQ B MIDI only in SINGLE: "MIDI" for part B's volume; 1.27.11: plain
+                                          * SINGLE "OFF") */
+        const char *const w = SQ_BHID ? "OFF" : "MIDI";
+        ln_ink(0, LN_CW, h, &FONT_M, w, ln_mute >> 1 & 1u ? U_DIMTXT : U_THEMES[U_TH_GREY].valon);   /* ("MIDI"
+                                          * 39 px of 44) */
+    }
     else knob((LN_CW - 26) / 2, 2, (float)v / (float)mx, 0, !(ln_mute >> c & 1u), 26);
     u_th = t;
     if (ln.keys >> c & 1u) ln_rim(0, 0, LN_CW, h, 2, U_TEXT);
@@ -2826,15 +3532,17 @@ static UI_LATE uint32_t ln_bpm(void)     /* the tempo as the transport runs it: 
 {
     return tp_show();                    /* (1.19.59: app.c tp_show, the clock's held against its jitter) */
 }
-static UI_LATE void ln_tempo(int32_t h)  /* the tempo, left of the knobs under the row numbers: the biggest font that fits the column */
+static UI_LATE void ln_tempo(int32_t h)  /* the tempo, left of the knobs under the row numbers: FONT_M (1.27.35: three
+                                          * digits 36 px of the column's 40; tp_show gives 999 at most, an external
+                                          * clock's too), a smaller font only if it did not fit; centred by its ink */
 {
-    const felucca_font_t *f = &FONT_L, *const F[4] = {&FONT_M, &FONT_B, &FONT_S, &FONT_XS};
+    const felucca_font_t *f = &FONT_M, *const F[3] = {&FONT_B, &FONT_S, &FONT_XS};
     char s[8];
     uint32_t i;
     s[0] = 0;
     put_sint(s, (int32_t)ln_bpm(), 0);
-    for (i = 0; i < 4u && text_w(f, s) > LN_X0 - 2; i++) f = F[i];
-    cv_text((LN_X0 - text_w(f, s)) / 2, (h - f->h) / 2, f, s, U_DIMTXT);
+    for (i = 0; i < 3u && text_w(f, s) > LN_X0 - 2; i++) f = F[i];
+    ln_ink(0, LN_X0, h, f, s, U_DIMTXT);
 }
 /* the battery under the mode column: an outline with a tip at its right, filled from the left by the charge (green over
  * 40 %, yellow 15-40 %, red under 15 %); not read yet: the outline only. plat_battery's levels 0..3 are bars of the
@@ -2843,14 +3551,16 @@ static UI_LATE void ln_tempo(int32_t h)  /* the tempo, left of the knobs under t
 static UI_LATE void ln_batt(int32_t h)
 {
     const int b = (int)(ln_sg[LN_SHOW * 5u + 4u] & 0xFFu) - 2;   /* (the signature's level: -1 .. 4) */
-    const int32_t bx = 3, by = 5, bw = 46, bh = h - 10, iw = bw - 6;
+    const int32_t bw = 46, bh = 13, bx = (232 - LN_XM - bw - 3) / 2, by = (h - bh) / 2, iw = bw - 6;   /* (1.27.35: 13 rows
+                                          * high, h - 10 = 20 up to 1.27.34; the outline 2, a row free, the fill 7;
+                                          * with its 3-px tip centred in the column) */
     const uint16_t grey = RGB(190, 190, 196), col = b >= 2 ? RGB(70, 200, 95) : b == 1 ? RGB(235, 180, 30) : RGB(230, 60, 45);
     const int32_t w = b < 0 ? 0 : b > 3 ? iw : iw * (b == 0 ? 10 : b == 1 ? 35 : b == 2 ? 65 : 100) / 100;
     cv_rect(bx, by, bw, 2, grey);
     cv_rect(bx, by + bh - 2, bw, 2, grey);
     cv_rect(bx, by, 2, bh, grey);
     cv_rect(bx + bw - 2, by, 2, bh, grey);
-    cv_rect(bx + bw, by + 6, 3, bh - 12, grey);
+    cv_rect(bx + bw, by + 4, 3, bh - 8, grey);
     if (w > 0) cv_rect(bx + 3, by + 3, w, bh - 6, col);
 }
 static UI_LATE void ln_draw(int all)     /* the page: all of it, or the cells that changed (1.18C11: each alone) */
@@ -2935,6 +3645,11 @@ static UI_LATE void ls_head(int32_t h)
     cv_text(230 - text_w(&FONT_T, "SELECT DOWN: ROWS"), 6, &FONT_T, "SELECT DOWN: ROWS", U_DIMTXT);
     cv_rect(0, LS_HH - 1, 232, 1, RGB(58, 58, 64));
 }
+#ifdef APP_HOST_CMD
+static char host_lss[LS_SLOTS][3][24];   /* (1.26.5, the host: each set's row as last drawn: A's line, B's, the rows; or
+                                          * "EMPTY") */
+static char host_lsa[32];                /* (the strip over the knobs: the question or "REC: DO IT", the action) */
+#endif
 static UI_LATE void ls_slot(int32_t h)   /* slot ls_dw's row */
 {
     const uint32_t k = ls_dw, on = k == lset.slot, full = lset.full >> k & 1u;
@@ -2943,7 +3658,7 @@ static UI_LATE void ls_slot(int32_t h)   /* slot ls_dw's row */
     (void)h;
     s[0] = 0;
     put_sint(s, (int32_t)k + 1, 0);
-    cv_text((LN_X0 - text_w(&FONT_M, s)) / 2, LS_RH - 2 - 26, &FONT_M, s, on ? U_TEXT : U_DIMTXT);
+    ln_ink(0, LN_X0, LS_RH, &FONT_M, s, on ? U_TEXT : U_DIMTXT);   /* (1.27.35: centred by its ink) */
     if (full && ls_read(k, &r)) {
         uint32_t q, i, n = 0;
         for (q = 0; q < 2u; q++) {
@@ -2956,14 +3671,24 @@ static UI_LATE void ls_slot(int32_t h)   /* slot ls_dw's row */
             while (m > 7 && s[m - 1] == ' ') m--;
             s[m] = 0;
             cv_text(LN_X0 + 4, 2 + (int32_t)q * 12, &FONT_T, s, U_THEMES[q].acc);
+#ifdef APP_HOST_CMD
+            snprintf(host_lss[k][q], sizeof host_lss[0][0], "%s", s);   /* (1.26.5, "rdf") */
+#endif
         }
         for (i = 0; i < LN_ROWS; i++) n += r.ln[i][3] != 0u || (r.ln[i][0] | r.ln[i][1] | r.ln[i][2]);
         s[0] = 0;
         put_sint(s, (int32_t)n, 0);
         text_cat(s, n == 1u ? " ROW" : " ROWS");
         cv_text(228 - text_w(&FONT_T, s), 8, &FONT_T, s, U_DIMTXT);
-    } else
+#ifdef APP_HOST_CMD
+        snprintf(host_lss[k][2], sizeof host_lss[0][0], "%s", s);
+#endif
+    } else {
         cv_text(LN_X0 + 4, 6, &FONT_XS, "EMPTY", U_DIMTXT);
+#ifdef APP_HOST_CMD
+        snprintf(host_lss[k][0], sizeof host_lss[0][0], "EMPTY"); host_lss[k][1][0] = host_lss[k][2][0] = 0;
+#endif
+    }
     if (on) ln_rim(0, 0, 232, LS_RH, 2, lset.ask && lset.ask != LS_CLEAR + 1u ? RGB(255, 60, 40) : U_TEXT);   /* (the slot
                                           * asked about: red) */
 }
@@ -2984,6 +3709,10 @@ static UI_LATE void ls_strip(int32_t h)  /* the knobs' strip: K1 the slot, the h
         cv_text(LN_X0 + LN_CW + 2, 10, &FONT_T, "REC: DO IT", U_DIMTXT);
     cv_rect(LN_XM + 2, 1, 232 - LN_XM - 4, h - 2 < 30 ? h - 2 : 30, RGB(58, 58, 64));
     cv_text(LN_XM + (232 - LN_XM - text_w(&FONT_S, a)) / 2, 8, &FONT_S, a, U_TEXT);
+#ifdef APP_HOST_CMD
+    snprintf(host_lsa, sizeof host_lsa, "%s|%s", lset.ask ? (lset.ask == LS_SAVE + 1u ? "OVERWRITE?" : lset.ask == LS_DEL + 1u
+             ? "DELETE?" : "CLEAR ROWS?") : "REC: DO IT", a);   /* (1.26.5, "rdf") */
+#endif
 }
 static UI_LATE void ls_draw(int all)     /* the sets' page: all of it, or the parts that changed */
 {

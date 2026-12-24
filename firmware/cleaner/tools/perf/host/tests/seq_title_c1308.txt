@@ -1,0 +1,136 @@
+# requires: nofactory noseqtitle
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.8 (the owner's wishes after 1.30.7): (1) the arp sequencer's title while live recording "LIVE REC" ("LIVE REC A"
+# / "LIVE REC B" with two parts, SEQ B's MIDI-only page in SINGLE "LIVE REC B"; 1.30.7 "ARP LIVE", "ARP B LIVE", "B MIDI
+# LIVE"), STEP RECORD's "STEP REC" (1.30.7 "STEP RECORD"), its message "Step REC ON / OFF" (1.30.7 "Step record");
+# (2) no "STOP" in the strip's value while stopped ("P1 1x"; 1.30.7 "P1 STOP 1x"), running "P1 PLAY 1x" and
+# PRECOUNT's "P1 COUNT 1.1" as before; the drums' page likewise ("P1 1x BD"); the reader still says STOP (rd_state)
+# (1.31.3, HYB_PCTITLE: counting in the strip reads "PRECOUNT" and the count alone; up to 1.31.2 "LIVE REC  P1 COUNT 1.1" / "DRUM REC  P1 COUNT 1.1")
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+echo == 2. stopped: no STOP; running: PLAY
+lcdis ARP_SEQ P1_1x
+press PLAY
+release PLAY
+wait 300
+lcdis ARP_SEQ P1_PLAY_1x
+press PLAY
+release PLAY
+wait 300
+lcdis ARP_SEQ P1_1x
+echo == 1. live recording: LIVE REC (stopped, running)
+tap REC
+wait 300
+said Record ON
+lcdis LIVE_REC P1_1x
+press PLAY
+release PLAY
+wait 300
+lcdis LIVE_REC P1_PLAY_1x
+echo (stopped: RECORD ends with the run, as before)
+press PLAY
+release PLAY
+wait 300
+lcdis ARP_SEQ P1_1x
+echo == 1. STEP RECORD: STEP REC, its message
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+said Step REC ON
+lcdis STEP_REC C4
+tap REC
+wait 300
+said Step REC OFF
+lcdis ARP_SEQ P1_1x
+echo == 2. the drums' page: no STOP either
+tap SEQ
+wait 300
+viewis 11
+lcdis DRUM_SEQ P1_1x_BD
+press PLAY
+release PLAY
+wait 300
+lcdis DRUM_SEQ P1_PLAY_1x_BD
+press PLAY
+release PLAY
+wait 300
+echo == 2. PRECOUNT 1 BAR: the count as before
+tap GLO
+wait 200
+glopos SEQ
+tap REC
+wait 200
+glopos PRECOUNT
+tap REC
+wait 200
+turn SELECT 1
+wait 100
+tap REC
+wait 200
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+viewis 10
+echo (SHIFT + REC: LIVE again, REC alone would be STEP RECORD, the mode used last)
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+press PLAY
+release PLAY
+wait 100
+lcdis PRECOUNT 1.1
+press PLAY
+release PLAY
+wait 300
+echo == 1. two parts (LAYER): LIVE REC A, LIVE REC B
+mxmode 1
+wait 300
+tap HOME
+wait 300
+sqshow 0
+wait 300
+lcdis ARP_SEQ_A P1_1x
+tap REC
+wait 300
+lcdis LIVE_REC_A P1_1x
+tap REC
+wait 300
+sqshow 1
+wait 300
+lcdis ARP_SEQ_B NONE
+spin K3 1
+wait 1800
+lcdis ARP_SEQ_B P2_1x
+tap REC
+wait 300
+lcdis LIVE_REC_B P2_1x
+tap REC
+wait 300
+echo == 1. SINGLE (HYB_MIDIPART 0; else SINGLE+MIDI): SEQ B's MIDI-only page, LIVE REC B (1.30.7 B MIDI LIVE)
+tap HOME
+wait 300
+mxmode seqb
+wait 200
+sqshow 1
+wait 300
+lcdis B_MIDI_ONLY P2_1x
+tap REC
+wait 300
+lcdis LIVE_REC_B P2_1x
+tap REC
+wait 300
+tap HOME
+wait 300

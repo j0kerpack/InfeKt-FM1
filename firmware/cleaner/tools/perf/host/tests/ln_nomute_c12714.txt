@@ -1,0 +1,92 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.14 (the owner's finding): the launcher playing with the drums muted named them ("DRUMS MUTED", mute_hint_run)
+# again at every row start where the drums began to run (a row without drums before one with them), whatever page
+# was edited. Now no sequencer's start names a muted part (the start hint is gone: app_frame); the part keys' MUTE
+# itself as before; a key played on a muted part still names it (mute_hint, the user's own action)
+wait 1500
+listen
+lncyc 1
+mxmode 1
+lnset 1 1 0 0
+lnmd 1 1
+lnset 2 1 0 1
+lnmd 2 1
+lnset 3 1 0 1
+lnmd 3 1
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+viewis 13
+echo == SYNTH 1 and the drums muted (their keys tapped), the launcher run from row 1
+tapkey w0
+wait 100
+tapkey w2
+wait 100
+lnvol 5
+tap PLAY
+wait 300
+lnis 1
+tap HOME
+wait 300
+viewis 0
+said HOME
+echo == rows 2, 3, 1, 2, 3, .. (the drums start at each row 2): never named
+wait 1000
+mutehintis none
+wait 1000
+mutehintis none
+wait 1000
+mutehintis none
+wait 1000
+mutehintis none
+unsaid MUTED
+echo == a key played on HOME names SYNTH 1 (the user's own action, as before)
+key w3 down
+wait 100
+mutehintis A_MUTED 0
+said A MUTED
+key w3 up
+wait 1700
+mutehintis none
+echo == editing SYNTH 1's sequencer meanwhile: neither
+tap SEQ
+wait 300
+viewis 13
+tap SEQ
+wait 300
+viewis 11
+tap SEQ
+wait 300
+viewis 10
+wait 1500
+mutehintis none
+wait 1500
+mutehintis none
+unsaid DRUMS MUTED
+echo == the launcher's page: the DRUMS key's tap unmutes and mutes as before
+lnopen
+wait 300
+viewis 13
+tapkey w2
+wait 100
+lnvol 1
+tapkey w2
+wait 100
+lnvol 5
+wait 2000
+mutehintis none
+unsaid DRUMS MUTED
+echo == stopped (SHIFT + SEQ)
+press OCT-
+wait 600
+tap SEQ
+wait 700
+release OCT-
+wait 300
+viewis 13
+lnis 0

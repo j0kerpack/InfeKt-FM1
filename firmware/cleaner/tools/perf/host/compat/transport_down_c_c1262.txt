@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.2's downgrade check, part C (on 1.26.2's host simulator again): the store as the older firmware left it (part
+# B's dump): TRANSPORT still OFF (the byte kept), CLK LOCK OFF, a START starts nothing
+stload tr_down_b.bin
+reboot
+wait 1500
+listen
+tris OFF OFF
+clklis OFF
+rtoclr
+xm 120
+wait 1000
+qrun 0 0
+qrun 2 0
+rtois -
+xbpmis 119.5 120.5
+xm stop
+wait 300

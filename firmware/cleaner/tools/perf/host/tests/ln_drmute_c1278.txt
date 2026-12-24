@@ -1,0 +1,241 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.8 (the owner's device finding on 1.27.7): the launcher's DRUMS MUTE at once. The part keys read every pass
+# (until 1.27.7 only every 16 ms, app_frame), the drums' level led over one block (dr_gx), muted: no step struck
+# (dr_imx), every voice ended (nothing rendered). A pattern of long kicks and open hats, DRUM COMP and DRIVE on, the
+# synth parts muted. The key released 150 ms after its press: silent 7 ms later (1.27.7: 20 ms in this phase)
+wait 1500
+seqlast 2
+tap SEQ
+wait 300
+drput 0 1 0
+drput 0 2 0
+drput 0 3 0
+drput 0 4 0
+drput 0 5 0
+drput 0 6 0
+drput 0 7 0
+drput 0 8 0
+drput 0 9 0
+drput 0 10 0
+drput 0 11 0
+drput 0 12 0
+drput 0 13 0
+drput 0 14 0
+drput 0 15 0
+drput 0 16 0
+drput 1 1 0
+drput 1 2 0
+drput 1 3 0
+drput 1 4 0
+drput 1 5 0
+drput 1 6 0
+drput 1 7 0
+drput 1 8 0
+drput 1 9 0
+drput 1 10 0
+drput 1 11 0
+drput 1 12 0
+drput 1 13 0
+drput 1 14 0
+drput 1 15 0
+drput 1 16 0
+drput 2 1 0
+drput 2 2 0
+drput 2 3 0
+drput 2 4 0
+drput 2 5 0
+drput 2 6 0
+drput 2 7 0
+drput 2 8 0
+drput 2 9 0
+drput 2 10 0
+drput 2 11 0
+drput 2 12 0
+drput 2 13 0
+drput 2 14 0
+drput 2 15 0
+drput 2 16 0
+drput 3 1 0
+drput 3 2 0
+drput 3 3 0
+drput 3 4 0
+drput 3 5 0
+drput 3 6 0
+drput 3 7 0
+drput 3 8 0
+drput 3 9 0
+drput 3 10 0
+drput 3 11 0
+drput 3 12 0
+drput 3 13 0
+drput 3 14 0
+drput 3 15 0
+drput 3 16 0
+drput 4 1 0
+drput 4 2 0
+drput 4 3 0
+drput 4 4 0
+drput 4 5 0
+drput 4 6 0
+drput 4 7 0
+drput 4 8 0
+drput 4 9 0
+drput 4 10 0
+drput 4 11 0
+drput 4 12 0
+drput 4 13 0
+drput 4 14 0
+drput 4 15 0
+drput 4 16 0
+drput 5 1 0
+drput 5 2 0
+drput 5 3 0
+drput 5 4 0
+drput 5 5 0
+drput 5 6 0
+drput 5 7 0
+drput 5 8 0
+drput 5 9 0
+drput 5 10 0
+drput 5 11 0
+drput 5 12 0
+drput 5 13 0
+drput 5 14 0
+drput 5 15 0
+drput 5 16 0
+drput 6 1 0
+drput 6 2 0
+drput 6 3 0
+drput 6 4 0
+drput 6 5 0
+drput 6 6 0
+drput 6 7 0
+drput 6 8 0
+drput 6 9 0
+drput 6 10 0
+drput 6 11 0
+drput 6 12 0
+drput 6 13 0
+drput 6 14 0
+drput 6 15 0
+drput 6 16 0
+drput 7 1 0
+drput 7 2 0
+drput 7 3 0
+drput 7 4 0
+drput 7 5 0
+drput 7 6 0
+drput 7 7 0
+drput 7 8 0
+drput 7 9 0
+drput 7 10 0
+drput 7 11 0
+drput 7 12 0
+drput 7 13 0
+drput 7 14 0
+drput 7 15 0
+drput 7 16 0
+drput 8 1 0
+drput 8 2 0
+drput 8 3 0
+drput 8 4 0
+drput 8 5 0
+drput 8 6 0
+drput 8 7 0
+drput 8 8 0
+drput 8 9 0
+drput 8 10 0
+drput 8 11 0
+drput 8 12 0
+drput 8 13 0
+drput 8 14 0
+drput 8 15 0
+drput 8 16 0
+drput 9 1 0
+drput 9 2 0
+drput 9 3 0
+drput 9 4 0
+drput 9 5 0
+drput 9 6 0
+drput 9 7 0
+drput 9 8 0
+drput 9 9 0
+drput 9 10 0
+drput 9 11 0
+drput 9 12 0
+drput 9 13 0
+drput 9 14 0
+drput 9 15 0
+drput 9 16 0
+drput 10 1 0
+drput 10 2 0
+drput 10 3 0
+drput 10 4 0
+drput 10 5 0
+drput 10 6 0
+drput 10 7 0
+drput 10 8 0
+drput 10 9 0
+drput 10 10 0
+drput 10 11 0
+drput 10 12 0
+drput 10 13 0
+drput 10 14 0
+drput 10 15 0
+drput 10 16 0
+drput 0 1 1
+drput 0 5 1
+drput 0 9 1
+drput 0 13 1
+drput 8 3 1
+drput 8 7 1
+drput 8 11 1
+drput 8 15 1
+kitset 0 dec 12
+kitset 8 dec 12
+kitset 0 cs 127
+kitset 8 cs 127
+kitset 0 drv 17
+kitset 0 amt 100
+kitset 0 ret 100
+bpm 120
+press PLAY
+release PLAY
+wait 2000
+tap LFO
+wait 300
+viewis 13
+key w0 down 100
+wait 60
+key w0 up
+wait 30
+key w1 down 100
+wait 60
+key w1 up
+wait 300
+echo == the drums alone sounding
+rmsreset
+wait 500
+rmsis -40 0
+dractis 1
+echo == DRUMS tapped (150 ms): silent 7 ms after the release, no voice left, no step struck
+wait 500
+key w2 down 100
+wait 150
+key w2 up
+wait 5
+rmsreset
+wait 1000
+rmsis -400 -110
+dractis 0
+echo == DRUMS tapped again: the next step heard
+key w2 down 100
+wait 150
+key w2 up
+wait 5
+rmsreset
+wait 500
+rmsis -40 0
+dractis 1

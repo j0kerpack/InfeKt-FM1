@@ -1,0 +1,72 @@
+# requires: nofactory multi v1308 v1312
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.3 (the owner, HYB_DRDEF): the drums' STEP DEFAULTS (ENV) as a block in the kit's look: K1 ACC and K2 LEN of the
+# chosen instrument's defaults, K3 / K4 empty, no overview, no SELECT line, no step number; the strip "STEP DEFAULTS"
+# and the instrument; SELECT chooses the instrument there (with EDIT > SELECT STEP too); the white keys dark. A default
+# set here gives a step set afterwards the same byte as 1.31.2 (SD ACC+, LEN 200%: 2 | 6 << 2 = 26, drbis 17: SD's
+# step 2). ENV again: the page whole as before.
+gl47
+wait 1500
+listen
+autosave 0
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+tapkey b2
+wait 300
+insis 1
+echo == ENV: the block
+tap ENV
+wait 1700
+lcdis STEP_DEFAULTS SD
+sqcis 1 1 OFF
+sqcis 1 2 100%
+echo (no overview: at x 120, y 67 the block's background; the white keys dark, the black keys lit as before)
+fbpxis 120 67 32,24,8
+ltis .#.#.#..#.#..#.#.#..#.#..#. -
+spin K1 2
+wait 300
+spin K2 2
+wait 300
+sqcis 1 1 ACC+
+sqcis 1 2 200%
+echo (SELECT: the instrument, also with EDIT > SELECT STEP)
+spin SELECT 1
+wait 1700
+insis 7
+lcdis STEP_DEFAULTS CH
+spin SELECT -1
+wait 1700
+insis 1
+lcdis STEP_DEFAULTS SD
+tap ENV
+wait 300
+tap EDIT
+wait 300
+turn SELECT 8
+wait 100
+tap REC
+wait 200
+said SELECT STEP
+tap EDIT
+wait 300
+tap ENV
+wait 300
+spin SELECT 1
+wait 1700
+insis 7
+spin SELECT -1
+wait 1700
+insis 1
+sqcis 1 1 ACC+
+echo == ENV again: the drums' page, a step set takes the defaults as in 1.31.2
+tap ENV
+wait 1700
+lcdis DRUMS P1_SD
+fbpxis 233 67 248,188,24
+tapkey w1
+wait 600
+draccis 1 .2..0.......0...
+drbis 17 26

@@ -1,0 +1,57 @@
+# requires: nofactory noclklock
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.7 (HYB_CLKLOCK_OPT 0, as shipped): GLO > MIDI > CLOCK has no LOCK line; CLK LOCK is always on. A stored OFF
+# (settings_t ck_fl CK_FL_UNLOCK, as 1.30.6 saved it) is ignored, kept in the object (a GLO save writes it back as
+# loaded), and the sequencers are steered onto the master's beats as with ON: the lock's state (xklkis) and the steps'
+# error against the master's beats (xmstat), a master at 97.3 BPM with 2 ms of jitter. (Against 1.30.6's host
+# simulator the stored OFF fails both checks: no steering.) Host commands: setpoke, setpeek, xm, xmmark, xmstat, xklkis
+wait 1500
+listen
+gvx uauto 0
+setsave C005 C005
+echo == the CLOCK page: no LOCK line
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopos CLOCK
+tap REC
+wait 300
+glopageis MODE,SOURCE,TRANSPORT,OFFSET,BACK
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+echo == a stored CLK LOCK OFF (1.30.6's bit): loaded, kept, ignored
+setpoke ck_fl 1
+reboot
+wait 1500
+clklis OFF
+echo == the master's START at 97.3 BPM, 2 ms jitter: the sequencers locked onto its beats
+rtoclr
+xm 97.3 2
+xmmark
+wait 9000
+qrun 0 1
+xklkis 2 1 5
+xmstat lock 4 9 6
+xm stop
+wait 300
+echo == a GLO setting saved by itself (THRU): the bit written back as loaded
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopos THRU
+tap REC
+wait 1000
+tap HOME
+wait 300
+tap HOME
+wait 300
+setpeek ck_fl 1

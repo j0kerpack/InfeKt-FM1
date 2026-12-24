@@ -1,0 +1,193 @@
+# requires: nofactory v1308
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.35 (the owner): the arp sequencer's page has two record modes, LIVE (RECORD) and STEP (STEP RECORD). REC alone
+# turns recording on and off in the mode used last; SHIFT (OCT- held) + REC switches the mode and turns recording on
+# in it (recording already: straight across). The mode is RAM alone (LIVE at power-on), the page's, kept when the
+# page is left (recording itself ends there and does not come back by itself). The SELECT line's two lines at the
+# right start at one left edge (slris: their texts). STEP RECORD's SELECT line and cells in the plain look (no step
+# held): sqcis / the lights. With KEY LIGHTS OFF, live RECORD's keys as every other page's with OFF: the step playing
+# alone lit (KEY NOTES on: the notes sounding alone), not every key; STEP RECORD so too (no steps, no cursor
+# blinking: the owner's decision); KEY LIGHTS ON as before (RECORD every key lit, STEP RECORD the steps)
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+srmdis 0 0 0
+echo == LIVE (power-on): REC on, off
+tap REC
+wait 300
+srmdis 0 1 0
+slris LIVE_REC OCT-_+_REC
+tap REC
+wait 300
+srmdis 0 0 0
+slris - -
+echo == SHIFT + REC: STEP, on
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srmdis 1 0 1
+slris STEP_REC OCT-_+_REC
+echo == REC alone: off, on again in STEP, off
+tap REC
+wait 300
+srmdis 1 0 0
+tap REC
+wait 300
+srmdis 1 0 1
+tap REC
+wait 300
+srmdis 1 0 0
+echo == SHIFT + REC not recording: LIVE, on; REC off, REC on again LIVE
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srmdis 0 1 0
+tap REC
+wait 300
+srmdis 0 0 0
+tap REC
+wait 300
+srmdis 0 1 0
+echo == SHIFT + REC recording LIVE: straight to STEP; SHIFT + REC again: straight to LIVE
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srmdis 1 0 1
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srmdis 0 1 0
+echo == SHIFT + REC: STEP on; HOME leaves (recording off), back: still off, the mode STEP; REC: STEP RECORD
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srmdis 1 0 1
+tap HOME
+wait 300
+viewis 0
+srmdis 1 0 0
+tap SEQ
+wait 300
+viewis 10
+srmdis 1 0 0
+tap REC
+wait 300
+srmdis 1 0 1
+echo == the drums' page: REC is its own RECORD (the mode untouched)
+tap SEQ
+wait 300
+viewis 11
+srmdis 1 0 0
+tap REC
+wait 300
+srmdis 1 0 0
+tap REC
+wait 300
+tap SEQ
+wait 300
+viewis 10
+echo == back to LIVE: SHIFT + REC (on), REC (off)
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+tap REC
+wait 300
+srmdis 0 0 0
+echo == KEY LIGHTS ON: live RECORD lights every key
+keydarkis 0
+tap REC
+wait 300
+srmdis 0 1 0
+keylvis ################ ###########
+tap REC
+wait 300
+echo == KEY LIGHTS OFF (GLO: ON, NIGHT, OFF)
+tap GLO
+wait 200
+glopos KEY_LIGHTS
+tap REC
+wait 200
+tap REC
+wait 200
+keydarkis 1
+tap HOME
+wait 300
+tap SEQ
+wait 300
+viewis 10
+echo == the page without RECORD: its steps (shipped: steps 1, 5, 9, 13), the beats' others at the middle level
+keylvis #...#...#...#... -
+echo == live RECORD, KEY LIGHTS OFF: no key lit (none sounding, stopped)
+tap REC
+wait 300
+srmdis 0 1 0
+keylvis ................ ...........
+echo == a key held: KEY NOTES on, its key alone lit
+key w4 down 90
+wait 200
+keylvis ....#........... ...........
+key w4 up
+wait 300
+keylvis ................ ...........
+tap REC
+wait 300
+srmdis 0 0 0
+echo == STEP RECORD with KEY LIGHTS OFF (the owner): no key lit either, no step; its keys a keyboard's as RECORD's.
+echo == (1.30.7, the owner) the cursor's key blinks (step 1 here), the others off; 1.30.6: no cursor blinking. 1.30.8 (HYB_SRKEYS): stopped, the cursor step's note (C4) lit steadily too
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srmdis 1 0 1
+keylvis #...#........... ...........
+wait 256
+keylvis ....#........... ...........
+key w4 down 90
+wait 120
+keylvis #...#........... ...........
+key w4 up
+wait 300
+tap REC
+wait 300
+srmdis 1 0 0
+echo == KEY LIGHTS ON again: STEP RECORD stopped, 1.30.8: the cursor step's note (C4) and its key blinking (here dark), no steps (1.30.7: the steps)
+tap GLO
+wait 200
+glopos KEY_LIGHTS
+tap REC
+wait 200
+keydarkis 0
+tap HOME
+wait 300
+tap SEQ
+wait 300
+viewis 10
+tap REC
+wait 300
+srmdis 1 0 1
+keylvis ....#........... -

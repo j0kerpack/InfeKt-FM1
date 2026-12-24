@@ -1,0 +1,149 @@
+# requires: nofactory nodrcomp nokitvs
+# 1.30.6: the drum kit's pages without the kit's own compressor (HYB_DRCOMP 0, as shipped): drum_kit_pages_c1272
+# with FX's group SENDS (SEND alone; K2 .. K4 nothing) and BUS (LEVEL, DRIVE, AMOUNT, RESET), no BUS COMP block:
+# SELECT holds at BUS. The hidden COMP SEND stays as stored (127: kcsis), a K2 turn changes nothing. (1.31.0: the
+# 1.30.9 layout, HYB_KITFX 1; the sorted kit of HYB_KITFX 2: kit_sorted_c1310)
+# 1.27.2: the drum kit's pages from the drum sequencer: SEL the instrument's sound (SOUND, VOICE: TONE / SWEEP,
+# MODEL, PAN), FX its effects (SENDS: SEND, C SEND; BUS; BUS COMP). SELECT steps the group's blocks only (the ends
+# held, as the kit page's); the black keys choose the instrument, the block kept; the group's button again or SEQ:
+# back to the drums' page; the other group's button: that group. No DRUM KIT in the drums' EDIT list nor in GLO
+wait 1500
+listen
+echo == to the drums' page
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+viewis 11
+tapkey b2 100
+wait 300
+insis 1
+echo == SEL: the kit's page on SD, SOUND
+tap SEL
+wait 400
+viewis 12
+insis 1
+said SD
+rdf pg DRUM_KIT
+btnis REC 0
+btnis SEL 1
+btnis FX 0
+echo == SELECT: VOICE, then held at VOICE (the group's end); back to SOUND
+spin SELECT 1
+wait 300
+said VOICE
+rdf
+spin SELECT 5
+wait 300
+rdf
+spin SELECT -5
+wait 300
+said SOUND
+echo == K1 on SOUND: LEVEL
+kitlev 1 100
+spin K1 -3
+wait 200
+kitlev 1 97
+rdf v
+echo == a black key: BD chosen, SOUND kept
+tapkey b0 100
+wait 300
+said BD 909, SOUND
+insis 0
+rdf
+echo == SEL again: the drums' page
+tap SEL
+wait 400
+viewis 11
+echo == FX: SENDS on BD (SEND, C SEND)
+tap FX
+wait 400
+viewis 12
+said SENDS
+rdf pg DRUM_KIT
+btnis FX 1
+btnis SEL 0
+kitis 0 0 1
+spin K1 2
+wait 200
+kitis 0 2 1
+kcsis 0 127 -
+spin K2 -1
+wait 200
+kcsis 0 127 -
+spin K3 1
+spin K4 1
+wait 200
+kitis 0 2 1
+rdf v
+echo == SELECT to BUS, held there (the group's end: no BUS COMP), back
+spin SELECT 1
+wait 300
+said BUS
+rdf
+spin SELECT 3
+wait 300
+rdf
+unsaid COMP
+spin SELECT -5
+wait 300
+said SENDS
+echo == a black key keeps the block: CH, SENDS
+spin SELECT 1
+wait 300
+tapkey b3 100
+wait 300
+said CH SMP, BUS
+insis 7
+rdf
+echo == SEL from FX: the sound group (SOUND), FX from there: the effect group again
+tap SEL
+wait 400
+viewis 12
+said SOUND
+tap FX
+wait 400
+viewis 12
+said SENDS
+echo == SEQ: the drums' page
+tap SEQ
+wait 400
+viewis 11
+echo == HOME from the kit's page: HOME
+tap SEL
+wait 400
+viewis 12
+tap HOME
+wait 400
+viewis 0
+echo == SAVE on the kit's page: the kit written (BD SEND 2 back after a reboot, the COMP SEND 127 as stored)
+tap SEQ
+wait 300
+viewis 11
+tap FX
+wait 400
+tap SAVE
+wait 600
+reboot
+wait 1500
+kitis 0 2 1
+kcsis 0 127 -
+kitlev 1 97
+echo == the drums' EDIT list: SAVE PATTERN, DUPLICATE, COPY TO, UNDO, BACK (no DRUM KIT)
+tap SEQ
+wait 300
+viewis 11
+tap EDIT
+wait 300
+turn SELECT 8
+wait 300
+selcdis DRUM_EDIT SELECT_INSTR
+turn SELECT 3
+wait 300
+selcdis DRUM_EDIT BACK
+tap EDIT
+wait 300
+echo == GLO: no DRUM KIT line (gloisnt: hostcmd.c)
+tap GLO
+wait 300
+gloisnt DRUM_KIT

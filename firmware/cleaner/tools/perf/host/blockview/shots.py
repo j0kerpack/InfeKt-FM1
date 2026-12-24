@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
+# (1.31.6: the STACK pictures and the BLOCK VIEW line need a simulator built with HOST_CFLAGS=--cflag=-DHYB_BVSTACK=1)
 # (1.19.32) shots.py HOST_BINARY OUTDIR PREFIX [stack]: GLO > BLOCK VIEW's situations rendered by the host simulator
 # (its "shot" PNG and "fbdump" raw RGB565 of the LCD), as OUTDIR/PREFIX_<situation>.png / .fb. With "stack" the view
 # is set to STACK in GLO first (a 1.19.31 simulator has no such line: give "none" to leave GLO alone)

@@ -1,0 +1,133 @@
+# requires: nofactory multi nodrcomp kitvs
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.0 (the owner: the kit's pages sorted into "per instrument" and "kit-wide"; HYB_KITFX 2, HYB_KITVS): SEL >
+# VOICE: TONE, MDL, PAN, SEND (K4 the chosen instrument's SEND, the same stored byte SENDS' K1 had, heard at once);
+# FX > BUS: LEVEL, DRV, AMT, K4 empty (a turn does nothing); no SENDS block (FX opens BUS, SELECT holds there); RESET
+# taken out (no RST cell, no question, REC does nothing on the page). (gl47: the 1.18C47 kit, BD 808, CH SYN) The
+# SEND kept by SAVE and a reboot. The label "SEND" (48 px in FONT_M, the column 57) in its column: inkrows finds no
+# ink in the label rows over the seam of columns 3 and 4 (x 167-179; PAN ends at 165, SEND starts at 181).
+# (Across builds, a kit saved by 1.30.9 loaded here and back: compat/kit_sorted_c1310.sh)
+# (1.31.3: the kit-wide LEVEL as shipped 80, DR_LEV1; up to 1.31.2 60: busis 60 / 61 -> 80 / 81)
+gl47
+wait 1500
+listen
+autosave 0
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+tapkey b2 100
+wait 300
+insis 1
+echo == SEL > VOICE on SD: TONE, MODEL, PAN, SEND; K4 the SEND
+tap SEL
+wait 400
+viewis 12
+spin SELECT 1
+wait 300
+said VOICE
+rdf
+spin K4 3
+wait 300
+kitis 1 3 0
+rdf v
+spin K4 -1
+wait 300
+kitis 1 2 0
+kitis 0 0 0
+inkrows 167,179,135,150 -1 -1
+echo == no RESET: the SEND turned asks nothing, REC does nothing
+unsaid RESET
+btnis REC 0
+tap REC
+wait 300
+unsaid RESET
+kitis 1 2 0
+echo == another instrument (CY, no model): its own SEND on VOICE K4, SD's kept
+tapkey b9 100
+wait 300
+insis 9
+said CY, VOICE
+rdf
+spin K4 5
+wait 300
+kitis 9 5 0
+kitis 1 2 0
+echo == the BD: VOICE K1 empty, K4 its SEND
+tapkey b0 100
+wait 300
+insis 0
+rdf
+spin K1 2
+wait 300
+kitis 0 0 0
+spin K4 1
+wait 300
+kitis 0 1 0
+spin K4 -1
+wait 300
+kitis 0 0 0
+echo == FX: BUS alone (LEVEL, DRIVE, AMOUNT; K4 nothing), SELECT holds at BUS, no SENDS
+tap FX
+wait 400
+viewis 12
+said BUS
+unsaid SENDS
+rdf
+busis 80 0 - -
+spin K4 3
+wait 300
+spin K4 -1
+wait 300
+busis 80 0 - -
+kitis 0 0 0
+kitis 1 2 0
+kitis 9 5 0
+unsaid SEND
+unsaid RESET
+spin SELECT -3
+wait 300
+rdf
+unsaid SENDS
+spin SELECT 3
+wait 300
+rdf
+unsaid COMP
+echo == BUS K1 and K3 still the kit-wide LEVEL and AMOUNT
+spin K1 1
+wait 300
+busis 81 - - -
+spin K1 -1
+wait 300
+busis 80 - - -
+spin K3 1
+wait 300
+busis - 1 - -
+spin K3 -1
+wait 300
+busis - 0 - -
+wait 1700
+echo == a black key keeps BUS (CH; the strip's BUS value gone first)
+tapkey b3 100
+wait 300
+said CH SYN, BUS
+insis 7
+rdf
+echo == SEL from FX: SOUND; FX again: BUS
+tap SEL
+wait 400
+said SOUND
+tap FX
+wait 400
+said BUS
+echo == SAVE and a reboot: the sends kept (SD 2, CY 5)
+tap SAVE
+wait 600
+reboot
+wait 1500
+kitis 0 0 0
+kitis 1 2 0
+kitis 9 5 0
+tap HOME
+wait 300

@@ -1,0 +1,183 @@
+# requires: nofactory multi v1312
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.2 (the owner's wishes from the device): (2, HYB_DRSTEPL) the drums' title without the step in every state
+# ("DRUMS  P1 BD", also with SELECT STEP; "DRUM REC  P1 BD"); SELECT STEP's line the step alone ("STEP 12": sqcis),
+# in FONT_M and ending at least 8 px before "TOGGLE: TAP / EDIT: HOLD" (x 144 in the line: slvis); (3, HYB_SRFONT)
+# STEP RECORD's line the step in FONT_M at every step (1, 12, 64, END; 1.31.1: FONT_L for 1-9), LIVE REC's too; the
+# finder's line as before (the step FONT_L, the note at the right); (4, HYB_ARPLED) the ARP button at the middle level
+# with the arpeggiator off (1.31.1: the glow), on: lit on the beats over the middle level as before. OCT- / OCT+ on
+# both sequencer pages unchanged: the 16-step block at LENGTH 32 / 64 (as 1.31.1)
+wait 1500
+listen
+autosave 0
+echo == 4. ARP's light: off, the middle level as the other menu buttons (FX SEL ENV LFO EDIT GLO HOME SAVE ARP SEQ), after the
+echo    power-on show
+wait 4000
+ltis --------------------------- mmmmmmmmmm----
+ltbtnseen 8 m 1000
+echo == 4. the arpeggiator on: lit on each beat, the middle level between (as before)
+arpset 1
+wait 1500
+ltbtnseen 8 #m 1000
+arpset 0
+wait 1500
+ltbtnseen 8 m 1000
+echo == the arp page: the finder (as before: FONT_L)
+tap SEQ
+wait 300
+viewis 10
+sqcis 0 12 1_C4
+slvis L -
+echo == OCT+ / OCT- at LENGTH 32 and 64: the block as 1.31.1 (the finder's cursor kept in its block's place)
+spin K1 1
+wait 300
+press OCT+
+release OCT+
+wait 200
+pageis 10 1 0
+press OCT-
+release OCT-
+wait 200
+pageis 10 0 0
+spin K1 1
+wait 300
+press OCT+
+release OCT+
+wait 100
+press OCT+
+release OCT+
+wait 100
+press OCT+
+release OCT+
+wait 200
+pageis 10 3 0
+press OCT+
+release OCT+
+wait 200
+pageis 10 3 0
+press OCT-
+release OCT-
+wait 200
+pageis 10 2 0
+press OCT-
+release OCT-
+wait 100
+press OCT-
+release OCT-
+wait 200
+pageis 10 0 0
+echo == 3. STEP REC (LENGTH 64): the step FONT_M at 1, 12, 64 and END
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+said Step REC ON
+slris STEP_REC OCT-_+_REC
+slvis M -
+tapkey w4
+wait 300
+spin SELECT -1
+wait 300
+lcdis STEP_REC C4
+slvis M -
+spin SELECT 11
+wait 300
+sqcis 0 5 12
+slvis M -
+spin SELECT 52
+wait 300
+sqcis 0 5 64
+slvis M -
+tapkey b3
+wait 300
+sqcis 0 5 END
+slvis M -
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+echo == 3. LIVE REC: the step FONT_M at 2 and 12 (1.31.1: FONT_L for 1-9)
+slris LIVE_REC OCT-_+_REC
+spin SELECT -70
+wait 300
+spin SELECT 1
+wait 300
+sqcis 0 12 2
+slvis M -
+spin SELECT 10
+wait 300
+sqcis 0 12 12
+slvis M -
+tap REC
+wait 300
+echo == 2. the drums: SELECT INSTR as before ("INST BD", FONT_L), the title DRUMS  P1 BD
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+lcdis DRUMS P1_BD
+slvis L -
+echo == OCT+ / OCT- at LENGTH 32 (SELECT INSTR): the block as 1.31.1
+spin K1 1
+wait 300
+press OCT+
+release OCT+
+wait 200
+pageis 11 1 0
+press OCT-
+release OCT-
+wait 200
+pageis 11 0 0
+echo == 2. SELECT STEP: the title without the step, the line "STEP n" (FONT_M, clear of the hint)
+tap EDIT
+wait 300
+turn SELECT 8
+wait 100
+tap REC
+wait 200
+said SELECT STEP
+tap EDIT
+wait 300
+spin K1 1
+wait 300
+spin SELECT -70
+wait 2000
+lcdis DRUMS P1_BD
+sqcis 1 5 1
+slris TOGGLE:_TAP EDIT:_HOLD
+slvis M 136
+spin SELECT 4
+wait 2000
+lcdis DRUMS P1_BD
+sqcis 1 5 5
+slvis M 136
+spin SELECT 7
+wait 2000
+sqcis 1 5 12
+slvis M 136
+lcdis DRUMS P1_BD
+spin SELECT 52
+wait 2000
+sqcis 1 5 64
+slvis M 136
+lcdis DRUMS P1_BD
+echo == OCT+ / OCT- (SELECT STEP, LENGTH 64): the block as 1.31.1
+press OCT-
+release OCT-
+wait 200
+pageis 11 2 0
+press OCT+
+release OCT+
+wait 200
+pageis 11 3 0
+echo == 2. RECORD: DRUM REC  P1 BD (1.31.1: P1 64 BD)
+tap REC
+wait 2000
+lcdis DRUM_REC P1_BD
+tap REC
+wait 300

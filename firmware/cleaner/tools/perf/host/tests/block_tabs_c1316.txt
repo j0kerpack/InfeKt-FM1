@@ -1,0 +1,141 @@
+# requires: nofactory nomasterfx
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.6: block_view.txt's TABS part without GLO > BLOCK VIEW (out of the release with STACK, HYB_BVSTACK 0): every
+# list's row stepped through, "tbis" as there. The same row in a build with STACK (the default is TABS)
+wait 1500
+listen
+bvis 0 TABS -
+echo == TABS (1.19.33): every list's row stepped through; previous and next always in view
+echo == HOME
+tap HOME
+wait 100
+tap HOME
+wait 300
+spin SELECT -9
+wait 200
+spin SELECT 1
+wait 200
+tbis *USR1,FLT1,AENV,LFO1,LFO2>
+spin SELECT 1
+wait 200
+tbis USR1,*FLT1,AENV,LFO1,LFO2>
+spin SELECT 1
+wait 200
+tbis USR1,FLT1,*AENV,LFO1,LFO2>
+spin SELECT 1
+wait 200
+tbis <FLT1,AENV,*LFO1,LFO2,EDIT
+spin SELECT 1
+wait 200
+tbis <FLT1,AENV,LFO1,*LFO2,EDIT
+spin SELECT 1
+wait 200
+qlis 0 USER_1
+echo == SEL page 1
+tap SEL
+wait 300
+spin SELECT -9
+wait 200
+tbis *FLT1,FLT2,FLTM,FVEL,EDIT
+spin SELECT 1
+wait 200
+tbis FLT1,*FLT2,FLTM,FVEL,EDIT
+spin SELECT 1
+wait 200
+tbis FLT1,FLT2,*FLTM,FVEL,EDIT
+spin SELECT 1
+wait 200
+tbis FLT1,FLT2,FLTM,*FVEL,EDIT
+echo == (1.19.35) past the last block its EDIT list (no EDIT or BACK place), left from its first line the last block
+echo == (1.19.37: FILT VELO the last block)
+spin SELECT 1
+wait 200
+viewis 3
+spin SELECT -1
+wait 200
+tbis FLT1,FLT2,FLTM,*FVEL,EDIT
+echo == SEL page 2
+tap HOME
+wait 300
+tap SEL
+wait 300
+tap SEL
+wait 300
+spin SELECT -9
+wait 200
+tbis *OSC1,OSC2,OSC3,MIX,MIX2>
+spin SELECT 1
+wait 200
+tbis OSC1,*OSC2,OSC3,MIX,MIX2>
+spin SELECT 1
+wait 200
+tbis OSC1,OSC2,*OSC3,MIX,MIX2>
+spin SELECT 1
+wait 200
+tbis <OSC2,OSC3,*MIX,MIX2,FM>
+spin SELECT 1
+wait 200
+echo == (1.19.37: eight blocks, VOICE and BEND after FM; the tabs scroll)
+tbis <OSC3,MIX,*MIX2,FM,VOIC>
+spin SELECT 1
+wait 200
+tbis <MIX,MIX2,*FM,VOIC,BEND>
+spin SELECT 1
+wait 200
+tbis <MIX2,FM,*VOIC,BEND,EDIT
+spin SELECT 1
+wait 200
+tbis <MIX2,FM,VOIC,*BEND,EDIT
+spin SELECT 1
+wait 200
+viewis 3
+echo == FX in a delay mode
+tap FX
+wait 400
+spin SELECT -9
+wait 200
+spin K1 1
+wait 200
+spin K1 1
+wait 3000
+tap FX
+wait 400
+spin SELECT -9
+wait 200
+tbis *D/R,DLY,DMOD,PHAS,CHOR>
+spin SELECT 1
+wait 200
+tbis D/R,*DLY,DMOD,PHAS,CHOR>
+spin SELECT 1
+wait 200
+tbis D/R,DLY,*DMOD,PHAS,CHOR>
+spin SELECT 1
+wait 200
+tbis <DLY,DMOD,*PHAS,CHOR,DIST>
+spin SELECT 1
+wait 200
+tbis <DMOD,PHAS,*CHOR,DIST,LVL>
+spin SELECT 1
+wait 200
+tbis <PHAS,CHOR,*DIST,LVL,EDIT
+spin SELECT 1
+wait 200
+echo == (1.32.0: LEVEL the last block, no MASTER FX, MASTER COMP: as 1.27.24)
+tbis <PHAS,CHOR,DIST,*LVL,EDIT
+spin SELECT 1
+wait 200
+viewis 3
+echo == a 1-place list (LFO > EDIT > LFO 2: its row (1.19.40; LFO 3 until 1.19.37); 1.19.35 no BACK)
+tap LFO
+wait 300
+spin SELECT 9
+wait 200
+tap REC
+wait 300
+tbis *PG_1
+spin SELECT 1
+wait 200
+tbis *PG_1
+tap HOME
+wait 300

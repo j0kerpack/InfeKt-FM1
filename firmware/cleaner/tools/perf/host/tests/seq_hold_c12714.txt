@@ -1,0 +1,94 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.14: SEQ held 500 ms (PM_HOLD_MS, as PLAY's and SHIFT's holds) opens the drum sequencer's page from any page
+# where SEQ acts. The press acts at once as before (a tap: as in 1.27.13, no delay); the hold then goes on to the
+# drums' page. Pressed on the drums' page (STEP DEFAULTS too) or the kit's page: the press alone, as before (the hold
+# adds nothing). SHIFT + SEQ (OCT- held): the stop, no page. In SINGLE+MIDI's MIDI part: the press SEQ B's page,
+# the hold the drums' page
+wait 1500
+listen
+echo == a tap on HOME: the arp sequencer's page at once, and it stays
+tap HOME
+wait 300
+viewis 0
+press SEQ
+wait 20
+viewis 10
+release SEQ
+wait 1000
+viewis 10
+echo == HOME: held, the arp sequencer's page at once, the drums' page at 500 ms
+tap HOME
+wait 300
+viewis 0
+press SEQ
+wait 20
+viewis 10
+wait 400
+viewis 10
+wait 150
+viewis 11
+release SEQ
+wait 500
+viewis 11
+echo == the drums' page: a tap and a hold the arp sequencer's page (as a tap before)
+press SEQ
+wait 700
+release SEQ
+wait 300
+viewis 10
+echo == the arp sequencer's page: held, the drums' page
+press SEQ
+wait 700
+release SEQ
+wait 300
+viewis 11
+echo == the kit's page: the drums' page (its press), the hold nothing more
+tap SEL
+wait 400
+viewis 12
+press SEQ
+wait 700
+release SEQ
+wait 300
+viewis 11
+echo == STEP DEFAULTS: SEQ back to the drums' page itself, the hold nothing more
+tap ENV
+wait 300
+sdefis 1
+press SEQ
+wait 700
+release SEQ
+wait 300
+viewis 11
+sdefis 0
+echo == GLO: held, the drums' page
+tap GLO
+wait 300
+press SEQ
+wait 700
+release SEQ
+wait 300
+viewis 11
+echo == SHIFT + SEQ held: the stop, the page stays
+tap PLAY
+wait 500
+press OCT-
+wait 600
+press SEQ
+wait 700
+release SEQ
+release OCT-
+wait 300
+viewis 11
+said STOP
+echo == the launcher: SEQ the drums' page (its press), the hold nothing more
+lnopen
+wait 300
+viewis 13
+press SEQ
+wait 700
+release SEQ
+wait 300
+viewis 11

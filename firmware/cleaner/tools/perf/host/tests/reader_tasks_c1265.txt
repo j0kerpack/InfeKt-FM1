@@ -1,0 +1,336 @@
+# requires: nofactory multi
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.5: the screen reader, stage 2: four tasks a blind player does by ear (app.c rd_*), each heard step by step and
+# read back with "say everything": (1) a four-step pattern entered on SEQ A (pattern 2 cleared; steps 1, 3, 5, 7 tapped
+# on, their OFFSETs set, step 7 longer) and read back; (2) a drum track programmed (pattern 2 cleared; BD on the beats,
+# SD on 5 and 13 with an accent on 13, CH on every other step) and read back; (3) a launcher set loaded (SET 3 made
+# beforehand, chosen on the sets' page by K1, REC) and its rows read; (4) a PLAY mode control turned and the page read
+wait 1500
+lncyc 1
+mxmode 1
+listen
+said HOME
+echo == 1: a four-step pattern on SEQ A, by ear
+tap SEQ
+wait 400
+rdf pg SEQ_A
+spin K3 1
+wait 450
+said PATTERN 2
+rdkn
+spin K4 1
+wait 450
+said CLEAR? REC
+tap REC
+wait 400
+said CLEARED
+where
+wait 100
+said NO STEPS ON
+rdw2
+tapkey w0
+wait 300
+rdf v
+tapkey w2
+wait 300
+rdf
+tapkey w4
+wait 300
+rdf
+tapkey w6
+wait 300
+rdf
+key w2 down
+wait 450
+rdf
+turn SELECT -6 120
+wait 450
+said OFFSET +4 (E4)
+rdkn
+key w2 up
+wait 1700
+key w4 down
+wait 450
+rdf
+turn SELECT -9 120
+wait 450
+said OFFSET +7 (G4)
+rdkn
+key w4 up
+wait 1700
+key w6 down
+wait 450
+rdf
+turn SELECT -14 120
+wait 450
+said OFFSET +12 (C5)
+rdkn
+spin K2 1
+wait 450
+said LENGTH 2/16
+rdkn
+key w6 up
+wait 1700
+where
+wait 100
+said 4 STEPS ON: 1 C4, 3 E4, 5 G4, 7 C5 2/16,
+rdw2
+echo == 2: a drum track, by ear
+tap SEQ
+wait 400
+tap SEQ
+wait 400
+tap SEQ
+wait 400
+viewis 11
+rdf pg DRUMS
+spin K3 1
+wait 450
+rdkn
+spin K4 1
+wait 450
+said CLEAR? REC
+tap REC
+wait 400
+said CLEARED
+tapkey w0
+wait 300
+rdf
+tapkey w4
+wait 300
+rdf
+tapkey w8
+wait 300
+rdf
+tapkey w12
+wait 300
+rdf
+tapkey b2
+wait 300
+said SD STEP 13, OFF
+rdf
+tapkey w4
+wait 300
+rdf
+tapkey w12
+wait 300
+rdf v
+key w12 down
+wait 450
+spin K1 1
+wait 450
+said ACCENT ACC
+rdkn
+key w12 up
+wait 1700
+tapkey b3
+wait 300
+rdf
+tapkey w0
+wait 300
+rdf
+tapkey w2
+wait 300
+rdf
+tapkey w4
+wait 300
+rdf
+tapkey w6
+wait 300
+rdf
+tapkey w8
+wait 300
+rdf
+tapkey w10
+wait 300
+rdf
+tapkey w12
+wait 300
+rdf
+tapkey w14
+wait 300
+rdf
+where
+wait 100
+said WITH STEPS: BD SD CH. CH, 8 STEPS ON: 1, 3, 5, 7, 9, 11, 13, 15,
+rdw2
+tapkey b2
+wait 300
+where
+wait 100
+said SD, 2 STEPS ON: 5, 13 ACC,
+rdw2
+tapkey b0
+wait 300
+where
+wait 100
+said BD, 4 STEPS ON: 1, 5, 9, 13,
+rdw2
+echo == 3: a launcher set loaded (SET 3, made beforehand: rows 1 and 2, both parts INIT)
+lnset 1 3 4 1
+lnset 2 5 0 2
+lsput 2 INIT INIT
+lnset 1 0 0 0
+lnset 2 0 0 0
+tap SEQ
+wait 400
+tap SEQ
+wait 400
+tap SEQ
+wait 400
+viewis 13
+rdf pg LAUNCHER
+wait 400
+spin SELECT -1
+wait 400
+rdf pg LAUNCHER_SETS
+spin K1 -1
+wait 400
+rdf
+spin K1 -1
+wait 400
+said SET 3, REC: LOAD, A INIT Init Saw, B INIT Init Saw, 2 ROWS
+rdf
+tap REC
+wait 400
+said SET 3
+echo -- SAVE over SET 3 asked: the question's message; it ends (4 s) with nothing said
+spin K4 1
+wait 400
+rdf v
+tap REC
+wait 400
+said OVERWRITE? REC
+rdclr
+wait 5000
+rdnone
+spin K4 -1
+wait 400
+rdf v
+spin K1 2
+wait 400
+spin SELECT 1
+wait 400
+said ROW 1, A 3, B 4, DRUMS 1, REP
+rdf pg LAUNCHER
+where
+wait 100
+said ROW 2, A 5, DRUMS 2, REP.
+rdw2
+echo == 4: a PLAY mode control turned
+tap HOME
+wait 400
+press PLAY
+wait 700
+release PLAY
+wait 2000
+spin K1 -1
+wait 450
+said Cutoff 126
+rdkn
+where
+wait 100
+said CUTOFF 126
+rdw2
+echo == 5: a long pattern read whole: the drums' BD on all 64 steps, SEQ A with all 64 steps on (one a CHORD):
+echo    the list cut within one SAY, "AND n MORE" for the rest (rdw2 counts them against the pattern)
+press PLAY
+wait 700
+release PLAY
+wait 400
+tap HOME
+wait 400
+tap SEQ
+wait 400
+viewis 13
+drpat 4 2 2
+tap SEQ
+wait 400
+viewis 11
+spin K3 2
+wait 450
+rdkn
+tapkey b0
+wait 400
+where
+wait 100
+said BD, 64 STEPS ON: 1, 2, 3,
+rdw2
+tap SEQ
+wait 400
+viewis 10
+said SEQ A
+sqset 0 1 1 -5
+sqset 0 2 1 -4
+sqset 0 3 1 -3
+sqset 0 4 1 -2
+sqset 0 5 1 -1
+sqset 0 6 1 0
+sqset 0 7 1 1
+sqset 0 8 1 2
+sqset 0 9 1 3
+sqset 0 10 1 4
+sqset 0 11 1 5
+sqset 0 12 1 6
+sqset 0 13 1 -6
+sqset 0 14 1 -5
+sqset 0 15 1 -4
+sqset 0 16 1 -3
+sqset 0 17 1 -2
+sqset 0 18 1 -1
+sqset 0 19 1 0
+sqset 0 20 1 1
+sqset 0 21 1 2
+sqset 0 22 1 3
+sqset 0 23 1 4
+sqset 0 24 1 5
+sqset 0 25 1 6
+sqset 0 26 1 -6
+sqset 0 27 1 -5
+sqset 0 28 1 -4
+sqset 0 29 1 -3
+sqset 0 30 1 -2
+sqset 0 31 1 -1
+sqset 0 32 1 0
+sqset 0 33 1 1
+sqset 0 34 1 2
+sqset 0 35 1 3
+sqset 0 36 1 4
+sqset 0 37 1 5
+sqset 0 38 1 6
+sqset 0 39 1 -6
+sqset 0 40 1 -5
+sqset 0 41 1 -4
+sqset 0 42 1 -3
+sqset 0 43 1 -2
+sqset 0 44 1 -1
+sqset 0 45 1 0
+sqset 0 46 1 1
+sqset 0 47 1 2
+sqset 0 48 1 3
+sqset 0 49 1 4
+sqset 0 50 1 5
+sqset 0 51 1 6
+sqset 0 52 1 -6
+sqset 0 53 1 -5
+sqset 0 54 1 -4
+sqset 0 55 1 -3
+sqset 0 56 1 -2
+sqset 0 57 1 -1
+sqset 0 58 1 0
+sqset 0 59 1 1
+sqset 0 60 1 2
+sqset 0 61 1 3
+sqset 0 62 1 4
+sqset 0 63 1 5
+sqset 0 64 1 6
+sqset 0 9 10
+spin K1 2
+wait 450
+rdkn
+where
+wait 100
+said MORE
+rdw2
+rdsum

@@ -1,0 +1,88 @@
+# requires: nofactory multi keyhold pedhold
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# HYB_KEYHOLD_PED 1 (1.32.1; off since 1.32.2, the owner's decision): in HOLD MODE LATCH the sustain pedal (CC 64) toggles
+# HOLD, in SUSTAIN it is a pedal; with two parts the parts of its channel, both to the same state in LAYER and SPLIT
+wait 1500
+listen
+arpa 0
+arpb 0
+wait 100
+echo == the pedal: LATCH toggles HOLD on its way down, no sustain; SUSTAIN: a pedal
+midi B0 40 7F
+wait 200
+said Hold ON
+holdis 1 0
+pedis 0
+midi B0 40 00
+wait 200
+holdis 1 0
+midi 90 3C 64
+midi 80 3C 00
+wait 100
+gset 60
+midi B0 40 7F
+wait 200
+said Hold OFF
+holdis 0 0
+gset -
+midi B0 40 00
+wait 100
+hmode SUSTAIN
+wait 100
+midi B0 40 7F
+wait 100
+holdis 0 0
+midi 90 3C 64
+midi 80 3C 00
+wait 200
+vstat
+khis 0 -
+echo (LATCH chosen with the pedal down: its way up still ends the notes)
+hmode LATCH
+wait 100
+midi B0 40 00
+wait 300
+gated -1
+holdis 0 0
+bal pedal
+echo == SPLIT: both parts to one state (holdis: the part edited, the other)
+mxgv mode 2
+wait 200
+partedit 1
+tap REC
+wait 200
+holdis 1 0
+midi B0 40 7F
+midi B0 40 00
+wait 200
+holdis 0 0
+midi B0 40 7F
+midi B0 40 00
+wait 200
+holdis 1 1
+echo == CHANNELS: the pedal's own channel's part
+mxmode 3
+chb 2
+wait 200
+partedit 0
+wait 100
+holdis 1 1
+midi B1 40 7F
+midi B1 40 00
+wait 200
+holdis 1 0
+midi B0 40 7F
+midi B0 40 00
+wait 200
+holdis 0 0
+midi B1 40 7F
+midi B1 40 00
+wait 200
+holdis 0 1
+midi B1 40 7F
+midi B1 40 00
+wait 200
+holdis 0 0
+gated -1
+bal parts

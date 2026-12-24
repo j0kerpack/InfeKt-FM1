@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.1's downgrade check, run on an OLDER host simulator (1.26.0's or 1.19.70's: a worktree of the version,
+# prep_worktree.sh, rebuild/host_mk.sh mble with FM1_BASE set to its platform/fm1-base, then HOST this script): the
+# settings object as 1.26.1 stores it with POT 1 .. POT 4 learnt (CC 20 -> POT 1: set.cm[20] 125, CC 21 -> POT 2 126,
+# CC 22 -> POT 3 127, CC 23 -> POT 4 128; set.cm at offset 213) and an older learned line (CC 74 -> Cutoff, 41; CC 40
+# none, 255). Not a script of tests/ (a POT line is not a line there). What the older firmware does: the POT lines are
+# not in its list and their numbers do nothing (dropped: no parameter on the line, cm_par / cm_line); the fixed lines
+# those numbers came from show "--" with the dot (their number moved away); the old learned line works; every byte kept
+# as stored over a write of the settings (GLO's auto-save after another GLO change) and a reboot, so 1.26.1 finds the
+# POT lines again
+wait 1500
+listen
+gvx uauto 0
+tap GLO
+wait 200
+tap SAVE
+wait 500
+tap HOME
+wait 300
+setpoke 233 125
+setpoke 234 126
+setpoke 235 127
+setpoke 236 128
+setpoke 287 41
+setpoke 253 255
+reboot
+wait 1500
+echo == the POT numbers' own lines: none (moved away, the dot); the learned line as stored
+ccis 20 --__Osc1_Semi*
+ccis 21 --__Osc1_Keyflw*
+ccis 22 --__Osc2_Shape*
+ccis 23 --__Osc2_PW*
+ccis 40 74__Cutoff*
+echo == the POT numbers do nothing on a block page (FILTER 1) nor on HOME; CC 74 sets Cutoff
+tap SEL
+wait 300
+byteis 40 127
+byteis 20 64
+midi B0 14 10
+wait 100
+midi B0 15 10
+wait 100
+midi B0 16 10
+wait 100
+midi B0 17 10
+wait 100
+byteis 40 127
+byteis 20 64
+byteis 42 0
+editedis 0
+midi B0 4A 20
+wait 100
+byteis 40 32
+tap HOME
+wait 300
+echo == another GLO change written by GLO's auto-save, a reboot: the bytes kept (line 124's number 20 = set.cm[20] 125)
+wrmark
+gvx uauto 1
+wait 3000
+wris 1
+reboot
+wait 1500
+cmis 124 20
+cmis 125 21
+cmis 126 22
+cmis 127 23
+cmis 40 74
+ccis 20 --__Osc1_Semi*

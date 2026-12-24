@@ -1,0 +1,47 @@
+# requires: multi
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.3 (the owner: "SHIFT should act after 0.5 s"): OCT- held SHIFT_HOLD_MS is SHIFT. Its sign is HOME lit (the
+# button string FX SEL ENV LFO EDIT GLO HOME SAVE ARP SEQ PLAY REC OCT- OCT+, HOME the 7th) and the SHIFT layer of the
+# key lights. OCT- let go sooner with nothing else pressed: the octave down (HOME) as before; held past it: no octave.
+# 1.31.4 (the owner's decision: "SHIFT at 0.3 s"): SHIFT_HOLD_MS 300 (was 500): the times 450 / 550 of 1.31.3 are now
+# 250 / 350 (not SHIFT at 250 ms, SHIFT at 350 ms). SHIFT + ALGO at 350 ms: VOL A
+wait 1500
+tap SEQ
+wait 300
+viewis 10
+echo == OCT- held: no SHIFT at 250 ms, SHIFT at 350 ms
+press OCT-
+wait 250
+ltis --------------------------- ------m-------
+wait 100
+ltis --------------------------- ------#-------
+release OCT-
+wait 300
+tap HOME
+wait 300
+echo == OCT- tapped (released at 250 ms): the octave down; held 350 ms: nothing
+octis 0
+press OCT-
+wait 250
+release OCT-
+wait 300
+octis -1
+tap OCT+
+wait 300
+octis 0
+press OCT-
+wait 350
+release OCT-
+wait 300
+octis 0
+echo == SHIFT + ALGO after 350 ms: VOL A 100 -> 95
+lnvol 0 100 100
+press OCT-
+wait 350
+spin ALGO -5
+wait 200
+release OCT-
+wait 300
+lnvol 0 95 100
+octis 0

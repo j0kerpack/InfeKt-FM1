@@ -1,0 +1,62 @@
+# requires: nofactory v1308
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.8 (the owner, HYB_SPBLINK): SAVE on a sequencer's page with edits, "SAVE PATTERN 1? REC": REC blinks (128 ms
+# on / off, KEY LIGHTS aside: a button) until REC answers it, SAVE takes it back or it times out; then REC as the page
+# has it (dark here; lit while RECORD is on). EDIT > SAVE PATTERN saves at once (no question, nothing blinks). The
+# patch's SAVE (its slot list, V_SAVE) keeps REC lit steadily, as before (not changed)
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+echo == an edit (step 1's VEL), SAVE: the question, REC blinks
+key w0 down 100
+wait 300
+spin K4 -3
+wait 100
+key w0 up
+wait 300
+btnis REC 0
+tap SAVE
+wait 100
+msgis SAVE_PATTERN_1? REC
+echo (the lights' trace: REC, button 11, lit and at the middle level within 500 ms)
+wait 500
+ltbtnseen 11 #m 500
+echo == REC: saved, REC dark again
+tap REC
+wait 300
+said PATTERN 1 SAVED
+wait 600
+ltbtnseen 11 m 500
+echo == SAVE again (another edit), taken back by SAVE: REC dark
+key w0 down 100
+wait 300
+spin K4 -3
+wait 100
+key w0 up
+wait 300
+tap SAVE
+wait 100
+msgis SAVE_PATTERN_1? REC
+wait 400
+ltbtnseen 11 #m 300
+tap SAVE
+wait 600
+ltbtnseen 11 m 500
+echo == RECORD on, SAVE: REC blinks; answered: lit again (RECORD's)
+tap REC
+wait 300
+tap SAVE
+wait 500
+ltbtnseen 11 #m 500
+tap SAVE
+wait 600
+ltbtnseen 11 # 500
+tap REC
+wait 300
+tap HOME
+wait 300

@@ -162,6 +162,7 @@ typedef struct {
     uint8_t r1;                         /* osc 1 (the restart: its jump D; the pulse's rise a tick after it) */
     uint8_t saw, pul, pul0, npl, trl, sin, tab, wrap, on;   /* its parts: the ramp, the pulse on the ticks (tkn > 0),
                                          * the pulse as it is (tkn 0), the narrow pulse, the triangle, the sine, a table */
+    uint8_t nvk;                        /* (1.27.33) saw .. tab as bits 0-6 (co_init): co_nv tests one byte */
     uint8_t fast, ne, sgn, lin;        /* (fast: no step within the response's window, the naive wave alone; sgn: co_sig
                                          * has pieces; lin: straight pieces) */
 } co_o;
@@ -209,6 +210,7 @@ SY_BLKR static void co_init(co_o *o, const sy_osc_t *s, uint32_t inc, int r1, in
     o->sin = on && s->ws != 0.f && s->wave == 0;
     o->tab = on && s->ws != 0.f && s->wave >= 2 && s->wave <= 63 && s->wt;
     if (o->tab) o->wt = s->wt;
+    o->nvk = (uint8_t)(o->saw | o->pul << 1 | o->pul0 << 2 | o->npl << 3 | o->trl << 4 | o->sin << 5 | o->tab << 6);
     o->np = o->npl ? s->ws * 0.803f : 0.f;             /* (the narrow pulse's level: RMS 10 dB under the sine, as the plain oscillator's) */
     o->tri = s->ws * 1.23370055f;
     o->wrap = o->saw | o->pul | o->pul0 | o->npl;
@@ -223,18 +225,19 @@ static CO_RH __attribute__((noinline)) float co_nv(const co_o *o, float t, int r
                                          * few calls) */
 {
     float y = 0.f, e, u;
+    const unsigned k = o->nvk;          /* (1.27.33: the parts' flags as bits, one load; the same tests) */
     if (!o->on) return 0.f;
-    if (o->saw) y += o->wr * (1.f - 2.f * t);
-    if (o->pul) {
+    if (k & 1u) y += o->wr * (1.f - 2.f * t);
+    if (k & 2u) {
         e = t * o->tkn - o->htkn + o->tkm;
         y += o->wp * (rs ? o->pd - 2.f : e <= -0.5f ? o->pd : e >= 0.5f ? o->pd - 2.f : o->pd - 2.f * o->tkf);
     }
-    if (o->pul0) { u = t + o->dd; u -= (float)(int)u; y += o->wp * 2.f * (u - t); }
-    if (o->npl) { u = t + 0.02f; if (u >= 1.f) u -= 1.f; y += o->np * 2.f * (u - t); }
-    if (o->trl) y += o->tri * (t < 0.25f ? 4.f * t : t < 0.75f ? 2.f - 4.f * t : 4.f * t - 4.f);
+    if (k & 4u) { u = t + o->dd; u -= (float)(int)u; y += o->wp * 2.f * (u - t); }
+    if (k & 8u) { u = t + 0.02f; if (u >= 1.f) u -= 1.f; y += o->np * 2.f * (u - t); }
+    if (k & 16u) y += o->tri * (t < 0.25f ? 4.f * t : t < 0.75f ? 2.f - 4.f * t : 4.f * t - 4.f);
     if (lin) return y;
-    if (o->sin) y += o->ws * sy_sin2pi(t);
-    if (o->tab) {
+    if (k & 32u) y += o->ws * sy_sin2pi(t);
+    if (k & 64u) {
         float x = t * (float)SY_WAVE_N, f;
         int j = (int)x;
         if (j >= SY_WAVE_N) j = SY_WAVE_N - 1;

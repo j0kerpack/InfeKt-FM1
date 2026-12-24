@@ -98,7 +98,8 @@ typedef struct {
     float click, click_sg, click_lp;    /* the oscillators' start transient (its position, sign), its DC removal */
     float dip1, dip2;                   /* the high keys' dip filter (transposed direct form II) */
     float p6[4];                        /* CLEANER: the plain oscillators' last two samples, osc 1 and 2 (sy_voice.c pl6) */
-    float n_lp, n_hp, n_x;              /* noise colour */
+    float n_lp, n_hp, n_x;              /* noise colour (HYB_NCOL2: n_lp the filter's state, nf_lp the noise FM's,
+                                         * n_x the last block's c: synth.c voice_block) */
     float nf_lp, nf_x;
     uint8_t lfo_pend;                   /* the free LFOs' start phase is decided at the first block */
 #ifdef SY_UNI_CAP
@@ -135,6 +136,8 @@ typedef struct {
     uint32_t rph1, rph2, rph3, rphs;   /* the phases at the release (synth.c note_on hand-over) */
     uint32_t hph[4][4];                 /* the phases at the starts of the last blocks */
     uint8_t solo;                       /* started with no other key held (synth.c note_on) */
+    float hm[2];                        /* (1.27.17) the matrix's offsets on velocity -> amp (80) and -> filter 2's
+                                         * envelope (77), taken at the note's first block and held (synth.c) */
     float du;                           /* the note's tuning step, -1 .. 1 (synth.c note_on) */
     float pwq1, pwq2;                   /* CLEANER: osc 1's, 2's duty less 0.5 at the last block (synth.c PW_PH) */
     float tk_c, tk_em;                  /* the oscillators' clock (its fraction past the last tick), the emphasis' last
@@ -407,9 +410,67 @@ void sy_set_param_queued(sy_synth *s, int index, int value);   /* the same throu
 void sy_midi(sy_synth *s, uint8_t status, uint8_t d1, uint8_t d2);
 void sy_render(sy_synth *s, float *out_l, float *out_r, const float *in_l, const float *in_r);
 void sy_all_off(sy_synth *s);
+void sy_arp_tick(sy_synth *s);              /* (1.27.7) a block of the part's events and arpeggiator alone, no
+                                         * voices rendered (ARP OUT with the synth off) */
 void sy_clock(sy_synth *s, int st);     /* (1.19.14) a MIDI clock or transport message (0xF8 .. 0xFF) on the clock's fields */
+#define SY_XCLK_HOLD 0xFD                /* (1.26.3) an event (sy_midi): the MIDI clock's reading held while sy_xclk_keep() */
+int sy_xclk_keep(void);                 /* (1.26.3) 1: the clock's reading may be held (a firmware's own; the engine's: 0) */
 extern uint8_t sy_xclk_ul;              /* (1.19.14) 1: the arpeggiator not locked to the MIDI clock's ticks (the app's
                                          * GLO > MIDI > CLK LOCK OFF; 0, locked, as shipped) */
+#ifndef HYB_MTUNE
+#define HYB_MTUNE 0                     /* (1.31.6) 1: MASTER TUNE built in (the two-part builds); 0: 1.31.5's engine. 0 since
+                                         * 1.32.0 (the owner: held back for the release after next; the stored tune is
+                                         * kept, app.c ln_check). Cost: docs/switches.md */
+#endif
+#ifndef HYB_ARPOUT                       /* (1.32.0) 1: GLO > MIDI > ARP OUT built in (1.27.6: the arpeggiators' notes to MIDI
+                                         * out; the two-part builds). 0, as shipped since 1.32.0 (the owner: held back):
+                                         * no line, no effect of a stored ON, which is kept */
+#define HYB_ARPOUT 0
+#endif
+#ifndef HYB_MIDIPART                     /* (1.32.0) 1: GLO > MULTI > MODE SINGLE+MIDI built in (1.27.11, 1.27.12: part B a
+                                         * MIDI-only part with its own arpeggiator; SEQ B hidden in plain SINGLE). 0, as
+                                         * shipped since 1.32.0 (the owner: held back): MODE without it, a stored
+                                         * SINGLE+MIDI is SINGLE (its bit kept), SEQ B in SINGLE as in 1.26.0 */
+#define HYB_MIDIPART 0
+#endif
+#ifndef HYB_KEYHOLD                      /* (1.32.1) 1: HOLD's LATCH and SUSTAIN (GLO > LOOK & FEEL > HOLD MODE), HOLD for the MIDI
+                                         * notes in too, REC held 1 s, ARP HOLD before HOLD (the two-part builds; app.c
+                                         * kh_*). 0: HOLD as 1.32.0's. Cost: docs/switches.md */
+#ifdef HYB_MULTI
+#define HYB_KEYHOLD 1
+#else
+#define HYB_KEYHOLD 0
+#endif
+#endif
+#ifndef HYB_KEYHOLD_PED                  /* (1.32.1) with HYB_KEYHOLD: 1: in HOLD MODE LATCH the sustain pedal (CC 64) toggles
+                                         * HOLD. 0, the owner's decision (1.32.2): an ordinary pedal in both modes */
+#define HYB_KEYHOLD_PED 0
+#endif
+#define SY_OPT_NOPED 16u                 /* (1.32.1) CC 64 no sustain pedal (a matrix source as ever): the app takes it */
+#if defined(HYB_MULTI) && (HYB_ARPOUT || HYB_MIDIPART)
+#define SY_ARPHOOK 1                    /* (1.32.0) the arpeggiator's notes to the app (sy_arp_out) and sy_arp_tick: both
+                                         * features need them */
+#else
+#define SY_ARPHOOK 0
+#endif
+#if HYB_MTUNE
+extern float sy_mtune;                  /* (1.31.6) the concert pitch against A = 440 Hz in semitones, 12 log2(hz / 440),
+                                         * both parts (the app's GLO > MASTER TUNE); 0, as shipped: the engine's output
+                                         * as without it, to the bit. Taken at the part's next block (synth.c blk_cache:
+                                         * added to the bend every oscillator's pitch takes) */
+#endif
+extern uint8_t sy_swo;                  /* (1.27.5) the swing's override: bit 7 set, the arpeggiators swing by bits 0-6
+                                         * whatever the patch's B 6 says (the app's SWING SRC SEQ); 0, the patch's */
+#if SY_ARPHOOK
+extern void (*sy_arp_out)(int part, int note, int vel);   /* (1.27.6) the arpeggiator's notes as they sound, for
+                                         * the app's MIDI out (GLO > MIDI > ARP OUT): called from the part's block
+                                         * (the audio interrupt) on each note the arpeggiator starts (vel 1 .. 127) or
+                                         * ends (vel 0), note -1: the part's notes all ended (sy_all_off). 0 (as
+                                         * shipped): none, the engine as 1.27.5 */
+#endif
+float sy_swing48(int b, float q);       /* (1.27.5) the arpeggiator's swing law: the delay of a note on an odd sixteenth
+                                         * of its pattern, in 48ths of a beat, for swing b (0 .. 127) at a step of q
+                                         * beats */
 int sy_voices_active(const sy_synth *s);
 int sy_note_voices(const sy_synth *s);   /* (after 1.18C34) the voices a note struck alone takes now (the patch's unison,
                                          * the caps: UNISON MAX / MONO UNI MAX), for a firmware's governor floor */

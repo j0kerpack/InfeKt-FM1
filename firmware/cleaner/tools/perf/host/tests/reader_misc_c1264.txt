@@ -1,0 +1,104 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.4: the screen reader, stage 1, its edges (app.c rd_frame): nothing said while no reader listens; a new reader
+# hears the screen first; a value the clock moves (GLO > TEMPO under an external clock) is not chattered, one the
+# player changes is said; two knobs turned together: the one turned last in full; a message that comes with an action
+# is said first (the page's words after it, not cutting it off); the pages of stage 2 say their name and the patch
+wait 1500
+echo == 1: no reader: pages, knobs, lists change, nothing is said
+rdclr
+tap SEL
+wait 300
+spin K1 -3
+wait 400
+tap GLO
+wait 300
+spin SELECT 3
+wait 300
+rdnone
+echo == 2: a reader starts listening: the screen first (GLO's MULTI line (1.32.0: without MASTER TUNE), its place, the lines shown)
+listen
+rdlast
+said GLOBAL. MULTI SINGLE, 4 OF 1
+echo == 3: GLO > TEMPO with an external clock running at 97 BPM: its value moves by itself, not said
+spin SELECT -30
+wait 300
+rdln
+rdclr
+clock 96 26
+wait 100
+clock 96 26
+wait 100
+rdnone
+echo == 4: the clock gone (a second), K4 on TEMPO: the player's change, its value said
+wait 2000
+rdclr
+spin K4 1
+wait 400
+rdval
+spin K4 -1
+wait 400
+rdval
+wait 1500
+echo == 5: two knobs turned together on FILTER 1 (the strip shows both, short): the one turned last said in full
+tap SEL
+wait 400
+spin K1 -2
+wait 100
+spin K2 3
+wait 400
+rdlast
+said Resonance 3
+spin K1 1
+wait 400
+rdlast
+said Cutoff
+wait 10100
+echo == 6: a knob that opens its list of values (FLT MODES' FILT 1): its name and value, the list said on "where"
+spin SELECT 2
+wait 400
+rdpg FILTERS
+spin K1 1
+wait 450
+rdkn
+where
+wait 100
+rdwh
+spin K1 1
+wait 450
+rdkn
+spin K1 -1
+wait 450
+rdkn
+wait 3300
+said FILTERS, FLT MODES, 3 OF 4
+echo == 7: the stage-2 pages: their names and the patch
+tap SEQ
+wait 400
+rdpg SEQ_A
+where
+wait 100
+rdlast
+tap SEQ
+wait 400
+rdpg DRUMS
+tap HOME
+wait 400
+rdpg HOME
+tap GLO
+wait 300
+spin SELECT 9
+wait 300
+rdln
+tap HOME
+wait 300
+tap SEQ
+wait 300
+tap SEL
+wait 400
+rdpg DRUM_KIT
+tap HOME
+wait 400
+rdlast
+rdsum

@@ -1,0 +1,61 @@
+# requires: nofactory multi keyhold
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.32.1: GLO > LOOK & FEEL > HOLD MODE: LATCH as shipped, REC and K4 step it, written by itself (settings_t mig 0x08), read at
+# the next power-on; the screen reader says the line; the notes held stay as it changes
+wait 1500
+listen
+arpa 0
+hmis LATCH
+tap REC
+wait 200
+key w0 down 100
+wait 50
+key w0 up
+wait 100
+tap GLO
+wait 300
+glopos LOOK_&_FEEL
+tap REC
+wait 300
+glopos HOLD_MODE
+wait 300
+hmis LATCH - LATCH
+glolcdis LOOK_&_FEEL LATCH
+said HOLD MODE LATCH
+tap REC
+wait 300
+hmis SUSTAIN - SUSTAIN
+said SUSTAIN
+shot hold-mode.png
+gset 53
+key w2 down 100
+wait 50
+key w2 up
+wait 100
+gset 53,57
+spin K4 1
+wait 200
+hmis LATCH - LATCH
+gset 53,57
+key w4 down 100
+wait 50
+key w4 up
+wait 100
+gset 60
+spin K4 1
+wait 200
+hmis SUSTAIN
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap REC
+wait 200
+said Hold OFF
+wait 3000
+hmis SUSTAIN SUSTAIN
+echo == the next power-on: SUSTAIN (HOLD itself is in no stored object: off)
+reboot
+wait 1500
+hmis SUSTAIN SUSTAIN

@@ -6,7 +6,7 @@
 // they come back under other port names; the maker's Open firmware's identities; resume checks the FM-1 came back as
 // the product; a damaged package is caught by its checksums; the m-bootloader step (installBoot). Added here: the port
 // names of this firmware (its former name and InfeKt-FM1) are asked by themselves, and the identity's version.
-//   node test_installer.mjs M-BOOTLOADER.fwsc        (m-bootloader-1.2.fwsc: an FM-1 package with an installer)
+//   node test_installer.mjs M-BOOTLOADER.fwsc        (m-bootloader/fm1-uboot-3.1.fwsc: an FM-1 package with an installer)
 import fs from "fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -206,13 +206,16 @@ check(productOf(raw) === "FM-1_099" && ldr && ldr.len > 0, "the package: FM-1_09
   check(steps.join() === "bootstart,bootwrite,bootdone", `steps: ${steps.join()}`);
   check(dev.reboots === 1, "waited for the restart");
 }
-{
+// what the running firmware stages (felucca-bsp chip/ota.c ota_stage): the outer head's length, at most 0x4E00
+check(ldr.len - 0x20 <= 0x4E00 && !ufwEntries(image)[0], `the installer fits the firmware's staging area (${ldr.len - 0x20} of ${0x4E00}), no flash.bin`);
+for (const f of [0x856014, 0xB36014, 0xEF4016]) {          /* both chips of the FM-1; an unknown one */
   const dev = new FakeFM1({ accept: true });
-  dev.flash = 0xB36014;
-  let err = null;
-  try { await new Updater(dev.access).installBoot(image, PRODUCT); } catch (e) { err = e; }
-  check(err && err.code === "bootflash" && err.detail === "UC25HQ80" && !dev.finished && dev.served === 0,
-        "m-bootloader on an FM-1 that says UC25HQ80: bootflash, nothing asked");
+  dev.flash = f;
+  let got = null, err = null;
+  try { got = await new Updater(dev.access).installBoot(image, PRODUCT); } catch (e) { err = e; }
+  if (FLASH_PARTS[f]) check(!err && got === PRODUCT && dev.finished && dev.bad === 0, `m-bootloader on the ${FLASH_PARTS[f]}: installs`);
+  else check(err && err.code === "bootflash" && err.detail === "EF4016" && !dev.finished && dev.served === 0,
+             "m-bootloader on an unknown flash chip: bootflash, nothing asked");
 }
 {
   const dev = new FakeFM1({ accept: false });
@@ -260,8 +263,7 @@ const UNIVERSAL = [0xF0, 0x7E, 0x7F, 0x06, 0x02, 0x47, 0x31, 0x00, 0x19, 0x00, 0
   check(!parseIdentity(UNIVERSAL) && foreignOf(UNIVERSAL) === "MIDI ID 47", "a universal identity reply: other gear");
 }
 // ---- added (1.12): the flash chip's JEDEC ID after the text (felucca-bsp#29, bytes 24..26): the identity still the
-// FM-1's (the text up to its first zero), the chip read; an unknown chip refused before anything is sent; m-bootloader
-// not on the UC25HQ80
+// FM-1's (the text up to its first zero), the chip read; an unknown chip refused before anything is sent
 const idFlash = (txt, f) => { const a = idFrame(txt), u = unpack7(a.slice(1, -1)).slice(0, 34); u[30] = f >> 16; u[31] = (f >> 8) & 0xFF; u[32] = f & 0xFF; return [0xF0, ...pack7(u), 0xF7]; };
 {
   const a = parseIdentity(idFlash("FM-1_13011200", 0xB36014)), b = parseIdentity(idFrame("FM-1_13011200"));

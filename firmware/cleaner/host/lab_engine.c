@@ -4,7 +4,7 @@
  * a stereo 24-bit WAV at 46,875 Hz; the audio input from the raw int32 file named by $INPUT (24-bit values, left and
  * right in turn). SY_FS overrides the rate, SY_OPT the option flags (synth.h), SY_OSC_CLEAN osc 1 and 2's
  * ORIGINAL (0) .. CLEAN (1), SY_FLT_SMOOTH=1 the filters' base values gliding (GLO > AUDIO > FILT KNOBS SMOOTH),
- * SY_START_BUDGET the voice starts a block takes (synth.c START_SPREAD; 0 no limit), SY_REST=1: "rest B" on stderr at the
+ * SY_MTUNE=HZ the concert pitch (GLO > MASTER TUNE; the two-part build), SY_START_BUDGET the voice starts a block takes (synth.c START_SPREAD; 0 no limit), SY_REST=1: "rest B" on stderr at the
  * end, the block from which part A's effects rest to the end (-1: not resting at the end; tools/perf/tailtest.py).
  * Built with HYB_MULTI (two parts, synth.h sy_multi_t): preset loads part A, the notes and MIDI go through the setup
  * (sy_multi_midi; SINGLE at the start: part A alone, as without HYB_MULTI), and more commands: presetb FILE (part B's
@@ -14,6 +14,7 @@
  * one part alone). */
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 #include "synth.h"
 
@@ -105,6 +106,9 @@ int main(int argc, char **argv)
         SB.flt_sm = S.flt_sm;
 #endif
     }
+#if HYB_MTUNE
+    if (getenv("SY_MTUNE")) sy_mtune = (float)(12. * log2(atof(getenv("SY_MTUNE")) / 440.));   /* (1.31.6) MASTER TUNE, Hz */
+#endif
     if (getenv("SY_CPU2")) sy_set_cpu2(cpu2_now, cpu2_done);
     if (getenv("SY_START_BUDGET")) sy_start_budget = (uint8_t)atoi(getenv("SY_START_BUDGET"));   /* (synth.c START_SPREAD:
                                          * the voice starts a block takes, 0 no limit) */

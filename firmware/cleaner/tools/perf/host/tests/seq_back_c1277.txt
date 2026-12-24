@@ -1,0 +1,137 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.7 (the owner's device finding on 1.27.6): SEQ leads back to the sequencer page one came from: from a page's
+# EDIT list (any line, COPY TO's chooser) and from the drums' STEP DEFAULTS SEQ returns to that
+# page (until 1.27.6 it stepped on to the next sequencer, as from the page); the kit's pages and the launcher (by
+# LFO) back to the drums' page as before; on a sequencer page itself SEQ steps on as before
+# (V_SEQ 10, V_DRUM 11, V_KIT 12, V_LNCH 13)
+wait 1500
+listen
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+echo == the drums' page: EDIT, SEQ: the drums' page, the list closed
+tap EDIT
+wait 300
+seonis 1
+tap SEQ
+wait 300
+viewis 11
+seonis 0
+echo == the list's SWING line, SWING SRC, then SEQ
+tap EDIT
+wait 300
+turn SELECT 5
+wait 100
+selcdis DRUM_EDIT SWING_0
+tap SEQ
+wait 300
+viewis 11
+seonis 0
+tap EDIT
+wait 300
+turn SELECT 4
+wait 100
+tap REC
+wait 200
+tap SEQ
+wait 300
+viewis 11
+seonis 0
+echo == COPY TO's chooser, then SEQ
+tap EDIT
+wait 300
+turn SELECT 2
+wait 100
+tap REC
+wait 200
+seonis 1
+tap SEQ
+wait 300
+viewis 11
+seonis 0
+echo == STEP DEFAULTS (ENV), SEQ: the drums' page
+tap ENV
+wait 300
+sdefis 1
+tap SEQ
+wait 300
+viewis 11
+sdefis 0
+echo == the kit's pages, SEQ: the drums' page (as before)
+tap FX
+wait 300
+viewis 12
+tap SEQ
+wait 300
+viewis 11
+tap SEL
+wait 300
+viewis 12
+tap SEQ
+wait 300
+viewis 11
+echo == the launcher by LFO, SEQ: the drums' page (as before)
+tap LFO
+wait 300
+viewis 13
+tap SEQ
+wait 300
+viewis 11
+echo == on the drums' page itself SEQ steps on (as before)
+tap SEQ
+wait 300
+viewis 10
+echo == LAYER: SEQ A's page, EDIT, SEQ: SEQ A's page
+mxmode 1
+wait 200
+sqshow 0
+wait 300
+pageis 10 0 0
+tap EDIT
+wait 300
+seonis 1
+tap SEQ
+wait 300
+pageis 10 0 0
+seonis 0
+echo == SEQ B's page, EDIT (its SWING line), SEQ: SEQ B's page
+sqshow 1
+wait 300
+pageis 10 0 1
+tap EDIT
+wait 300
+turn SELECT 9
+wait 100
+tap SEQ
+wait 300
+pageis 10 0 1
+seonis 0
+echo == SINGLE (HYB_MIDIPART 0; else SINGLE+MIDI): SEQ B's MIDI-only page, EDIT, SEQ: that page
+# (1.27.11: SEQ B's MIDI-only page in SINGLE+MIDI alone; 1.32.0, HYB_MIDIPART 0: in SINGLE again: "mxmode seqb")
+mxmode seqb
+wait 200
+tap HOME
+wait 300
+sqshow 1
+wait 300
+pageis 10 0 1
+tap EDIT
+wait 300
+seonis 1
+tap SEQ
+wait 300
+pageis 10 0 1
+seonis 0
+echo == SINGLE: SEQ A's page, EDIT, SEQ: SEQ A's page
+sqshow 0
+wait 300
+pageis 10 0 0
+tap EDIT
+wait 300
+tap SEQ
+wait 300
+pageis 10 0 0
+seonis 0

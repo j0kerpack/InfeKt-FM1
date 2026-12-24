@@ -1,0 +1,59 @@
+# requires: nofactory vcal
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.7: the cases of GLO > VELOCITY > CALIBRATE that preset_anywhere_c11947 and velo_probe_c12735 held up to 1.30.6,
+# for a build with the page (HYB_VCAL 1; 0 as shipped leaves it out): PRESET does nothing on CALIBRATE (the keys are
+# measured there); the top row's probe on while CALIBRATE is open with VELOCITY OFF, quiet when it is left
+gl47
+wait 1500
+listen
+autosave 0
+echo == kept: GLO > VELOCITY > CALIBRATE
+tap GLO
+wait 300
+glopos VELOCITY
+tap REC
+wait 200
+glopos CALIBRATE
+tap REC
+wait 200
+turn PRESET 1
+wait 100
+unsaid Preset
+msgis none
+viewis 5
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+echo == VELOCITY OFF (K4 on GLO's VELOCITY): quiet on HOME
+tap GLO
+wait 300
+glopos VELOCITY
+spin K4 1
+wait 300
+tap HOME
+wait 300
+probeis 0
+echo == CALIBRATE open: on; left: quiet
+tap GLO
+wait 300
+glopos VELOCITY
+tap REC
+wait 300
+glopos CALIBRATE
+tap REC
+wait 300
+probeis 1
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+viewis 0
+probeis 0

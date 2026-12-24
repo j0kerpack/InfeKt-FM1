@@ -1,0 +1,185 @@
+# requires: nofactory multi
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.5: the screen reader, stage 2, with the sequencers running: nothing said without a player's action (30 s on
+# each stage-2 page while SEQ A, SEQ B and the drums run from the launcher, its rows changing their patterns at the
+# bars' lines; the running step, the tempo, the load, the level and the voices move by themselves), then a flood on
+# the step page (keys and knobs as fast as hands go): few SAYs (rdcount), the last one what the screen shows
+wait 1500
+lncyc 1
+mxmode 1
+bpm 180
+lnsq 1 0 2
+lnsq 2 1 2
+lnsq 3 2 2
+drpat 1 2 0
+drpat 2 2 1
+echo == the launcher's rows 1 and 2 (2x each: patterns change at every second bar), PLAY
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+tap SEQ
+wait 400
+viewis 13
+spin K1 1
+wait 300
+spin K3 1
+wait 300
+spin K4 2
+wait 300
+spin SELECT 1
+wait 300
+spin K1 2
+wait 300
+spin K3 2
+wait 300
+spin K4 2
+wait 300
+spin SELECT -1
+wait 300
+tap PLAY
+wait 600
+listen
+said LAUNCHER
+echo == 30 s on the launcher: nothing said
+rdclr
+wait 30000
+rdnone
+echo == 30 s on the drums' page: nothing said
+tap SEQ
+wait 400
+viewis 11
+said DRUMS
+rdclr
+wait 30000
+rdnone
+echo == 30 s on SEQ A's page (its pattern changes at the lines): nothing said
+tap SEQ
+wait 400
+viewis 10
+said SEQ A
+rdclr
+wait 30000
+rdnone
+echo == 30 s on SEQ B's page: nothing said
+tap SEQ
+wait 400
+said SEQ B
+rdclr
+wait 30000
+rdnone
+echo == 30 s on HOME (the load, the voices, the level, the tempo move): nothing said
+tap HOME
+wait 400
+said HOME
+rdclr
+wait 30000
+rdnone
+echo == 30 s in PLAY mode: nothing said
+press PLAY
+wait 700
+release PLAY
+wait 400
+said PLAY MODE
+rdclr
+wait 30000
+rdnone
+press PLAY
+wait 700
+release PLAY
+wait 400
+echo == the drum kit, 30 s: nothing said
+seqlast 2
+tap SEQ
+wait 300
+tap SEL
+wait 400
+viewis 12
+said DRUM KIT
+rdclr
+wait 30000
+rdnone
+tap HOME
+wait 300
+seqlast 1
+echo == a player's action while running: a step held is said (once its key rests), the pattern changing at the
+echo    line after it is not
+tap SEQ
+wait 400
+tap SEQ
+wait 400
+tap SEQ
+wait 400
+tap SEQ
+wait 400
+viewis 10
+said SEQ A
+key w5 down
+wait 450
+rdf
+key w5 up
+wait 300
+rdclr
+wait 15000
+rdnone
+echo == a flood on the step page: 16 step keys struck 30 ms apart (each a tap: on / off), twice
+rdcount 0
+strum 0 15 30
+strum 0 15 30
+wait 600
+rdcount - 4
+rdf
+echo == OCT+ / OCT- 6 times fast (LENGTH 16: one block, nothing moves), a step key held and VEL turned fast
+rdcount 0
+tap OCT+
+tap OCT-
+tap OCT+
+tap OCT-
+tap OCT+
+tap OCT-
+wait 600
+rdcount - 1
+rdcount 0
+key w3 down
+wait 450
+turn K4 60 10
+wait 600
+rdcount - 4
+rdkn
+key w3 up
+wait 1700
+echo == a flood on the drums' page: the instruments' keys struck fast (b0 .. b10), the last one said
+tap SEQ
+wait 400
+tap SEQ
+wait 400
+tap SEQ
+wait 400
+viewis 11
+rdcount 0
+tapkey b0
+wait 20
+tapkey b1
+wait 20
+tapkey b2
+wait 20
+tapkey b3
+wait 20
+tapkey b4
+wait 20
+tapkey b5
+wait 20
+tapkey b6
+wait 20
+tapkey b7
+wait 20
+tapkey b8
+wait 20
+tapkey b9
+wait 20
+tapkey b10
+wait 600
+rdcount - 3
+rdf
+rdsum

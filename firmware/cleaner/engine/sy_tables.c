@@ -99,11 +99,19 @@ static const pt CH_HZ[] = {{0, 0.00213f}, {1, 0.0035f}, {2, 0.00524f}, {3, 0.007
     {111, 6.1703f}, {112, 6.7226f}, {113, 7.3259f}, {114, 8.1069f}, {115, 8.8883f}, {116, 9.6693f}, {117, 10.59f},
     {118, 11.694f}, {119, 12.799f}, {120, 13.904f}, {121, 16.708f}, {122, 20.48f}, {123, 24.252f}, {124, 28.029f},
     {125, 34.993f}, {126, 42.523f}, {127, 50.052f}};
-/* modulation.md: LFO 1 -> pitch, peak cents by the distance from 64 */
-static const pt LFO_CENTS[] = {{0, 0}, {4, 4.8f}, {8, 9.5f}, {12, 20.6f}, {16, 31.4f}, {20, 56}, {24, 81}, {28, 141},
-    {32, 200}, {40, 400}, {48, 800}, {56, 1600}, {64, 3200}};
-/* modulation.md: LFO 3 amount (unipolar), cents */
-static const pt L3_CENTS[] = {{0, 0}, {32, 8}, {64, 50}, {96, 200}, {127, 800}};
+/* modulation.md: LFO 1 -> pitch, peak cents by the distance from 64. 1.27.15 MEASURED (tools/measure/lfo_pitch2.py
+ * l1, black box): straight in cents between the nodes above 32 as below (-36 / 44 / -52 / 54 / 60 / 62: 300 / 600 /
+ * 1200 / 1400 / 2400 / 2800 cents; until 1.27.14 a log interpolation there, up to 6 % low), and the top value 127 (+63)
+ * as -64's 3200 (-63: 3000); the table is read by the byte (64 = 0), signed */
+static const pt LFO_CENTS[] = {{0, 0}, {8, 9.5f}, {12, 20.6f}, {16, 31.4f}, {24, 81}, {32, 200}, {40, 400}, {48, 800},
+    {56, 1600}, {64, 3200}};   /* (1.27.15: the nodes 4, 20, 28 dropped, the lines through their neighbours as close to
+    * the reference's 2 / 4 / 6 / 18 / 20 / 22 / 28: 2.37 / 4.76 / 7.15 / 43.79 / 56.17 / 68.54 / 140.71 cents, within
+    * 0.21; 12 kept: 20.60) */
+/* LFO 3 amount (unipolar), cents: straight between nodes 16 steps apart. 1.27.15 MEASURED (tools/measure/lfo_pitch2.py
+ * l3, black box, amounts 4-127: within 0.3 cent of these lines; until 1.27.14 five nodes from modulation.md, 0-32
+ * straight to 8 and a log interpolation above: 2.0 / 4.0 / 35.5 cents at 8 / 16 / 58 against 1.18 / 2.37 / 38.9) */
+static const float L3_CENTS[9] = {0, 2.37f, 7.93f, 20.58f, 50, 100, 200, 400, 826.67f};   /* (at 0, 16, .. 112, 128: the
+                                         * last piece through 800 at 127) */
 /* modulation.md: LFO 3 fade-in: wait and ramp, s (fitted to "full depth after"; ASSUMPTION for the split) */
 static const pt FADE_D[] = {{0, 0}, {64, 0.f}, {96, 0.3f}, {127, 2.0f}};
 static const pt FADE_R[] = {{0, 0}, {32, 0.1f}, {64, 0.5f}, {96, 1.3f}, {127, 75.f}};
@@ -223,8 +231,9 @@ SY_COLD void sy_tables_init(sy_synth *s)
                                          * step per block); LFO_TB: MEASURED 1.19.25, synth.c lfo_hz */
         (void)LFO_HZ;
         s->tables[T_CH_HZ][v] = interp(CH_HZ, N(CH_HZ), x, 1);
-        s->tables[T_LFO_CENTS][v] = interp(LFO_CENTS, N(LFO_CENTS), x, x > 32.f);
-        s->tables[T_L3_CENTS][v] = interp(L3_CENTS, N(L3_CENTS), x, x > 32.f);
+        d = v == 127 ? 64.f : sy_absf(x - 64.f);      /* (d: reused below) */
+        s->tables[T_LFO_CENTS][v] = (v < 64 ? -1.f : 1.f) * interp(LFO_CENTS, N(LFO_CENTS), d, 0);
+        s->tables[T_L3_CENTS][v] = L3_CENTS[v >> 4] + (x - (float)(v & ~15)) * (1.f / 16.f) * (L3_CENTS[(v >> 4) + 1] - L3_CENTS[v >> 4]);
         s->tables[T_FADE_D][v] = interp(FADE_D, N(FADE_D), x, 0);
         s->tables[T_FADE_R][v] = interp(FADE_R, N(FADE_R), x, x > 32.f);
         s->tables[T_PORTA][v] = interp(PORTA_TAU, N(PORTA_TAU), x, x > 16.f);

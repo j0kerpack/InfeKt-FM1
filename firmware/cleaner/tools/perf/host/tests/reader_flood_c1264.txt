@@ -1,0 +1,99 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.4: the screen reader under fast turns (app.c rd_frame: ann_later, the platform's own rate limit). A knob or a
+# list turned fast says the newest once it rests (RD_KNOB_MS 250, RD_LIST_MS 120) and, while it keeps turning, at
+# least every 4 x that: few messages, the last value always said (rdkn / rdln: the screen as drawn). rdcount: the SAYs,
+# their bytes and the time they hold the USB IN pipe (16 USB-MIDI packets a 1 ms frame; SysEx goes before notes and
+# the clock there, usb.c ep1_tx: that time is the most a note or a clock tick waits behind them)
+wait 1500
+listen
+said HOME
+echo == 1: K1 on FILTER 1, 60 detents 10 ms apart (0.6 s)
+tap SEL
+wait 600
+rdcount 0
+turn K1 -60 10
+wait 600
+rdcount - 2
+rdkn
+echo == 2: the same knob for 3 s (300 detents, 10 ms), up and down
+wait 10100
+rdcount 0
+turn K1 150 10
+turn K1 -150 10
+wait 600
+rdcount - 5
+rdkn
+echo == 3: all four knobs at once, fast (two in the strip: the one turned last said in full)
+wait 10100
+rdcount 0
+turn K2 30 10
+turn K3 30 10
+wait 600
+rdcount - 3
+said Filt Env Amt
+echo == 4: SELECT through the blocks into the EDIT list, fast: said once it rests, the page's name kept though the
+echo    list's line moved on before it was said
+wait 10100
+rdcount 0
+turn SELECT 6 15
+wait 600
+rdcount - 2
+rdpg FILTERS_EDIT
+echo == 5: a long list fast: GLO > MIDI > MIDI CC > CC LIST (1.27.32), 100 lines 10 ms apart
+# (1.32.0: MIDI the fifth line, no MASTER TUNE; MIDI CC the sixth, no ARP OUT)
+tap GLO
+wait 300
+spin SELECT 4
+wait 300
+tap REC
+wait 300
+spin SELECT 5
+wait 300
+tap REC
+wait 300
+tap REC
+wait 600
+rdpg CC_LIST
+rdcount 0
+turn SELECT 100 10
+wait 600
+rdcount - 4
+rdln
+rdcount 0
+turn SELECT -100 10
+wait 600
+rdcount - 4
+rdln
+echo == 6: K4 on GLO's TEMPO, fast
+tap GLO
+wait 600
+rdcount 0
+turn K4 40 10
+wait 600
+rdcount - 3
+rdval
+turn K4 -40 10
+wait 600
+rdval
+echo == 7: PRESET through the bank, fast (each patch loaded once it settles)
+tap HOME
+wait 300
+rdcount 0
+turn PRESET 60 10
+wait 600
+rdcount - 4
+rdpg PRESETS
+wait 3500
+echo == 8: keys played while the knob sweeps (the host has no USB pipe: the pipe's time is rdcount's figure)
+wait 10100
+tap SEL
+wait 600
+rdcount 0
+strum 0 7 40
+turn K1 100 10
+strum 0 7 40
+wait 600
+rdcount - 3
+rdkn

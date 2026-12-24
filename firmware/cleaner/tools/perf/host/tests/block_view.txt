@@ -1,6 +1,8 @@
-# requires: nofactory
+# requires: nofactory bvstack
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 J0KERPACK
+# (1.31.6: STACK is out of the release, HYB_BVSTACK 0: this script runs in a build with it, HYB_BVSTACK 1; the TABS
+# row alone, without the GLO line: block_tabs_c1316.txt)
 # 1.19.32 (a test build): GLO > BLOCK VIEW (app.c G_BVIEW, set.bv, bv_tabs, tb_*): the place under the lit block shows
 # the next block dim (STACK, as before) or a row of the list's names (TABS, this build's default). A line on GLO's
 # first page after KEY LIGHTS; REC switches it (as KEY LIGHTS); saved with GLO's settings (SAVE), a change not saved is
@@ -21,19 +23,21 @@ bvis 0 TABS -
 tap GLO
 wait 200
 glopos BLOCK_VIEW
-glolcdis GLOBAL TABS
+glolcdis LOOK_&_FEEL TABS
 glofit
 stripfit glo
 echo == REC: STACK (chosen), REC again: TABS (chosen); nothing written yet
 tap REC
 wait 200
 bvis 1 STACK -
-glolcdis GLOBAL STACK
+glolcdis LOOK_&_FEEL STACK
 tap REC
 wait 200
 bvis 2 TABS -
-glolcdis GLOBAL TABS
+glolcdis LOOK_&_FEEL TABS
 echo == SELECT steps the same in either view: HOME's list, a menu's to EDIT and BACK
+tap HOME
+wait 100
 tap HOME
 wait 300
 spin SELECT 1
@@ -59,6 +63,8 @@ glopos BLOCK_VIEW
 tap REC
 wait 200
 bvis 1 STACK -
+tap HOME
+wait 100
 tap HOME
 wait 300
 spin SELECT 1
@@ -93,11 +99,13 @@ bvis 1 STACK 1
 tap GLO
 wait 200
 glopos BLOCK_VIEW
-glolcdis GLOBAL STACK
+glolcdis LOOK_&_FEEL STACK
 echo == a change by REC (TABS): 1.19.70 written at once (no SAVE): kept over a reboot
 tap REC
 wait 200
 bvis 2 TABS 2
+tap HOME
+wait 100
 tap HOME
 wait 300
 edzero
@@ -111,6 +119,8 @@ glopos BLOCK_VIEW
 tap SAVE
 wait 500
 bvis 2 TABS 2
+tap HOME
+wait 100
 tap HOME
 wait 300
 edzero
@@ -143,6 +153,8 @@ tap SAVE
 wait 500
 bvis 2 TABS 2
 tap HOME
+wait 100
+tap HOME
 wait 300
 setpoke bv 9
 reboot
@@ -154,6 +166,8 @@ wait 200
 glopos BLOCK_VIEW
 bvis 0 TABS -
 echo == HOME
+tap HOME
+wait 100
 tap HOME
 wait 300
 spin SELECT -9
@@ -262,10 +276,17 @@ wait 200
 tbis <DMOD,PHAS,*CHOR,DIST,LVL>
 spin SELECT 1
 wait 200
-tbis <PHAS,CHOR,*DIST,LVL,EDIT
+tbis <PHAS,CHOR,*DIST,LVL,MFX>
 spin SELECT 1
 wait 200
-tbis <PHAS,CHOR,DIST,*LVL,EDIT
+tbis <CHOR,DIST,*LVL,MFX,MCMP>
+spin SELECT 1
+wait 200
+echo == (1.27.25: MASTER FX, MASTER COMP after LEVEL)
+tbis <DIST,LVL,*MFX,MCMP,EDIT
+spin SELECT 1
+wait 200
+tbis <DIST,LVL,MFX,*MCMP,EDIT
 spin SELECT 1
 wait 200
 viewis 3

@@ -1,0 +1,129 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.35 (the owner's decision): the launcher's columns 40 / 44 / 44 / 44 / 60 px (row number, the three parts'
+# patterns, the mode); the row number in FONT_L as the patterns in every row, the mode in FONT_L ("REP" too); each
+# text centred by its ink; the tempo in FONT_M under the row numbers, the battery 13 rows high. The cells' texts as
+# drawn (lnrow, lnmd), the cells drawn per change (lncnt) and the screenshots for the layout's check (ln_*.png; the
+# margins measured by cleaner/tools/perf/host/ln_layout.py)
+wait 1500
+listen
+lncyc 1
+mxmode 1
+bpm 120
+lnsq 1 0 2
+lnsq 2 0 2
+lnsq 3 0 2
+drpat 1 2 0
+lnset 1 1 0 1
+lnset 2 12 3 0
+lnmd 2 1
+lnset 3 2 16 1
+lnmd 3 4
+lnset 5 3 0 0
+lnmd 5 2
+lnset 12 10 11 1
+lnset 16 16 16 1
+lnmd 16 3
+tap SEQ
+wait 200
+tap SEQ
+wait 200
+tap SEQ
+wait 300
+viewis 13
+lnis 0 0 1 0
+echo == stopped, row 1 selected: REP, 1x, 8x, NO, 2x
+lnrow 1 1 0 1
+lnrow 2 12 3 0
+lnmd 2 1 is
+lnmd 3 4 is
+lnmd 4 5 is
+lnmd 5 2 is
+shot ln_stop_r1.png
+echo == SELECT: one row down, the cells that changed drawn (21 of 25; as 1.27.34)
+lncnt
+turn SELECT 1
+wait 300
+lncnt 21
+lnis 0 0 2 0
+shot ln_stop_r2.png
+turn SELECT -1
+wait 300
+echo == a part key held (SYNTH 1): its cell of the row selected and its knob framed
+key w0 down
+wait 1500
+shot ln_key_held.png
+key w0 up
+wait 200
+lnvol 0
+echo == SYNTH 2 muted (a tap)
+tapkey w1
+wait 300
+lnvol 2
+shot ln_muted.png
+tapkey w1
+wait 300
+lnvol 0
+echo == row 1 playing, row 2 waiting
+tap PLAY
+wait 300
+lnis 1
+turn SELECT 1
+wait 100
+tap PLAY
+wait 300
+lnis 1 2 2 0
+lncol 0 0
+shot ln_play_wait.png
+wait 2500
+lnis 2
+shot ln_play2.png
+tap PLAY
+wait 300
+lnis 0
+echo == rows 12 .. 16 (two-digit numbers): row 12 selected
+turn SELECT 10
+wait 400
+lnis 0 0 12 0
+lnrow 12 10 11 1
+lnmd 16 3 is
+shot ln_r12.png
+echo == the tempo 190 (the knob's highest), then an external clock at 250
+bpm 190
+wait 400
+shot ln_bpm190.png
+xm 250
+wait 3000
+xclkis 1 240 260
+shot ln_bpm_ext.png
+xm stop
+wait 1500
+echo == the battery low (red), not read (the outline), half (yellow)
+batt 0
+wait 400
+shot ln_batt_low.png
+batt -1
+wait 400
+shot ln_batt_none.png
+batt 1
+wait 400
+shot ln_batt_half.png
+batt 3
+wait 400
+echo == the sets' page, a question shown (CLEAR ROWS?)
+turn SELECT -20
+wait 300
+turn SELECT -1
+wait 300
+lsis 1 1 0
+turn K4 2
+wait 100
+tap REC
+wait 300
+lsis 1 1 2 1
+said CLEAR ROWS? REC
+shot ln_sets_ask.png
+turn K4 -1
+wait 300
+shot ln_sets_save.png

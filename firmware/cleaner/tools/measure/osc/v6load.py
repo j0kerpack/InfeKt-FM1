@@ -27,7 +27,12 @@ The readings (PROVENANCE 9g): 37 variants on a test patch and the init patch, an
                                               at least); a reading is clear when that step is twice any other step
     python3 v6load.py fit2 BANK OUT.json...    the units (synth.c V6_*): the linear program with the least total
                                               violation at a 2 % margin; prints each reading against the new and the
-                                              earlier model and the counts exact / one step off / more"""
+                                              earlier model and the counts exact / one step off / more
+
+1.27.21:
+    python3 v6load.py modes INIT.raw [ENGINE]  the init patch (INIT.raw: the 256-byte init patch) with filter 1 in
+                                              mode 0 / 4 / 5 / 6 / 7, 0-7 silent companions: the onset (voices on) on
+                                              the 6.3-12.7 kHz bands and on their tilt, as onsets() reads it"""
 import os, sys, json
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -327,7 +332,28 @@ def fit2(bank, files):
     print('exact / one step off / more:', st)
 
 
+def modes(initf, eng, reps=3):
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = []
+    for m in (0, 4, 5, 6, 7):
+        p = bytearray(open(initf, 'rb').read()); p[PB + 60] = 127; p[97] = 0; p[94] = 0; p[PB + 1] = 0
+        p[113] = 0; p[105] = 0; p[51] = m
+        for k in range(8):
+            ev, sl = events(k, reps=reps); jobs.append((m, k, p, ev, sl))
+    with ThreadPoolExecutor(4) as ex: R = list(ex.map(lambda j: thirds(mlab.render(eng, j[2], j[3]), j[4]), jobs))
+    C = R[0][0]; hb = (C >= 6000) & (C < 13000); md = (C >= 900) & (C < 2600); T = {}
+    for (m, k, *_), (_, t) in zip(jobs, R): T.setdefault(m, {})[k] = t
+    for m, D in T.items():
+        h = [(D[k] - D[0])[hb].mean() for k in sorted(D)]; t = [(D[k] - D[0])[hb].mean() - (D[k] - D[0])[md].mean() for k in sorted(D)]
+        (kh, sh), (kt, st) = onset(h), onset(t)
+        k = kt if abs(st) >= abs(sh) else kh
+        print('mode %d: onset at %s voices   bands %s   tilt %s' % (m, None if k is None else k + 1,
+              ' '.join('%+.2f' % x for x in h), ' '.join('%+.2f' % x for x in t)))
+
+
 if __name__ == '__main__':
+    if sys.argv[1] == 'modes':
+        modes(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else REFENG); sys.exit(0)
     if sys.argv[1] == 'onsets':
         json.dump(onsets(sys.argv[2], sys.argv[4] if len(sys.argv) > 4 else REFENG), open(sys.argv[3], 'w'), indent=1)
     elif sys.argv[1] == 'fit2':

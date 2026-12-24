@@ -1,0 +1,308 @@
+# requires: nofactory multi rand rndbase
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.32.2 (a player's report): PRESET's RANDOMIZE varies the patch the player had, not the last one turned past on the way
+# (A001, INIT): the patch up when the list opened, with its edits, or one the turning rested on for a second since
+# (app.c rz_from, HYB_RNDBASE). INIT is the base when the list opens on it.
+# (Host tags: "C001" is the first user bank's slot 1, shown "A001"; "D001" shown "B001". Slow turns: 350 ms a detent,
+# a line each, every patch on the way loaded.)
+wait 1500
+pw46
+listen
+ubput C001 P01 41
+ubput C002 P02 42
+ubput C003 P03 43
+ubput C004 P04 44
+ubput C005 P05 45
+ubput C045 P45 85
+ubput D001 Q01 21
+ubput D003 Q03 23
+ubput D004 Q04 24
+echo == A005 up, the list closed: down past A004 .. A001 and INIT, a detent each: RANDOMIZE on A005
+spin PRESET 1
+wait 100
+spin PRESET 5
+wait 100
+patchis A005 0 1
+wait 3500
+smark 0
+turn PRESET -6 350
+patchis INIT 0 1
+plis 0 0
+turn PRESET -1 350
+plis -1 1
+said RANDOMIZE REC ROLLS
+patchis A005 0 1
+byteis 40 45
+shashis 0 1
+echo (each roll from A005, the place kept)
+tap REC
+wait 200
+rzis 1
+shashis 0 0
+rzstat 40 140
+tap REC
+wait 200
+rzis 1
+plis -1 1
+echo (taken back by PRESET up: the list on A005, the roll in the edit buffer)
+turn PRESET 1
+wait 100
+plis 5 0
+patchis A005 0 1
+wait 3500
+echo == the roll left, then turned back: A005 with its unsaved edits (here the roll) is the base
+smark 1
+shashis 0 0
+turn PRESET -7 350
+plis -1 1
+patchis A005 0 1
+shashis 1 1
+wait 6000
+echo == a base with unsaved edits, turned back up in between
+ubput C005 P05 45
+spin PRESET 1
+wait 100
+spin PRESET -1
+wait 100
+patchis A004 0 1
+wait 3500
+pedit 17 99
+wait 300
+editedis 1
+smark 0
+turn PRESET -3 350
+turn PRESET 2 350
+patchis A004 0 1
+editedis 0
+turn PRESET -5 350
+plis -1 1
+patchis A004 0 1
+byteis 17 99
+editedis 1
+shashis 0 1
+echo (turned past, up over it: the favorites' end; back down: still A004 with its edit; HOME: it stays)
+turn PRESET -1
+wait 100
+plis -2 0
+turn PRESET 1
+wait 100
+plis -1 1
+patchis A004 0 1
+byteis 17 99
+tap HOME
+wait 200
+patchis A004 0 1
+byteis 17 99
+wait 3500
+echo == A045, a fast turn down (it stops at A001), then a line a detent: A045
+spin PRESET 1
+wait 100
+spin PRESET 41
+wait 100
+patchis A045 0 1
+wait 3500
+turn PRESET -8 25
+wait 300
+patchis A001 0 1
+turn PRESET -2 350
+plis -1 1
+patchis A045 0 1
+byteis 40 85
+wait 6000
+echo == several detents in one read from A045's list: A045
+spin PRESET -1
+wait 100
+spin PRESET -43
+wait 100
+patchis A002 0 1
+spin PRESET -3
+wait 100
+plis -1 1
+patchis A045 0 1
+byteis 40 85
+wait 6000
+echo == rested a second on the way: that patch is the base, as stored
+spin PRESET -1
+wait 100
+spin PRESET -42
+wait 100
+patchis A003 0 1
+wait 1200
+turn PRESET -4 350
+plis -1 1
+patchis A003 0 1
+byteis 40 43
+editedis 0
+wait 6000
+echo (A001 rested on: A001)
+turn PRESET -3 350
+patchis A001 0 1
+wait 1200
+turn PRESET -2 350
+plis -1 1
+patchis A001 0 1
+byteis 40 41
+wait 6000
+echo (the first detent only shows the list: a wait there is no choice, the edits stay)
+pedit 17 98
+wait 300
+turn PRESET -1
+wait 1500
+turn PRESET -2 350
+plis -1 1
+patchis A001 0 1
+byteis 17 98
+wait 6000
+echo == INIT: reached and read for two seconds it is still passed; the list closed on it, it is the base, edits and all
+turn PRESET -2 350
+patchis INIT 0 1
+wait 2000
+turn PRESET -1 350
+plis -1 1
+patchis A001 0 1
+wait 6000
+turn PRESET -2 350
+patchis INIT 0 1
+wait 3500
+patchis INIT 0 0
+turn PRESET -2 350
+plis -1 1
+patchis INIT 0 1
+wait 6000
+pedit 17 97
+wait 300
+turn PRESET 3 350
+patchis A002 0 1
+turn PRESET -3 350
+plis -1 1
+patchis INIT 0 1
+byteis 17 97
+wait 6000
+echo == bank B: B003 through B001 to RANDOMIZE; by OCT- twice (A003, INIT) and a detent
+turn PRESET 2 350
+tap OCT+
+wait 100
+patchis B001 0 1
+turn PRESET 2 350
+patchis B003 0 1
+wait 3500
+turn PRESET -5 350
+plis -1 1 129
+patchis B003 0 1
+byteis 40 23
+wait 6000
+turn PRESET -1
+wait 100
+tap OCT-
+wait 200
+patchis A003 0 1
+tap OCT-
+wait 200
+patchis INIT 0 1
+turn PRESET -1
+wait 100
+plis -1 1 129
+patchis B003 0 1
+byteis 40 23
+wait 6000
+echo == a Program Change with the list up is a choice: its patch (also right after, no second's rest)
+turn PRESET -1
+wait 100
+midi C0 00
+wait 200
+patchis B001 0 1
+midi C0 03
+wait 200
+patchis B004 0 1
+turn PRESET -5 350
+plis -1 1
+patchis B004 0 1
+byteis 40 24
+wait 6000
+echo == two parts: each its own patch
+mxmode 1
+wait 200
+partedit 1
+wait 300
+spin PRESET 1
+wait 100
+tap OCT+
+wait 200
+wait 3500
+smark 2
+turn PRESET -3 350
+turn PRESET 1 350
+wait 3500
+partedit 0
+wait 300
+patchis B004 0 0
+turn PRESET -6 350
+plis -1 1
+patchis B004 0 1
+byteis 40 24
+tap REC
+wait 200
+rzis 1
+wait 6000
+echo == a roll, gone past RANDOMIZE and back: the roll stays (nothing passed, nothing loaded)
+smark 1
+turn PRESET -1
+wait 100
+turn PRESET -5 350
+plis -1 1
+shashis 1 1
+turn PRESET -1
+wait 100
+plis -2 0
+turn PRESET 1
+wait 100
+plis -1 1
+patchis B004 0 1
+shashis 1 1
+echo == the favorites (1 A002, 2 B003): on to favorite 1 and right back: still the browse's patch, the roll with it
+fvset C002,D003
+turn PRESET -1
+wait 100
+patchis A002 0 1
+turn PRESET 1
+wait 100
+plis -1 1
+patchis B004 0 1
+shashis 1 1
+echo (favorite 2 rested on, 1 passed on the way back: favorite 2's; favorite 1 rested on: its own)
+turn PRESET -2 350
+patchis B003 0 1
+wait 1200
+turn PRESET 1
+wait 300
+patchis A002 0 1
+turn PRESET 1
+wait 100
+plis -1 1
+patchis B003 0 1
+byteis 40 23
+editedis 0
+turn PRESET -1
+wait 1200
+patchis A002 0 1
+turn PRESET 1
+wait 100
+plis -1 1
+patchis A002 0 1
+byteis 40 42
+tap HOME
+wait 200
+echo (UNDO: back to the browse's patch as it was, the roll)
+wait 3500
+press OCT-
+wait 600
+tap HOME
+wait 300
+release OCT-
+wait 300
+said UNDO
+patchis B004 0 0
+shashis 1 1
+gated -1
+bal rnd

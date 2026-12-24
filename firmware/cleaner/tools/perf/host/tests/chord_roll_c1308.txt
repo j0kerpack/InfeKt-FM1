@@ -1,0 +1,94 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.8 (the owner: "choosing the event CHORD must open the piano roll"): EVENT turned onto CHORD opens CHORD ENTRY
+# and its roll (rlis 1) with a step key held (stopped and running, as 1.30.5 .. 1.30.7) and now in STEP RECORD with K1
+# (EVT) too: 1.27.31 .. 1.30.7 st_knob cleared the edit mark after sq_knob opened CHORD ENTRY, so the page stayed and
+# the chord was entered blind (reproduced against 1.30.5, 1.30.6, 1.30.7). In live RECORD every key is a note: no
+# step can be held, there is no EVT knob there (nothing to open). REC puts the chord; the roll closes; SELECT over the
+# CHORD step in STEP RECORD shows the page (1.30.7's fix kept)
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+echo == A. stopped: step 7 held, K1 onto CHORD: CHORD ENTRY, the roll
+key w6 down 100
+wait 300
+spin K1 -1
+wait 400
+ceis 1 7
+rlis 1
+key w6 up
+wait 300
+rlis 1
+key w4 down 90
+wait 80
+key w4 up
+tap REC
+wait 300
+ceis 0
+rlis 0
+sqev 7 10
+echo == B. running: step 8 held, K1 onto CHORD: the roll
+press PLAY
+release PLAY
+wait 300
+key w7 down 100
+wait 300
+spin K1 -1
+wait 400
+ceis 1 8
+rlis 1
+key w7 up
+wait 300
+echo (HOME: CHORD ENTRY left, the step as it was)
+tap HOME
+wait 300
+ceis 0
+press PLAY
+release PLAY
+wait 300
+viewis 10
+echo == C. STEP RECORD: K1 onto CHORD on the cursor's step (1): CHORD ENTRY and now the roll
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srcis 1 1 0
+sqev 1 1
+spin K1 -1
+wait 400
+sqev 1 10
+ceis 1 1
+rlis 1
+wait 1500
+rlis 1
+key w4 down 90
+wait 80
+key w4 up
+key w8 down 90
+wait 80
+key w8 up
+wait 100
+tap REC
+wait 300
+ceis 0
+rlis 0
+sqch 1 0,7
+srcis 1 1 0
+echo == SELECT over the CHORD step: the page (1.30.7)
+spin SELECT 1
+wait 300
+spin SELECT -1
+wait 300
+srcis 1 1 0
+rlis 0
+tap REC
+wait 300
+tap HOME
+wait 300

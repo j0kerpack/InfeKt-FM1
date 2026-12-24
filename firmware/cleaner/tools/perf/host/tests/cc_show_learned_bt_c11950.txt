@@ -42,7 +42,7 @@ wait 200
 glopos MIDI
 tap REC
 wait 200
-glopos MIDI_CC
+glopos CC_LIST
 tap REC
 wait 200
 ccpos 40
@@ -53,6 +53,8 @@ glolcdhas CC_21
 midi BLE B0 4A 40
 wait 200
 cmis 40 74 0
+tap HOME
+wait 100
 tap HOME
 wait 200
 tap HOME

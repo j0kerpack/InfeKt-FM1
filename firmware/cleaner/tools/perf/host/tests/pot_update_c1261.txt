@@ -1,0 +1,95 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.1: a unit updating from 1.19.6 .. 1.26.0 keeps every learned line in its meaning although the MIDI CC list now
+# starts with POT 1 .. POT 4: the map is stored by line (a patch byte), not by the list's place, and the POT lines
+# (124 .. 127) were never lines before, so an older object has none (set.cm 125 .. 128 never written by 1.19.6 ..
+# 1.26.0). The settings object as 1.26.0 stores it: CC 74 given to Cutoff's line (set.cm[74] 41, set.cm[40] 255 none),
+# CC 71 to Resonance's (set.cm[71] 43, set.cm[42] 255), CC 85 none (255): set.cm at offset 213
+wait 1500
+listen
+autosave 0
+gvx uauto 0
+tap GLO
+wait 200
+tap SAVE
+wait 500
+tap HOME
+wait 300
+setpoke 287 41
+setpoke 253 255
+setpoke 284 43
+setpoke 255 255
+setpoke 298 255
+reboot
+wait 1500
+echo == the lines as stored, the POT lines none, the list's places moved by four
+cmis 40 74
+cmis 42 71
+cmis 74 --
+cmis 71 --
+cmis 85 --
+cmis 124 --
+cmis 125 --
+cmis 126 --
+cmis 127 --
+ccnthis 0 124 --__POT_1
+ccnthis 3 127 --__POT_4
+ccis 40 74__Cutoff*
+ccis 42 71__Resonance*
+ccis 74 --__LFO1>Osc1*
+echo == they act as before: CC 74 sets Cutoff, CC 71 Resonance, CC 40 nothing
+midi B0 4A 20
+wait 100
+byteis 40 32
+midi B0 47 10
+wait 100
+byteis 42 16
+midi B0 28 7F
+wait 100
+byteis 40 32
+potis 1 -1 -1
+echo == a POT line learnt now (CC 20): the old lines unchanged
+tap GLO
+wait 200
+glopos MIDI
+tap REC
+wait 200
+glopos CC_LIST
+tap REC
+wait 300
+ccpos 124
+tap REC
+wait 300
+midi B0 14 40
+wait 600
+cmis 124 20
+cmis 40 74
+cmis 42 71
+tap HOME
+wait 100
+tap HOME
+wait 200
+tap HOME
+wait 200
+tap HOME
+wait 200
+pwrcut
+reboot
+wait 1500
+cmis 124 20
+cmis 40 74
+cmis 42 71
+echo == a 1.26.1 object kept by an older firmware (compat/pot_down_c1261): read as POT lines again
+setpoke 233 125
+setpoke 234 126
+setpoke 235 127
+setpoke 236 128
+reboot
+wait 1500
+cmis 124 20
+cmis 125 21
+cmis 126 22
+cmis 127 23
+cmis 40 74
+ccnthis 3 127 23__POT_4*

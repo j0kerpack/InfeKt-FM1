@@ -1,0 +1,125 @@
+# requires: nofactory nodrcomp kitvs
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.34: the kit's added models (HYB_SDMODELS, HYB_CPMODELS, HYB_BDMODEL3): MODEL on the kit's VOICE block steps
+# BD 808 909 SKT, SD 808 909 BRT HRD, CP STD CLS SNP (the ends held). Stored as MODEL's bit and bit 7 of the
+# instrument's COMP SEND byte in the kit's growth (csbytes: 127 - send, | 0x80 for an added model); RESET, SAVE and a
+# reboot, a launcher set. (kitis i send model)
+# 1.31.0: kit_models_c12734 for the sorted kit (HYB_KITFX 2, KITVS): its RESET part left out (RESET taken out), the rest
+# as it was
+wait 1500
+listen
+echo == a store without the bit: every model as before
+csbytes none
+kitis 0 0 1
+kitis 1 0 0
+kitis 6 0 0
+seqlast 2
+tap SEQ
+wait 300
+tapkey b2 100
+wait 300
+tap SEL
+wait 400
+viewis 12
+insis 1
+spin SELECT 1
+wait 300
+rdf
+echo == SD: 909, BRT, HRD, held at HRD
+spin K2 1
+wait 200
+kitis 1 0 1
+spin K2 1
+wait 200
+rdf v
+kitis 1 0 2
+spin K2 1
+wait 200
+rdf v
+kitis 1 0 3
+spin K2 3
+wait 200
+kitis 1 0 3
+spin K2 -1
+wait 200
+kitis 1 0 2
+echo == CP: STD, CLS, SNP
+tapkey b1 100
+wait 300
+insis 6
+rdf
+spin K2 1
+wait 200
+rdf v
+kitis 6 0 1
+spin K2 1
+wait 200
+kitis 6 0 2
+spin K2 2
+wait 200
+kitis 6 0 2
+spin K2 -1
+wait 200
+kitis 6 0 1
+echo == BD: 909 (as shipped), SKT, held; down to 808 and back
+tapkey b0 100
+wait 300
+insis 0
+spin K2 1
+wait 200
+rdf v
+kitis 0 0 2
+spin K2 2
+wait 200
+kitis 0 0 2
+spin K2 -2
+wait 200
+kitis 0 0 0
+spin K2 2
+wait 200
+kitis 0 0 2
+echo == SD's COMP SEND 100 kept beside its bit; SAVE, a reboot: all kept
+kitset 1 cs 100
+kitsave
+csbytes 809b00000000800000000000000a64c5
+reboot
+wait 1500
+kitis 0 0 2
+kitis 1 0 2
+kitis 6 0 1
+kcsis 1 100 -
+kcsis 0 127 -
+echo == (1.31.0, KITVS: RESET taken out) SD set back to 808 by its MODEL (kitset): the bit gone
+kitset 1 xm 3
+kitis 1 0 3
+kitset 1 xm 0
+kitis 1 0 0
+kcsis 1 100 -
+kitsave
+csbytes 801b00000000800000000000000a64c5
+kitset 1 xm 2
+kitset 1 cs 100
+echo == a launcher set keeps them; a set made without them loads 808 / 909 / STD
+lsput 3 INIT INIT
+kitset 1 xm 0
+kitset 6 xm 0
+kitset 0 xm 1
+kitis 1 0 0
+lsget 3
+kitis 0 0 2
+kitis 1 0 2
+kitis 6 0 1
+kcsis 1 100 -
+kitset 1 xm 3
+lsput 4 INIT INIT
+kitset 0 xm 0
+kitset 1 xm 1
+kitset 6 xm 0
+lsput 5 INIT INIT
+lsget 4
+kitis 1 0 3
+lsget 5
+kitis 0 0 0
+kitis 1 0 1
+kitis 6 0 0

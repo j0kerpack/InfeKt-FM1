@@ -1,0 +1,37 @@
+# null test 1: the erased flash, the init patch: keys, a chord, buttons, encoders
+wait 3000
+ohreset
+key 12 down 100
+wait 800
+key 12 up
+wait 600
+ohkeep 0
+key 0 down 127
+key 4 down 90
+key 7 down 60
+key 11 down 30
+wait 1500
+key 0 up
+key 4 up
+key 7 up
+key 11 up
+wait 1200
+ohkeep 1
+turn PRESET 3
+tap HOME
+turn K1 5
+turn K2 -4
+key 14 down 110
+wait 700
+key 14 up
+wait 1000
+ohkeep 2
+master 4096
+tap ARP
+key 9 down 100
+wait 2000
+key 9 up
+tap ARP
+wait 1500
+ohkeep 3
+shot end1.png

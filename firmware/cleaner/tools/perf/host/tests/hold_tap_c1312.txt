@@ -1,0 +1,270 @@
+# requires: nofactory multi v1312
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.2 (HYB_DRHOLD 2, the owner: a tap on a step key must not switch the parameter row): on the arp sequencer's page
+# and the drums' page a step key's edit look (EDIT STEP, the frame, the SELECT line's OFS / the cells) only once held
+# 300 ms (DR_HOLD_MS) or a knob turned (then at once); the release toggles as before (let go within 400 ms, nothing
+# edited, nothing auditioned: also after the look showed at 300 ms). The arp page's audition (a step held, heard) starts
+# with the look, at 300 ms (it needs the held step; 250 ms up to 1.31.1). Taps of 50 / 150 / 250 ms: the screen's strip and the rows
+# under the overview unchanged at every check, during and after; a hold of 350 ms shows the look
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+sqis 1...1...1...1...
+echo == arp page: a tap of 50 ms: nothing of the edit look at any time (strip, SELECT line, cells as before), the step toggled at the release
+fbhash 0 0,0,240,58 keep
+fbhash 1 0,122,240,240 keep
+key w1 down 100
+wait 10
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 30
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 10
+key w1 up
+wait 20
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 300
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 1600
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+sqis 11..1...1...1...
+echo == arp page: a tap of 150 ms: nothing of the edit look at any time (strip, SELECT line, cells as before), the step toggled at the release
+fbhash 0 0,0,240,58 keep
+fbhash 1 0,122,240,240 keep
+key w1 down 100
+wait 10
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 30
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 60
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 50
+key w1 up
+wait 20
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 300
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 1600
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+sqis 1...1...1...1...
+echo == arp page: a tap of 250 ms: nothing of the edit look at any time (strip, SELECT line, cells as before), the step toggled at the release
+fbhash 0 0,0,240,58 keep
+fbhash 1 0,122,240,240 keep
+key w1 down 100
+wait 10
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 30
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 60
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 50
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 50
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 50
+key w1 up
+wait 20
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 300
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 1600
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+sqis 11..1...1...1...
+echo == arp page: held 350 ms: none at 280 ms, the look from 300 ms (EDIT STEP 2, OFS) and its audition; let go at 350 ms: nothing toggled (heard)
+pvclr
+key w1 down 100
+wait 280
+stepis 0
+audis 0 0
+wait 70
+stepis 2 0
+audis 2 1
+lcdis EDIT_STEP 2
+key w1 up
+wait 100
+sqis 11..1...1...1...
+echo == arp page: an off step held 350 ms (nothing heard): toggled on at the release (< 400 ms, as before)
+key w2 down 100
+wait 350
+stepis 3 0
+key w2 up
+wait 100
+sqis 111.1...1...1...
+tapkey w2
+wait 100
+sqis 11..1...1...1...
+echo == arp page: a knob at 50 ms: the look at once, VEL 101, nothing toggled
+key w1 down 100
+wait 50
+stepis 0
+spin K4 1
+wait 20
+stepis 2 0
+key w1 up
+wait 100
+sqis 11..1...1...1...
+sqvelis 2 101
+wait 1600
+echo == the drums' page
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+drsis 0 1...1...1...1...
+echo == drums: a tap of 50 ms: nothing of the edit look at any time (strip, SELECT line, cells as before), the step toggled at the release
+fbhash 0 0,0,240,58 keep
+fbhash 1 0,122,240,240 keep
+key w1 down 100
+wait 10
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 30
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 10
+key w1 up
+wait 20
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 300
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 1600
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+drsis 0 11..1...1...1...
+echo == drums: a tap of 150 ms: nothing of the edit look at any time (strip, SELECT line, cells as before), the step toggled at the release
+fbhash 0 0,0,240,58 keep
+fbhash 1 0,122,240,240 keep
+key w1 down 100
+wait 10
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 30
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 60
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 50
+key w1 up
+wait 20
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 300
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 1600
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+drsis 0 1...1...1...1...
+echo == drums: a tap of 250 ms: nothing of the edit look at any time (strip, SELECT line, cells as before), the step toggled at the release
+fbhash 0 0,0,240,58 keep
+fbhash 1 0,122,240,240 keep
+key w1 down 100
+wait 10
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 30
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 60
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 50
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 50
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 50
+key w1 up
+wait 20
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 300
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+wait 1600
+stepis 0
+fbhash 0 0,0,240,58 same
+fbhash 1 0,122,240,240 same
+drsis 0 11..1...1...1...
+echo == drums: held 350 ms: none at 280 ms, the look from 300 ms; let go at 350 ms: toggled (< 400 ms, as before)
+key w1 down 100
+wait 280
+stepis 0
+wait 70
+stepis 2 0
+lcdis EDIT_STEP BD_2
+key w1 up
+wait 100
+drsis 0 1...1...1...1...
+echo == drums: a knob at 50 ms: the look at once, nothing toggled
+key w4 down 100
+wait 50
+spin K1 1
+wait 20
+stepis 5 0
+key w4 up
+wait 100
+drsis 0 1...1...1...1...

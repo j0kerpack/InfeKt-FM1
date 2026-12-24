@@ -1,6 +1,7 @@
-# requires: nofactory
+# requires: nofactory nomasterfx
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 J0KERPACK
+# (1.32.0: MASTER FX is out of the release, HYB_MASTERFX 0: FX ends with LEVEL again; the script with its blocks: v1.31.9's)
 # 1.19.42: the EDIT lists hold only what the menu's blocks do not (the owner: "only additional parameters"). FX's
 # DELAY/REVERB keeps the delay clock alone (in the reverb modes it sets the pre-delay, no block holds it), PHASER its
 # STAGES, FREQ, SPREAD, CHORUS its DELAY, SHAPE; DIST/BOOST and OUTPUT gone; SEL page 1's SATURATION gone (SEL page 2's

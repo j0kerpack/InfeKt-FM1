@@ -97,5 +97,11 @@ if LD_SWAP:
             args[i] = dst
         return tc(tool, *args)
     b.tc = tc_lend
+# FM1B_BUILD_PIN (1.27.14): fm1-base's build id (FM1B_BUILD, build.py build_id: a hash of the app's sources and
+# version, 4 bytes at two places of the image; any byte of app.c changes it, a comment too) given instead, e.g. a
+# previous release's to prove a switch-off build byte-identical to it (docs/dump-switch.md). Not for a release: a new
+# id is what lifts the second core's bar after a failure (build.py cpu2_fallback)
+if os.environ.get("FM1B_BUILD_PIN"):
+    b.build_id = lambda: int(os.environ["FM1B_BUILD_PIN"], 0)
 sys.argv = [str(base / "tools" / "build.py"), *rest]
 sys.exit(b.main())

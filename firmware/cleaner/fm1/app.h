@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include "plat.h"
 
-#define HYB_VERSION "1.26.0"             /* the firmware's version, shown in GLO > ABOUT: the one place to change it (the
+#define HYB_VERSION "1.32.2"            /* the firmware's version, shown in GLO > ABOUT: the one place to change it (the
                                           * 1.19.7: OCT- / OCT+ the octave while RECORD is armed.
                                           * release package script reads it from here for build_multi_ble.sh --release,
                                           * the page's --version and the file names). 1.19: the first public
@@ -54,6 +54,11 @@
                                           * 1.19.45: a test build: the effects rest with the shimmer on once it is silent (no more G0 from power-on).
                                           * 1.26.0: the public beta, 1.19.70's code; the new numbering (the owner's): one digit at
                                           * the right, every ten the middle number up (1.19.70 = 1.26.0, 1.19.71 would be 1.26.1).
+                                          * 1.26.1: a test build: POT 1 .. POT 4 in GLO > MIDI > MIDI CC (K1-K4 of the page shown by MIDI learn).
+                                          * 1.26.2: a test build: GLO > MIDI > CLOCK > TRANSPORT ON / OFF (OFF: MIDI START / STOP start no sequencer).
+                                          * 1.26.3: a test build: TRANSPORT OFF, a sequencer running: the clock's last tempo held when its ticks stop.
+                                          * 1.26.4: a test build: the screen reader, stage 1 (pages, tabs, knobs, lists, menus, "say everything").
+                                          * 1.26.5: a test build: the screen reader, stage 2 (HOME, PLAY mode, the sequencers, the drums, the kit, the launcher).
                                           * Before it the cleaner's test builds "1.18Cnn" ("C": the cleaner build of 1.18;
                                           * C3: the own reverb and shimmer; a build with the own reverb in the development engine's
                                           * place shows an "R" after it, app.c HYB_RVTAG) */
@@ -108,6 +113,20 @@ static inline uint32_t app_gain(uint32_t m)   /* the render's gain from MASTER's
     return m * m >> 12;
 }
 #define APP_GAIN(m) app_gain(m)
+#ifndef HYB_SYNCOUT                      /* (1.31.7, the owner) GLO > AUDIO > SYNC OUT: the analog jack as mono audio left and
+                                          * sync pulses right, two a quarter note while the shared clock runs (app.c so_block,
+                                          * app_out; the platform's hook APP_OUT, below). 0: 1.31.6's output path, no line, the
+                                          * hook not built in; a stored ON reads OFF. 0 since 1.31.8 (the owner: later) */
+#define HYB_SYNCOUT 0
+#endif
+#if HYB_SYNCOUT
+#define APP_OUT                          /* (1.31.7) GLO > AUDIO > SYNC OUT: app_render leaves a word with each block
+                                          * (app_outw, 0 none), and the platform hands the half going to the I2S to app_out
+                                          * with it, after MASTER; the USB audio input takes the half before it (main_fm1.c
+                                          * uac_full_out) */
+extern uint16_t app_outw;
+void app_out(int32_t *d, uint32_t w);
+#endif
 
 /* the store: the settings, the panel calibration (the platform's), Bluetooth's address and pairing; until 1.18C29 the
  * user banks C, D, E (app.c ub_*): 9 objects a bank, 15 patches of 256 bytes an object (the ninth holds 8), 27 objects

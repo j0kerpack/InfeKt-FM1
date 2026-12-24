@@ -96,14 +96,7 @@ said Hold OFF
 echo == the TABS row (BLOCK VIEW TABS): EDIT after the last page's tab, the list itself one detent on
 tap GLO
 wait 200
-glopos BLOCK_VIEW
-tap REC
-wait 200
-tap REC
-wait 200
-bvis 2 TABS -
-tap HOME
-wait 200
+bvis 0 TABS -
 tap HOME
 wait 300
 spin SELECT 5

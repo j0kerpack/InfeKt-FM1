@@ -1,0 +1,47 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.9 (a player's report: Program Change from a host "random or nothing"): Bank Select in CC 0 alone. CC 0 = 0:
+# the bank CC 32 (as before); CC 32 = 0 or never received and CC 0 1-5: the bank CC 0; both not 0, or 6 or more:
+# ignored as before. (Host tags: "C001" the first user bank's slot 1, "D001" the second's, "E001" the third's)
+wait 1500
+pw46
+ubput C005 Echo 50
+ubput D003 Delta 70
+ubput E002 Fox 90
+ubput F004 Golf 20
+patchis INIT 0 0
+pcmodeis 1
+echo == CC 0 = 1 alone (no CC 32 received): the second bank
+midi B0 00 01
+midi C0 02
+wait 100
+ppis D003 INIT
+echo == CC 0 = 2, CC 32 = 0: the third bank
+midi B0 00 02
+midi B0 20 00
+midi C0 01
+wait 100
+ppis E002 INIT
+echo == the standard form, CC 0 = 0, CC 32 = 3: the fourth bank
+midi B0 00 00
+midi B0 20 03
+midi C0 03
+wait 100
+ppis F004 INIT
+echo == both not 0 (CC 0 = 1, CC 32 = 3): ignored
+midi B0 00 01
+midi C0 04
+wait 100
+ppis F004 INIT
+echo == CC 0 = 7 alone (CC 32 = 0): out of range, ignored
+midi B0 20 00
+midi B0 00 07
+midi C0 04
+wait 100
+ppis F004 INIT
+echo == CC 0 = 0, CC 32 = 0: the first bank
+midi B0 00 00
+midi C0 04
+wait 100
+ppis C005 INIT

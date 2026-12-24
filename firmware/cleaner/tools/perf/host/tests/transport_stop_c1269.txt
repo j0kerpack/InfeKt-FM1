@@ -1,0 +1,129 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.9: an outside STOP (0xFC) in every state the engine's sy_clock meets it: no tick ever, a START without ticks,
+# fewer than 24 ticks, a long run, twice, ticks going on after it; TRANSPORT ON (the sequencers started by START) and
+# OFF (none running, one started by hand); one part and two (LAYER). The device's fault of 1.26.3-1.26.8 at such a
+# STOP (a register the compiler kept across the call to sy_xclk_keep, written by the app's override) cannot show on
+# the host (another compiler): cleaner/tools/release/call_regs_check.py finds it in the firmware's disassembly. Here:
+# each STOP handled, the reading's state as 1.26.3 defined it, the script runs to its end.
+wait 1500
+listen
+gvx uauto 0
+tris ON -
+echo == ON 1. a STOP with no tick ever, twice; a START without ticks, then a STOP
+midi FC 00 00
+wait 20
+midi FC 00 00
+wait 20
+xclkis 0 119.9 120.1
+midi FA 00 00
+wait 50
+midi FC 00 00
+wait 20
+xclkis 0 119.9 120.1
+qrun 0 0
+echo == ON 2. START, fewer than 24 ticks (200 ms at 97.3), STOP: the sequencers stop, the reading off
+xm 97.3
+wait 200
+xmdrop 1000000
+wait 50
+midi FC 00 00
+wait 20
+qrun 0 0
+xclkis 0 119.9 120.1
+echo == ON 3. START, a long run (the sequencers running), STOP twice: off; the ticks going on: read again
+xm 97.3
+wait 4000
+qrun 0 1
+xclkis 1 95.3 99.3
+midi FC 00 00
+wait 5
+midi FC 00 00
+wait 20
+qrun 0 0
+wait 500
+xclkis 1 95.3 99.3
+xmdrop 1000000
+wait 50
+midi FC 00 00
+wait 1500
+xclkis 0 119.9 120.1
+echo == ON 4. LAYER: the same, both parts
+mxmode 1
+wait 300
+xm 97.3
+wait 3000
+qrun 0 1
+xmdrop 1000000
+wait 50
+midi FC 00 00
+wait 20
+xclkis 0 119.9 120.1
+qrun 0 0
+mxmode 0
+wait 300
+echo == OFF: TRANSPORT OFF by REC on the line
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopos CLOCK
+tap REC
+wait 300
+glopos TRANSPORT
+tap REC
+wait 300
+tris OFF OFF OFF
+tap HOME
+wait 300
+tap HOME
+wait 300
+echo == OFF 1. no sequencer: STOP with no tick ever; START, ticks, STOP: the reading off
+midi FC 00 00
+wait 20
+xclkis 0 119.9 120.1
+xm 97.3
+wait 2000
+qrun 0 0
+xclkis 1 95.3 99.3
+xmdrop 1000000
+wait 50
+midi FC 00 00
+wait 20
+xclkis 0 119.9 120.1
+echo == OFF 2. a sequencer by hand on the clock: STOP with the ticks going on: the reading stays; STOP twice
+xm 97.3
+wait 2000
+press PLAY
+release PLAY
+wait 3000
+qrun 0 1
+midi FC 00 00
+wait 5
+midi FC 00 00
+wait 20
+xclkis 1 95.3 99.3
+qrun 0 1
+echo == OFF 3. STOP and the ticks gone: held from 0.5 s
+xmdrop 1000000
+wait 50
+midi FC 00 00
+wait 1500
+xclkis 2 95.3 99.3
+qrun 0 1
+echo == OFF 4. LAYER while held, a STOP again: held, both parts
+mxmode 1
+wait 300
+midi FC 00 00
+wait 20
+xclkis 2 95.3 99.3
+mxmode 0
+wait 300
+press PLAY
+release PLAY
+wait 100
+qrun 0 0
+xclkis 0 119.9 120.1
+echo == end

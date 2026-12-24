@@ -7,7 +7,11 @@
 #include <stdint.h>
 
 /* the ring's word: 32 a float; the two-part builds (HYB_MULTI) 16, a signed fixed-point word (sy_cln_rv.c q16;
- * HYB_RV_F16: the earlier 16-bit float, sign, 4-bit exponent, 11-bit mantissa, for comparisons), the ring 64 KB */
+ * HYB_RV_F16: the earlier 16-bit float, sign, 4-bit exponent, 11-bit mantissa, for comparisons), the ring 64 KB.
+ * (cost, 1.27.14) HYB_RV_BITS: cannot be flipped alone in the Bluetooth two-part build (32: a 128 KB ring, no room);
+ * HYB_RV_F16, HYB_RV_SWITCH: not measured; HYB_SHIMMER, HYB_SHIM_LEND: not switches of their own (set below from
+ * HYB_RV_SWITCH, HYB_RV_BITS and HYB_RV_LEND), not measured; HYB_RV_LEND_PRE: 1,536 B of RAM in the lent memory below
+ * the ring (docs/v1.19.44.md), no flash */
 #ifndef HYB_RV_BITS
 #ifdef HYB_MULTI
 #define HYB_RV_BITS 16

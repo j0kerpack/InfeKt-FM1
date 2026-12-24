@@ -13,6 +13,11 @@
  *                 not the defaults, then 53 bank slot status flags (status 0 sent, 1 an empty slot: nothing sent,
  *                 2 no such bank or slot; flags 1: an extension frame came before it). The frames go out at once
  *                 (fm1-base's USB sender waits for room; one request at a time from the page)
+ * a librarian's (1.27.13): the format's own single request F0 00 20 33 01 dd 30 bb pp F7 (dd any device id), bb 00 with
+ *   pp 40 the edit buffer, bb 1..6 user bank 1..6 slot pp, is answered with the same single dump alone (std: no
+ *   extension frame, no 53: other software does not expect them); an empty slot, another bank or pp: nothing. Its
+ *   other requests (a bank, a multi, the globals) are not taken. Answered where it came from (USB, or Bluetooth from
+ *   the computer's link); the TRS jack takes no SysEx
  *
  * the extension frame: what a patch carries past the 256 bytes the format has (FX > SHIMMER's
  * values, the shimmer as a target of the matrix and the LFOs), in a frame of the non-commercial id that other
@@ -54,7 +59,8 @@ static UI_LATE uint32_t px_ext_frame(uint8_t *f, const uint8_t *x, uint32_t bb, 
     return m;
 }
 #endif
-static UI_LATE void px_dump(uint32_t bank, uint32_t slot)   /* 05: the patch's single (and extension), then 53 */
+static UI_LATE void px_dump(uint32_t bank, uint32_t slot, uint32_t std)   /* 05: the patch's single (and extension),
+                                          * then 53; std: the single alone (a librarian's request) */
 {
     uint8_t *f = PX_FR;
     const uint8_t *d = 0;
@@ -99,6 +105,7 @@ static UI_LATE void px_dump(uint32_t bank, uint32_t slot)   /* 05: the patch's s
         for (s = 0, k = 5; k < 265u; k++) s += f[k];
         f[265] = (uint8_t)(s & 0x7Fu); f[266] = 0xF7;
         plat_sysex_send(f, 267u);
+        if (std) return;
 #ifdef HYB_SHIMMER
         for (k = 0; k < PX_XN && x[k] == SHX_DEF0[k]; k++) {}
         if (k < PX_XN) {                 /* (the defaults, no target: no frame, as the store keeps no record) */
@@ -107,7 +114,7 @@ static UI_LATE void px_dump(uint32_t bank, uint32_t slot)   /* 05: the patch's s
         }
 #endif
     }
-    {
+    if (!std) {
         uint8_t a[10] = {0xF0, 0x7D, 0x42, 0x55, 0x53, 0, 0, 0, 0, 0xF7};
         a[5] = (uint8_t)(bank & 0x7Fu); a[6] = (uint8_t)(slot & 0x7Fu); a[7] = (uint8_t)st; a[8] = (uint8_t)fl;
         plat_sysex_send(a, sizeof a);

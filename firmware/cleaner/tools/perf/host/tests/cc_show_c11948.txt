@@ -1,4 +1,4 @@
-# requires: nofactory
+# requires: nofactory nopedhold
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 J0KERPACK
 # (1.19.48) GLO > MIDI > CC SHOW (app.c cs_run): a controller on the fixed map that the engine takes shows its
@@ -207,8 +207,10 @@ setpoke cs_off 9
 reboot
 wait 1500
 csis 0 9
-echo == 10: the reader: a sweep is said once it settles, not each update
+echo == 10: the reader: a sweep is said once it settles, not each update (1.26.4: a new reader first hears the
+echo == screen, HOME)
 listen
+said HOME
 said_none
 midi B0 2A 10
 wait 100

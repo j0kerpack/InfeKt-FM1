@@ -64,7 +64,7 @@ tap FX
 wait 300
 tap REC
 wait 300
-said HOME ONLY
+said HOLD REC
 holdis 0
 tap HOME
 wait 300

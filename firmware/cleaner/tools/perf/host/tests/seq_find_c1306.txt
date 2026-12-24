@@ -1,0 +1,120 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.6 (HYB_SEQFIND, the owner's design): the arp sequencer's page with no step key held. SELECT scrolls a cursor
+# through the pattern's steps (1 .. LENGTH, across the blocks, the view following): the SELECT line "STEP" and the
+# step's number and note ("--" an empty step), the strip the same; the step landed on heard while stopped (a preview
+# as a turn's: at most every 120 ms, turned fast the latest; an empty step silent), not while it runs; its key blinks
+# for 1.2 s after the last turn (128 ms on / off), with KEY LIGHTS OFF too (1.30.7; 1.30.6 not). K2 the base note (KEY), DIV in EDIT
+# (K4 turns it; the strip keeps "P1 STOP 2x"). A step key held: SELECT its OFFSET as before. STEP RECORD starts at
+# step 1 as before; the finder goes on from STEP RECORD's cursor (one variable)
+wait 1500
+listen
+tap SEQ
+wait 300
+viewis 10
+sqis 1...1...1...1...
+echo == as shipped: SELECT line STEP 1 C4, K2 the KEY
+sqcis 0 12 1_C4
+sqcis 0 11 C4
+echo == SELECT right: step 2 (empty: silent), step 5 (a note: heard)
+pvclr
+spin SELECT 1
+wait 300
+sqcis 0 12 2_--
+pvis 0 - - 0
+spin SELECT 3
+wait 300
+sqcis 0 12 5_C4
+pvis 1 60 0 0
+lcdis STEP 5_C4
+echo == its key blinks (on, off), then stops after 1.2 s
+keylvis #.......#...#...
+wait 128
+keylvis #...#...#...#...
+wait 1300
+keylvis #...#...#...#...
+echo == KEY LIGHTS OFF: it blinks too (1.30.7, the owner; 1.30.6: no blink)
+keydark 1
+spin SELECT 4
+wait 64
+keylvis #...#.......#...
+wait 128
+keylvis #...#...#...#...
+keydark 0
+echo == turned fast (9 -> 5 in four detents, the three between empty): step 5 heard once the knob rests
+pvclr
+spin SELECT -1
+spin SELECT -1
+spin SELECT -1
+spin SELECT -1
+wait 400
+sqcis 0 12 5_C4
+pvis 1 60 0 0
+echo == into block 2 (LENGTH 32): the view follows
+spin K1 1
+wait 200
+spin SELECT 12
+wait 300
+sqcis 0 12 17_--
+srcis 0 17 0
+echo == running: scrolling shows, nothing heard
+spin SELECT -16
+wait 300
+tap PLAY
+wait 300
+pvclr
+spin SELECT 4
+wait 300
+sqcis 0 12 5_C4
+pvis 0 - - 0
+tap PLAY
+wait 300
+echo == K2: the base note
+spin K2 2
+wait 200
+sqcis 0 11 D4
+sqcis 0 12 5_D4
+spin K2 -2
+wait 200
+echo == a step key held: SELECT its OFFSET (as before), the finder's cursor not moved
+key w4 down 100
+wait 300
+spin SELECT -8
+wait 200
+key w4 up
+wait 1700
+sqcis 0 12 5_C#4
+echo (OFFSET +1: eight detents counter-clockwise past its dead zone; the cursor still on step 5)
+echo == EDIT: DIV after PLAY OVER, K4 turns it, REC leaves the list up
+tap EDIT
+wait 200
+turn SELECT 8
+wait 100
+selcdis SEQ_EDIT DIV_1x
+spin K4 1
+wait 200
+selcdis SEQ_EDIT DIV_2x
+tap REC
+wait 200
+selcdis SEQ_EDIT DIV_2x
+tap EDIT
+wait 200
+lcdis SEQ P1
+echo == STEP RECORD (SHIFT + REC) starts at step 1 as before; off again: the finder from STEP RECORD's cursor
+spin SELECT 2
+wait 300
+sqcis 0 12 7_--
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srcis 1 1 0
+tap REC
+wait 300
+srcis 0 1 0
+spin SELECT 1
+wait 300
+sqcis 0 12 2_--

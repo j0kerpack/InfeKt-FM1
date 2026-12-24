@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# part D (on 1.27.23's host simulator, the update again): part C's store: BOOT ANIM still OFF (1.27.22 kept the byte),
+# CLK LOCK OFF; ON again, written, kept over a reboot
+stload ba_c.bin
+reboot
+wait 1500
+bais OFF OFF OFF
+clklis OFF
+tap GLO
+wait 300
+glopos BOOT_ANIM
+tap REC
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 3000
+pwrcut
+reboot
+wait 1500
+bais ON ON ON
+clklis OFF

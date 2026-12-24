@@ -184,12 +184,22 @@ check("its ? (German): overwrites A and B, C–F untouched, the thanks with the 
       !/https?:\/\//.test(tipOf()) &&
       $("i-factopt").querySelector('.tipt a[href="https://www.vengeance-sound.com/"][target="_blank"]') &&
       $("i-factopt").querySelector('.tipt a[href="https://alanmarcero.com/"][target="_blank"]') && $("i-factopt").querySelector(".tipt").hidden);
+// (1.31.9) the second block under the designers' list: its lead-in, its one line, the names spelled as the owner gave them
+const furtherOk = (lead, waverazer, rest) => {
+  const t = $("i-factopt").querySelector(".tipt"), h = t.querySelector("ul.people + .tl"), l = h && h.nextElementSibling;
+  return !!l && h.textContent === lead && !h.querySelector("*") && l.className === "tl" && !l.querySelector("*") &&
+    l.textContent === waverazer + " · Tom (Synth Anatomy) · Subtronik · DJTheDarksider · fxj · rextatic · BassFatCat · synthtweak · romandesign · fenderberg · efthymik · TheSynthMaster · " + rest;
+};
+check("its ? (German): the further thanks below the sound designers, plain text", furtherOk("Weiterer Dank geht an:",
+      "WAVERAZER, der Messungen für mich angefertigt und bereitgestellt hat", "und alle, die mich unterstützt haben"));
 $("lang").click();
 check("its ? (English): the same, the thanks in the website's words", has(tipOf(), "This overwrites what is stored in A and B",
       "Banks C–F stay untouched", "Special thanks go to three sound designers. With their sound designs a synth like this is particularly great fun:",
       "Manuel Schleis – Vengeance Sound (opens in a new tab), known worldwide for his legendary soundsets, producer sound packs and VST plug-ins",
       "Alan Marcero – sound designer and trance producer, alanmarcero.com (opens in a new tab)", "Sete – sound designer") &&
       /Factory banks replace banks A and B\./.test(d.querySelector(".ic-inst .note:not([hidden])").textContent));
+check("its ? (English): the further thanks below the sound designers, plain text", furtherOk("Further thanks go to:",
+      "WAVERAZER, who made and provided measurements for me", "and all people who supported me"));
 $("lang").click();
 check("with --waves: Sete's option shown and ticked, its short line with the slots", !$("i-wavesopt").hidden && $("i-waves").checked &&
       /Setes Wellen installieren \(Wellen 2–4\)/.test($("i-wavesopt").textContent) && !$("w-seterow").hidden);

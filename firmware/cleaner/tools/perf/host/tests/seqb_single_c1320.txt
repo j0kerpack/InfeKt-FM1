@@ -1,0 +1,143 @@
+# requires: nofactory multi nomidipart
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.32.0 (HYB_MIDIPART 0): SEQ B in plain SINGLE is the MIDI-only sequencer again that it was in 1.19.3 .. 1.27.10 (the
+# public 1.26.0); 1.27.11 .. 1.31.9 had it in SINGLE+MIDI alone. Only commands the 1.26.0 host simulator knows, so that
+# the same script runs there too (compat/seqb_1260_c1320.sh compares the two): SEQ's way round, the page's greys, its notes on B's OUT alone, the
+# keys its input while part A plays them, PLAY, the launcher's SYNTH 2 column, a mode change while it runs
+wait 1500
+listen
+sqbcyc 1
+lncyc 1
+echo == 1. SEQ's way: SEQ A, SEQ B (grey), the launcher, the drums, SEQ A
+mxmodeis 0
+tap SEQ
+wait 300
+pageis 10 0 0
+thmis 0 0
+tap SEQ
+wait 300
+pageis 10 0 1
+thmis 3 0
+tap SEQ
+wait 300
+viewis 13
+tap SEQ
+wait 300
+viewis 11
+tap SEQ
+wait 300
+pageis 10 0 0
+tap HOME
+wait 300
+echo == 2. SEQ B alone: its notes on B's OUT (channel 3), none on channel 1, no voice of part A
+gvx bout 3
+seta 0
+setb 1
+sqset 1 1 1 0
+sqset 1 5 1 7
+moclr
+tap SEQ
+wait 300
+pageis 10 0 0
+tap SEQ
+wait 300
+pageis 10 0 1
+tap PLAY
+wait 3000
+mochs
+echo == 3. a key held: SEQ B's input, part A plays it too
+tap HOME
+wait 300
+viewis 0
+moclr
+key w4 down 100
+wait 200
+nvis w4 1
+wait 1500
+key w4 up
+wait 300
+mochs
+echo == 4. SEQ B runs on through LAYER and back to SINGLE
+mxgv mode 1
+wait 800
+mxgv mode 0
+wait 300
+moclr
+wait 2500
+mochs
+tap PLAY
+wait 500
+mohang 0
+moclr
+wait 1500
+mochs
+echo == 5. PRESET, the part keys: no part B
+tap SEQ
+wait 300
+pageis 10 0 1
+turn PRESET 1
+wait 200
+said MIDI ONLY NO PATCH
+tap HOME
+wait 300
+partedit 1
+wait 200
+said Part B MULTI OFF
+thmis 0 0
+echo == 6. LFO on SEQ B's page, the launcher: SYNTH 2's cell is set, its key held, SEQ: SEQ B's page
+lnopen
+wait 300
+turn K2 1
+wait 300
+lnrow 1 0 2 1 1
+key w1 down
+wait 500
+key w1 up
+wait 200
+said Seq B MIDI ONLY
+tap SEQ
+wait 300
+pageis 10 0 1
+thmis 3 0
+echo == 7. B's OUT OFF: said so
+lnopen
+wait 300
+gvx bout 0
+key w1 down
+wait 500
+key w1 up
+wait 200
+said Seq B B OUT OFF
+tap HOME
+wait 300
+gvx bout 3
+echo == 8. part B's patch with its arpeggiator on: SEQ B's notes go out as they are
+mxgv mode 1
+wait 200
+partedit 1
+wait 200
+tap ARP
+wait 200
+turn K1 1
+wait 200
+turn K1 1
+wait 200
+byteis 129 1
+tap HOME
+wait 200
+mxgv mode 0
+wait 300
+moclr
+tap SEQ
+wait 300
+viewis 13
+tap SEQ
+wait 300
+pageis 10 0 1
+tap PLAY
+wait 3000
+mochs
+tap PLAY
+wait 500
+mohang 0

@@ -1,0 +1,346 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.8: the overview's width is the pattern's blocks of 16 steps (LENGTH 16: 16 steps over the whole width, 32: 32,
+# 64: 64 as in 1.26.7), the lane and the frame around the block on the keys scaled alike; while a sequencer runs only
+# the lane changes at every scale (fbdiffin); the arp sequencer's SELECT line framed in the page's colour while a step
+# is held, its label white then (the drums' not: locked); the labels SELECT / BLK KEYS in the grey of TOGGLE: / EDIT:;
+# the strip with a step held "EDIT STEP" and the step ("6"; the drums' "BD 5"); a CHORD step held: SELECT opens
+# CHORD ENTRY with its stored chord (nothing changed; HOME leaves it), a NOTE step's SELECT its OFFSET as before.
+# The screen: the overview's left edge at x 4, its top at y 66 (a step's bar at OFFSET 0 on rows 90 .. 92), the
+# SELECT line's top at y 129.
+# (1.30.7: the finder's cursor lit in the overview too: a step held redraws its column as well)
+# (1.31.3: a step held past the hold time takes the finder's cursor along: after the holds of step 11 and 15 the cursor
+# is on 15 (its column redrawn when step 6 is held: 4,680 px, was step 1's 6,136); after step 6's hold it is on 6, so
+# step 6's bar at LENGTH 32 / 64 is lit white, as the cursor is drawn)
+# "# SHOT name" lines: where the screenshots of 1.26.8 were taken (sed them into "shot name" for shots.sh)
+wait 1500
+listen
+tap SEQ
+wait 300
+viewis 10
+echo == arp, LENGTH 16: 16 steps over the whole width (a step 14.25 px)
+sqcis 0 7 16
+tapkey w5
+wait 300
+tapkey w10
+wait 300
+tapkey w14
+wait 300
+key w10 down
+wait 350
+spin SELECT 7
+wait 200
+key w10 up
+wait 1700
+key w14 down
+wait 350
+spin SELECT -5
+wait 200
+key w14 up
+wait 1700
+sqis 1...11..1.1.1.1.
+echo (step 6: its bar at x 77 .. 89, 13 px; the frame the whole area: its right line at x 233)
+fbpxis 77 91 248,76,24
+fbpxis 89 91 248,76,24
+fbpxis 90 91 19,19,21
+fbpxis 5 67 248,72,24
+fbpxis 233 67 248,72,24
+fbpxis 62 67 19,19,21
+echo (no step held: SELECT's label in the grey of TOGGLE:, the line's frame grey; 1.30.6: no TOGGLE: / EDIT: on the arp
+echo  sequencer's page, the finder's step there, slris)
+fbpxis 16 149 170,170,176
+slris - -
+fbpxis 100 129 36,36,40
+lcdis SEQ P1
+# SHOT arp-len16.png
+echo == a step held: the SELECT line framed in the accent, its label white; the strip EDIT STEP 6
+ovis clr
+key w5 down
+wait 350
+lcdis EDIT_STEP 6
+fbpxis 100 129 248,72,24
+fbpxis 4 150 248,72,24
+fbpxis 16 149 255,255,255
+fbpxis 89 91 255,255,255
+ovis 2 4680
+# SHOT arp-held.png
+key w5 up
+wait 1700
+lcdis SEQ P1
+fbpxis 100 129 36,36,40
+echo == a CHORD step held: SELECT's line "CHORD" and its notes; SELECT opens CHORD ENTRY with the stored chord
+key w1 down
+wait 100
+spin K1 -1
+wait 50
+key w1 up
+wait 300
+ceis 1 2 - 0
+tapkey w0
+tapkey w4
+tapkey w7
+ceis 1 2 -7,0,5
+tap REC
+wait 300
+ceis 0 - - 0
+sqev 2 10 CHORD
+wait 1700
+key w1 down
+wait 350
+lcdis EDIT_STEP 2
+ceis 0 - - 0
+# SHOT arp-chord-held.png
+spin SELECT 1
+wait 300
+ceis 1 2 -7,0,5
+sqev 2 10 CHORD
+lcdis CHORD_STEP 2
+spin SELECT 3
+wait 200
+ceis 1 2 -7,0,5
+key w1 up
+wait 300
+ceis 1 2 -7,0,5
+tap HOME
+wait 300
+ceis 0 - - 0
+viewis 10
+sqev 2 10 CHORD
+wait 1700
+echo (a NOTE step held: SELECT its OFFSET as before)
+key w5 down
+wait 350
+spin SELECT -4
+wait 200
+lcdis OFFSET +1_(C#4)
+ceis 0 - - 0
+spin SELECT 4
+wait 200
+key w5 up
+wait 1700
+echo == running at LENGTH 16: only the lane changes between the steps
+press PLAY
+release PLAY
+wait 4600
+ovis clr
+fbdump r16a.fb
+wait 130
+fbdump r16b.fb
+fbdiffin r16a.fb r16b.fb 4,118,236,124
+wait 870
+ovis - <1700
+press PLAY
+release PLAY
+wait 300
+echo == LENGTH 32: 32 steps over the width (7.125 px), the frame around block 1 .. 16 (x 5 .. 119)
+spin K1 1
+wait 1700
+sqcis 0 7 32
+fbpxis 41 91 255,255,255
+fbpxis 46 91 255,255,255
+fbpxis 47 91 19,19,21
+fbpxis 5 67 248,72,24
+fbpxis 119 67 248,72,24
+fbpxis 233 67 19,19,21
+echo (OCT+: the frame around 17 .. 32, x 119 .. 233; its lines old and new, 8 parts)
+ovis clr
+tap OCT+
+wait 300
+ovis 8 -
+fbpxis 5 67 19,19,21
+fbpxis 233 67 248,72,24
+tapkey w2
+wait 300
+tapkey w7
+wait 300
+tapkey w12
+wait 1700
+tap OCT-
+wait 300
+fbpxis 5 67 248,72,24
+# SHOT arp-len32.png
+echo == running at LENGTH 32: only the lane
+press PLAY
+release PLAY
+wait 4600
+ovis clr
+fbdump r32a.fb
+wait 130
+fbdump r32b.fb
+fbdiffin r32a.fb r32b.fb 4,118,236,124
+wait 870
+ovis - <1000
+press PLAY
+release PLAY
+wait 300
+echo == LENGTH 64: as 1.26.7 (3.5625 px a step, block lines at x 62, 119, 176)
+spin K1 1
+wait 1700
+sqcis 0 7 64
+fbpxis 23 91 255,255,255
+fbpxis 24 91 255,255,255
+fbpxis 119 67 36,36,40
+fbpxis 5 67 248,72,24
+fbpxis 62 67 248,72,24
+fbpxis 63 67 19,19,21
+tap OCT+
+wait 200
+tap OCT+
+wait 200
+tapkey w3
+wait 300
+tapkey w9
+wait 300
+tap OCT+
+wait 200
+tapkey w1
+wait 300
+tapkey w13
+wait 1700
+tap OCT-
+wait 200
+tap OCT-
+wait 200
+tap OCT-
+wait 300
+# SHOT arp-len64.png
+echo == running at LENGTH 64: only the lane
+press PLAY
+release PLAY
+wait 4600
+ovis clr
+fbdump r64a.fb
+wait 130
+fbdump r64b.fb
+fbdiffin r64a.fb r64b.fb 4,118,236,124
+wait 870
+ovis - <600
+press PLAY
+release PLAY
+wait 300
+echo == the drums, LENGTH 16: BD hits 14.25 px wide (BD's row at y 110 .. 112)
+tap SEQ
+wait 400
+viewis 11
+sqcis 1 6 16
+insis 0
+drsis 0 1...1...1...1...
+tapkey w2
+wait 300
+tapkey w6
+wait 300
+tapkey w10
+wait 300
+tapkey w13
+wait 1700
+drsis 0 1.1.1.1.1.1.11..
+fbpxis 34 111 255,255,255
+fbpxis 46 111 255,255,255
+fbpxis 63 111 255,255,255
+fbpxis 75 111 255,255,255
+fbpxis 76 111 44,44,49
+fbpxis 233 67 248,188,24
+echo (no step held: SELECT / BLK KEYS in the grey of TOGGLE:)
+fbpxis 149 138 170,170,176
+# SHOT drum-len16.png
+echo == a step held: SELECT's line not framed (locked); the strip EDIT STEP, BD 5
+key w4 down
+wait 350
+lcdis EDIT_STEP BD_5
+fbpxis 100 129 36,36,40
+# SHOT drum-held.png
+tapkey b2
+wait 300
+lcdis EDIT_STEP SD_5
+tapkey b0
+wait 300
+key w4 up
+wait 1700
+lcdis DRUMS P1_BD
+echo == running at LENGTH 16: only the lane
+press PLAY
+release PLAY
+wait 4600
+ovis clr
+fbdump d16a.fb
+wait 130
+fbdump d16b.fb
+fbdiffin d16a.fb d16b.fb 4,118,236,124
+wait 870
+ovis - <1700
+press PLAY
+release PLAY
+wait 300
+echo == the drums, LENGTH 32: BD's step 5 at x 34 .. 39
+spin K1 1
+wait 1700
+sqcis 1 6 32
+fbpxis 34 111 255,255,255
+fbpxis 39 111 255,255,255
+fbpxis 119 67 248,188,24
+tap OCT+
+wait 300
+tapkey w2
+wait 300
+tapkey w6
+wait 300
+tapkey w12
+wait 1700
+tap OCT-
+wait 300
+# SHOT drum-len32.png
+echo == running at LENGTH 32: only the lane
+press PLAY
+release PLAY
+wait 4600
+ovis clr
+fbdump d32a.fb
+wait 130
+fbdump d32b.fb
+fbdiffin d32a.fb d32b.fb 4,118,236,124
+wait 870
+ovis - <1000
+press PLAY
+release PLAY
+wait 300
+echo == LENGTH 64: as 1.26.7
+spin K1 1
+wait 1700
+sqcis 1 6 64
+fbpxis 119 67 36,36,40
+tap OCT+
+wait 200
+tap OCT+
+wait 200
+tapkey w0
+wait 300
+tapkey w6
+wait 300
+tap OCT+
+wait 200
+tapkey w4
+wait 300
+tapkey w10
+wait 1700
+tap OCT-
+wait 200
+tap OCT-
+wait 200
+tap OCT-
+wait 300
+# SHOT drum-idle-64.png
+echo == running at LENGTH 64: only the lane
+press PLAY
+release PLAY
+wait 4600
+ovis clr
+fbdump d64a.fb
+wait 130
+fbdump d64b.fb
+fbdiffin d64a.fb d64b.fb 4,118,236,124
+wait 870
+ovis - <600
+press PLAY
+release PLAY
+wait 300

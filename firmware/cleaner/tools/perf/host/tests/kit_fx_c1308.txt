@@ -1,0 +1,52 @@
+# requires: nofactory multi nodrcomp kitfx
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.8 (the owner: "RST in drum FX can go, SEND in its place"; HYB_KITFX): the kit's FX group, BUS: LEVEL, DRIVE,
+# AMOUNT, SEND (the instrument's, as SENDS' K1, the same byte); RESET moved to the SEL group's VOICE K4 (its place
+# up to 0.87, empty since 1.27.2): turned, "RESET SD REC", REC resets the instrument; SENDS kept as it was
+gl47
+wait 1500
+listen
+autosave 0
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+tapkey b2 100
+wait 300
+insis 1
+echo == FX: SENDS (SEND 0), BUS: K4 SEND
+tap FX
+wait 400
+viewis 12
+rdf pg DRUM_KIT
+spin SELECT 1
+wait 300
+rdf
+spin K4 3
+wait 300
+kitis 1 3 0
+rdf v
+echo == SENDS' SEND the same byte
+spin SELECT -1
+wait 300
+rdf
+spin K1 -1
+wait 300
+kitis 1 2 0
+echo == SEL: VOICE K4 RESET; REC: the instrument as shipped (SEND 0)
+tap SEL
+wait 400
+spin SELECT 1
+wait 300
+rdf
+spin K4 1
+wait 200
+msgis RESET_SD REC
+btnis REC 1
+tap REC
+wait 300
+said SD RESET
+kitis 1 0 0
+tap HOME
+wait 300

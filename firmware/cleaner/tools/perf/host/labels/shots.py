@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
+# (1.31.6: the STACK pictures and the BLOCK VIEW line need a simulator built with HOST_CFLAGS=--cflag=-DHYB_BVSTACK=1)
 # (1.19.35) shots.py HOST_BINARY OUTDIR: the blocks' short labels (FONT_M) and the menus' EDIT lists after the last
 # block, rendered by the host simulator: OUTDIR/raw/<view>_<situation>.png for BLOCK VIEW TABS ("t") and STACK ("s"),
 # the walks into the EDIT lists and back as OUTDIR/raw/<view>_walk_<menu>_<n>.png, PLAY mode's page with its labels

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.23's BOOT ANIM round trip, part A (on 1.27.22's host simulator): a fresh store, CLK LOCK OFF written by GLO's
+# auto-save (a marker for "the rest as stored"), dumped for part B
+wait 1500
+clkl 0
+wrmark
+gvx uauto 0
+wait 3000
+wris 1
+pwrcut
+reboot
+wait 1500
+clklis OFF
+stdump ba_a.bin

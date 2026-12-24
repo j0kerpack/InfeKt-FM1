@@ -1,0 +1,161 @@
+# requires: nofactory v1312
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.14: the drum instruments on the black keys, left to right BD CP SD CH OH LT MT HT RS CY CB (ui.c DR_KEY,
+# DR_KORD; up to 1.27.13 BD SD LT MT HT RS CP CH OH CY CB). Only the keys moved: the instruments' indices (patterns,
+# kits, flash, MIDI notes) are as before. (1) A pattern made by index (the shipped beat, CP and LT on every step, OH on
+# step 3, RS on step 7) plays as in 1.27.13: the recording's hash is 1.27.13's host simulator's (the same commands),
+# each instrument's last hit where it was; (2) each black key on the drums' page chooses the instrument named above
+# (insis: the index); (3) on the kit's page too, the one chosen lit on its own key; (4) OCT- + a black key mutes that instrument;
+# (5) SELECT steps in the keys' order
+# (1.31.2, HYB_DRGAINS) the shipped beat has SD and CP hits: SD +6 dB, CP +3 dB, so the recording's hash is new (1.31.1 and
+# older: e5e228aa; a HYB_DRGAINS 0 host simulator gives that one)
+# (1.31.3: the drums' LEVEL as shipped 80, DR_LEV1; the recording at 1.31.2's 60, set: the same hash as 1.31.2)
+wait 1500
+kitset 0 bus 60
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+echo == 1: an old pattern (by index) plays as before
+drfill 6
+drfill 2
+drput 8 3 1
+drput 5 7 1
+drseed
+wav dk_pat.wav
+press PLAY
+release PLAY
+wait 2200
+press PLAY
+release PLAY
+wait 600
+wavstop
+fhashis dk_pat.wav cbf079b2
+drlastat 0 1 0
+drlastat 6 2 0
+drlastat 2 2 0
+drlastat 8 3 0
+drlastat 5 7 0
+echo == 2: the black keys on the drums' page, left to right
+listen
+tapkey b0 100
+wait 200
+insis 0
+tapkey b1 100
+wait 200
+insis 6
+said CP
+tapkey b2 100
+wait 200
+insis 1
+said SD
+tapkey b3 100
+wait 200
+insis 7
+said CH
+tapkey b4 100
+wait 200
+insis 8
+said OH
+tapkey b5 100
+wait 200
+insis 2
+said LT
+tapkey b6 100
+wait 200
+insis 3
+said MT
+tapkey b7 100
+wait 200
+insis 4
+said HT
+tapkey b8 100
+wait 200
+insis 5
+said RS
+tapkey b9 100
+wait 200
+insis 9
+said CY
+tapkey b10 100
+wait 200
+insis 10
+said CB
+echo == 5: SELECT in the keys' order: CB, CY, RS, HT ..; from BD: CP, SD, CH, OH, LT
+spin SELECT -1
+wait 300
+insis 9
+spin SELECT -1
+wait 300
+insis 5
+spin SELECT -1
+wait 300
+insis 4
+tapkey b0 100
+wait 300
+insis 0
+spin SELECT 1
+wait 300
+insis 6
+spin SELECT 1
+wait 300
+insis 1
+spin SELECT 1
+wait 300
+insis 7
+spin SELECT 1
+wait 300
+insis 8
+spin SELECT 1
+wait 300
+insis 2
+echo == 4: OCT- + a black key: that instrument muted, and back
+press OCT-
+wait 40
+tapkey b1 100
+wait 150
+release OCT-
+wait 100
+imis 64
+stripis CP MUTED
+press OCT-
+wait 40
+tapkey b3 100
+wait 150
+release OCT-
+wait 100
+imis 192
+stripis CH MUTED
+press OCT-
+wait 40
+tapkey b1 100
+wait 150
+tapkey b3 100
+wait 150
+release OCT-
+wait 100
+imis 0
+echo == 3: the kit's page: the black keys choose the same instruments
+tapkey b0 100
+wait 300
+tap SEL
+wait 400
+viewis 12
+tapkey b2 100
+wait 300
+insis 1
+tapkey b4 100
+wait 300
+insis 8
+tapkey b1 100
+wait 300
+insis 6
+keylvis ................ m#mmmmmmmmm
+tapkey b7 100
+wait 300
+insis 4
+keylvis ................ mmmmmmm#mmm
+tap SEQ
+wait 400
+viewis 11

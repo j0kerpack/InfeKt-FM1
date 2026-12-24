@@ -1,0 +1,266 @@
+# requires: nofactory multi keyhold nomidipart
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.32.1: HOLD (LATCH as shipped) with two parts: each part its own as before (LAYER one for both), for the keys and the MIDI
+# notes in; ARP HOLD on one part of a LAYER; PLAY OVER; the launcher (split C4: B's keys below; F3 53, A3 57, C4 60)
+wait 1500
+listen
+arpa 0
+arpb 0
+echo == LAYER: one HOLD, both parts
+mxmode 1
+wait 200
+partedit 0
+tap REC
+wait 200
+holdis 1 1
+midi 90 3C 64
+midi 80 3C 00
+wait 200
+gset 60
+gsetb 60
+key w0 down 100
+wait 50
+key w0 up
+wait 100
+gset 53
+gsetb 53
+midi 90 3E 64
+midi 80 3E 00
+wait 100
+gset 62
+gsetb 62
+echo (ARP HOLD acts on A: A's arpeggiator keeps its keys, HOLD B's alone)
+arpa 1
+pset 132 1
+wait 300
+khis 0 -
+khis 1 62
+arpkeys 62
+key w0 down 100
+wait 50
+key w0 up
+wait 200
+arpkeys 53
+gsetb 53
+khis 1 -
+midi 90 40 64
+midi 80 40 00
+wait 100
+arpkeys 64
+khis 0 -
+khis 1 64
+gsetb 64
+tap REC
+wait 200
+said Hold OFF
+gsetb -
+arpkeys 64
+arpis 1
+pset 132 0
+arpa 0
+wait 1500
+gated -1
+bal layer
+echo == SPLIT: each zone its part's HOLD: A's on, B's off, the notes in by their number
+mxgv mode 2
+wait 200
+partedit 0
+tap REC
+wait 200
+holdis 1 0
+midi 90 3C 64
+midi 80 3C 00
+midi 90 30 64
+midi 80 30 00
+wait 200
+gset 60
+gsetb -
+echo (B's on too: a note of one zone leaves the other's)
+partedit 1
+tap REC
+wait 200
+holdis 1 1
+midi 90 30 64
+midi 80 30 00
+wait 200
+gset 60
+gsetb 48
+key w0 down 100
+wait 50
+key w0 up
+wait 100
+gset 60
+gsetb 53
+key w7 down 100
+wait 50
+key w7 up
+wait 100
+gset 65
+gsetb 53
+midi 90 30 64
+midi 80 30 00
+wait 100
+gset 65
+gsetb 48
+echo (B's off: B's end alone; on again)
+tap REC
+wait 200
+holdis 0 1
+gset 65
+gsetb -
+tap REC
+wait 200
+holdis 1 1
+midi 90 30 64
+midi 80 30 00
+wait 100
+gset 65
+gsetb 48
+tap REC
+wait 200
+partedit 0
+tap REC
+wait 200
+partedit 1
+wait 100
+holdis 0 0
+gset -
+gsetb -
+bal split
+echo == CHANNELS (B on 2): by channel, the other part's stays as the part edited changes
+mxmode 3
+chb 2
+wait 200
+partedit 0
+tap REC
+wait 200
+holdis 1 0
+midi 90 3C 64
+midi 80 3C 00
+midi 91 40 64
+midi 81 40 00
+wait 200
+gset 60
+gsetb -
+partedit 1
+wait 100
+holdis 0 1
+gset 60
+tap REC
+wait 200
+midi 91 40 64
+midi 81 40 00
+wait 100
+gset 60
+gsetb 64
+key w0 down 100
+wait 50
+key w0 up
+wait 100
+gset 60
+gsetb 53
+echo (B's key held as B is left; a note in on B takes its place, one on A A's)
+partedit 0
+wait 200
+gset 60
+gsetb 53
+midi 91 40 64
+midi 81 40 00
+wait 100
+gset 60
+gsetb 64
+midi 90 39 64
+midi 80 39 00
+wait 100
+gset 57
+gsetb 64
+echo (B's HOLD off)
+partedit 1
+wait 100
+tap REC
+wait 200
+partedit 0
+wait 200
+holdis 1 0
+gset 57
+gsetb -
+echo (MODE turned: all end)
+mxgv mode 1
+wait 300
+gset -
+gsetb -
+khis 0 -
+khis 1 -
+bal mode
+mxgv mode 0
+wait 300
+holdis 1
+echo == the launcher and the drums' page: what HOLD keeps sounds on, no key plays there
+midi 90 3C 64
+midi 80 3C 00
+wait 200
+lnopen
+wait 200
+key w0 down 100
+wait 100
+key w0 up
+wait 200
+gset 60
+tap HOME
+wait 300
+gset 60
+tap REC
+wait 200
+gset -
+bal launcher
+echo == PLAY OVER: a solo note in under HOLD, over the sequence
+press REC
+wait 1200
+release REC
+wait 200
+povis 0 1
+tap PLAY
+wait 600
+tap REC
+wait 200
+holdis 1
+midi 90 4F 64
+midi 80 4F 00
+wait 300
+khis 0 79
+midi 90 50 64
+midi 80 50 00
+wait 300
+khis 0 80
+echo (the sequence over: the solo note goes on)
+tap PLAY
+wait 600
+gset 80
+tap REC
+wait 200
+gset -
+gated -1
+bal over
+echo == SEQ B in SINGLE (MIDI only): its own latch, part A's HOLD on part A alone
+tap REC
+wait 200
+seta 0
+setb 2
+wait 200
+tap PLAY
+wait 600
+midi 90 3C 64
+midi 80 3C 00
+wait 400
+gset 60
+khis 0 60
+khis 1 -
+latis 1 60
+tap PLAY
+wait 500
+tap REC
+wait 200
+gset -
+gated -1
+bal seqb

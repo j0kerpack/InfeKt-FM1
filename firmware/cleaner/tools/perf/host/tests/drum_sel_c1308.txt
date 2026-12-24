@@ -1,0 +1,180 @@
+# requires: nofactory multi v1308 v1312
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.8 (the owner's wishes for the drums' page): (6, HYB_DRHOLD) a step key's edit look (EDIT STEP, the frame, its
+# ACCENT .. cells: stepis) only once held DR_HOLD_MS (200 ms) or a knob turned (then at once, the step edited, its
+# release toggles nothing); a tap toggles as before without it. (7, HYB_DRSELK) SELECT turned to another instrument:
+# its black key blinks 1.2 s (128 ms; KEY LIGHTS OFF too, as the arp page's finder). (8, HYB_DRSELST) EDIT > SELECT
+# INSTR / STEP (md_pad bit 1, GLO's settings, by itself; 0 INSTR, an older object's): STEP, SELECT moves a step cursor
+# ("STEP 5 BD" / "5 --"), its white key blinks, the block shown follows, the chosen instrument's hit there heard while
+# stopped (STEP SOUND ON); the black keys still choose the instrument
+# (1.31.2) HYB_DRHOLD 2: the look after 300 ms (was 200); HYB_DRSTEPL: SELECT STEP's line the step alone ("6", was "6 --"); adapted ("v1312")
+gl47
+wait 1500
+listen
+autosave 0
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+insis 0
+drsis 0 1...1...1...1...
+echo == 6. a tap (100 ms): no edit look while down, the step toggled
+key w1 down 100
+wait 100
+stepis 0
+key w1 up
+wait 100
+stepis 0
+drsis 0 11..1...1...1...
+echo == 6. held: none at 250 ms, the look from 300 ms (1.31.2; 200 ms up to 1.31.1); let go at 350 ms (no change): toggled as before (< 400 ms)
+key w1 down 100
+wait 250
+stepis 0
+wait 70
+stepis 2 0
+lcdis EDIT_STEP BD_2
+wait 30
+key w1 up
+wait 100
+stepis 0
+drsis 0 1...1...1...1...
+echo == 6. a knob turned at 50 ms: the look at once, the step's ACCENT changed, nothing toggled at the release
+key w4 down 100
+wait 50
+spin K1 1
+wait 20
+stepis 5 0
+key w4 up
+wait 100
+drsis 0 1...1...1...1...
+drs 0
+echo == 7. SELECT: CP (the black keys' order); its black key (2nd from the left) blinks, the others lit; steady after 1.2 s
+spin SELECT 1
+wait 20
+insis 6
+kseenclr
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseenis 3 blink
+kseenis 1 on
+kseenis 5 on
+wait 1000
+kseenclr
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseenis 3 on
+echo == 8. EDIT > SELECT: INSTR (as shipped), REC: STEP
+tap EDIT
+wait 300
+turn SELECT 8
+wait 100
+selcdis DRUM_EDIT SELECT_INSTR
+tap REC
+wait 200
+said SELECT STEP
+selcdis DRUM_EDIT SELECT_STEP
+tap EDIT
+wait 200
+echo == the drums' LENGTH 32 (K1, no step held)
+spin K1 1
+wait 300
+echo == 8. STEP: SELECT the cursor (from step 5, the step shown last): 6, 7 ...; the SELECT line STEP n
+insis 6
+spin SELECT 1
+wait 300
+insis 6
+sqcis 1 5 6
+spin SELECT 3
+wait 300
+sqcis 1 5 9
+echo == the hit heard while stopped where the instrument has one (BD on 9)
+tapkey b0
+wait 300
+insis 0
+spin SELECT -3
+wait 300
+pvclr
+spin SELECT 3
+wait 300
+sqcis 1 5 9
+drpvis 1 0 0 4
+echo == 8. the cursor's key blinks (step 10: white key 10, BD's steps lit), the view follows into block 2 at step 17
+spin SELECT 1
+wait 20
+kseenclr
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseen
+wait 64
+kseenis 16 blink
+kseenis 14 on
+kseenis 19 off
+kseenis 3 on
+spin SELECT 7
+wait 300
+sqcis 1 5 17
+wait 1300
+echo == 8. kept over a reboot (by itself: GLO's settings)
+tap HOME
+wait 3000
+setpeek md_pad 2
+reboot
+wait 1500
+seqlast 2
+tap SEQ
+wait 300
+tap EDIT
+wait 300
+turn SELECT 8
+wait 100
+selcdis DRUM_EDIT SELECT_STEP
+tap REC
+wait 200
+said SELECT INSTR
+tap EDIT
+wait 200
+echo == 8. an older object's 0: INSTR
+tap HOME
+wait 3000
+setpeek md_pad 0

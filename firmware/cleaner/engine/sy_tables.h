@@ -12,7 +12,7 @@ enum {
     T_SLOPE,        /* sustain slope, dB/s (negative falls) */
     T_LFO_HZ,       /* LFO 1-3 rate */
     T_CH_HZ,        /* chorus / delay / phaser rate */
-    T_LFO_CENTS,    /* LFO 1 -> pitch, cents by |amount - 64| (0..64) */
+    T_LFO_CENTS,    /* LFO 1 -> pitch, signed cents by the amount byte (64 = 0; 1.27.15) */
     T_L3_CENTS,     /* LFO 3 amount, cents */
     T_FADE_D,       /* LFO 3 fade-in: the wait, s */
     T_FADE_R,       /* LFO 3 fade-in: the ramp, s */

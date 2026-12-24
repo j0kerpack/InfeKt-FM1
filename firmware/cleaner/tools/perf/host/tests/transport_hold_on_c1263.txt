@@ -1,0 +1,80 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.3: TRANSPORT ON (as shipped) and CLOCK EXTERNAL: the engine's reading of the MIDI clock exactly as 1.26.2's (no
+# hold): the ticks stop, the reading off a second after the last tick (the patch's tempo, 120 here) whether the
+# sequencers run or not; a STOP: off until the next tick. Run on the 1.26.2 host simulator (built with this hostcmd.c)
+# too: every line equal (xclkis prints the reading's state: spacings, tempos, the delay's tempo, the tick count)
+wait 1500
+listen
+gvx uauto 0
+tris ON -
+echo == 1. START at 97.3: the sequencers start, the clock's tempo
+rtoclr
+xm 97.3
+wait 3000
+qrun 0 1
+rtois M
+xclkis 1 95.3 99.3
+xklkis 2 1 5
+echo == 2. the ticks stop (no STOP) while they run: read on for a second, then the patch's tempo; they run on
+xmdrop 1000000
+wait 300
+xclkis 1 95.3 99.3
+wait 400
+xclkis 1 95.3 99.3
+wait 400
+xclkis 0 119.9 120.1
+wait 2000
+xclkis 0 119.9 120.1
+qrun 0 1
+echo == 3. ticks again at 110: followed (afresh)
+xmtempo 110
+xmdrop 0
+wait 3000
+xclkis 1 107.8 112.2
+echo == 4. a STOP with the ticks going on: the sequencers stop, the reading off until the next tick
+midi FC 00 00
+wait 5
+xclkis 0 119.9 120.1
+wait 500
+xclkis 1 107.8 112.2
+qrun 0 0
+rtois MP
+echo == 5. PLAY by hand with the clock running: on the clock's tempo; the ticks stop: the patch's tempo after a second
+press PLAY
+release PLAY
+wait 3000
+qrun 0 1
+xclkis 1 107.8 112.2
+xmdrop 1000000
+wait 700
+xclkis 1 107.8 112.2
+wait 600
+xclkis 0 119.9 120.1
+qrun 0 1
+press PLAY
+release PLAY
+wait 300
+qrun 0 0
+echo == 6. LAYER and the synth off (ENGINE MIDI ONLY): the same
+mxmode 1
+xm 97.3
+wait 3000
+xclkis 1 95.3 99.3 95.3:99.3
+xmdrop 1000000
+wait 1300
+xclkis 0 119.9 120.1 119.9:120.1
+mxmode 0
+gvx eng 2
+wait 200
+xm 97.3
+wait 3000
+xclkis 1 95.3 99.3
+xmdrop 1000000
+wait 1300
+xclkis 0 119.9 120.1
+gvx eng 0
+wait 200
+xm stop
+wait 500

@@ -22,7 +22,7 @@ echo == name: lsgo) taken at once, REC keeps it
 tap GLO
 wait 200
 glopos ALGO_KNOB
-glolcdis GLOBAL TEMPO
+glolcdis LOOK_&_FEEL TEMPO
 glofit
 tap REC
 wait 100
@@ -35,12 +35,14 @@ wait 100
 akis FX_Mode
 tap REC
 wait 200
-glolcdis GLOBAL FX_Mode
+glolcdis LOOK_&_FEEL FX_Mode
 stripfit glo
 echo == the list again: HOME leaves it as it was
 tap REC
 wait 100
 turn SELECT 30
+wait 100
+tap HOME
 wait 100
 tap HOME
 wait 200

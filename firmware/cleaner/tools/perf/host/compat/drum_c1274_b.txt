@@ -1,0 +1,32 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# part b of drum_c1274.sh (1.27.3): the store loaded, the kit plays (CP too); SD's LEVEL turned down (SOUND K1), SAVE,
+# the store dumped
+wait 1500
+stload c1274_down.bin
+reboot
+wait 1500
+hit 0 2
+wait 30
+peakreset
+wait 100
+expect peak_db_min -40
+hit 6 2
+wait 30
+peakreset
+wait 100
+expect peak_db_min -40
+seqlast 2
+tap SEQ
+wait 300
+tapkey b1 100
+wait 300
+tap SEL
+wait 400
+viewis 12
+spin K1 -10
+wait 300
+tap SAVE
+wait 500
+stdump c1274_down.bin

@@ -1,0 +1,17 @@
+# requires: nofactory novcal
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.7 (HYB_VCAL 0, as shipped): GLO > VELOCITY has no CALIBRATE line (its page out of the image); the other lines
+# as before. The stored ends keep working: vcal_ends_c1307 (either build)
+wait 1500
+listen
+tap GLO
+wait 300
+glopos VELOCITY
+tap REC
+wait 300
+glopageis VELOCITY,FIXED,CURVE,SENSITIVITY,DRUM_ACC,BACK
+tap HOME
+wait 300
+tap HOME
+wait 300

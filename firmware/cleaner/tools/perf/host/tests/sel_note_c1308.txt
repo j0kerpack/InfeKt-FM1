@@ -1,0 +1,29 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.8 (the owner): the arp page's SELECT line, the finder's step: the step number where it was, its note (or "--")
+# right-aligned at the line's right (inkrows: ink in the line's last 16 columns; 1.30.7 the note followed the number:
+# none there); beside RECORD's hint "LIVE REC / OCT- + REC" the note ends before the hint's left edge, the fonts
+# (the label "STEP" too) smaller until both fit (ui.c sl_body; screenshots in the release note). The texts as before
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+sqset 0 12 1 1
+wait 100
+echo == step 1 C4: the note at the right
+sqcis 0 12 1_C4
+inkrows 214,229,138,170 144 164
+spin SELECT 11
+wait 300
+echo == step 12 C#4
+sqcis 0 12 12_C#4
+inkrows 214,229,138,170 144 164
+spin SELECT -8
+wait 300
+echo == step 4 (empty): "--" at the right
+sqcis 0 12 4_--
+inkrows 214,229,138,170 154 157

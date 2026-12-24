@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.2's downgrade check, part A (on 1.26.2's host simulator; transport_down_c1262.sh runs A, B, C): a settings
+# object with TRANSPORT OFF (settings_t mig 0x47: the migrations done, TR_OFF) and CLK LOCK OFF (set.ck_fl, to see
+# that the older firmware takes the rest of the object as stored), written the player's way, dumped for part B
+wait 1500
+listen
+gvx uauto 0
+clkl 0
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopos CLOCK
+tap REC
+wait 300
+glopos TRANSPORT
+tap REC
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+pwrcut
+reboot
+wait 1500
+tris OFF OFF
+clklis OFF
+stdump tr_down_a.bin

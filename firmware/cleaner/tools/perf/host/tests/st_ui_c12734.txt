@@ -1,0 +1,172 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.34 (the owner's design): the arp sequencer's SELECT line names RECORD ("LIVE REC") and STEP RECORD ("STEP REC")
+# at its right with the way to STEP RECORD ("OCT- + REC"); in STEP RECORD its left part the cursor's step ("STEP 5",
+# "STEP END"), the strip's title the cursor's step's note (a chord's notes, "--" off / END); K3 VEL, K4 CLEAR (the
+# page's: CLEAR? / UNDO? REC; STEP RECORD stays on, the cursor at step 1). VEL turned in the session: the notes entered
+# after it take it (1 .. 127); not turned: their played velocity; forgotten at STEP RECORD on / off, CLEAR, UNDO and
+# another pattern. Screenshots: st_*.png
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+echo == no RECORD: TOGGLE: TAP / EDIT: HOLD
+slris - -
+shot st_norec.png
+echo == RECORD armed: LIVE REC, OCT- + REC
+tap REC
+wait 300
+slris LIVE_REC OCT-_+_REC
+wait 2500
+shot st_liverec.png
+tap REC
+wait 300
+slris - -
+echo == CLEAR first (K4 right, REC)
+spin K4 1
+wait 100
+tap REC
+wait 300
+sqis ................
+echo == STEP RECORD on: STEP REC, the step 1, the title --, K3 VEL 100 (not turned), K4 CLEAR
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+srcis 1 1 0
+slris STEP_REC OCT-_+_REC
+sqcis 0 5 1
+sqcis 0 6 100
+lcdis STEP_REC --
+echo == a note at its played velocity (60), the cursor on; back on it: its note in the title
+key w4 down 60
+wait 120
+key w4 up
+wait 80
+srcis 1 2 0
+sqstep 1 0 60
+spin SELECT -1
+wait 200
+srcis 1 1 0
+lcdis STEP_REC C4
+sqcis 0 5 1
+sqcis 0 6 60
+wait 2500
+shot st_note.png
+echo == K3 on a step on: its VEL, and the notes after it take it
+spin K3 -1
+wait 200
+sqvelis 1 59
+spin SELECT 1
+wait 200
+sqcis 0 6 59
+key w6 down 100
+wait 120
+key w6 up
+wait 80
+sqstep 2 4 59
+echo == K3 on an empty step: to its lowest (1, not 0); the next note takes 1
+spin K3 -20
+wait 200
+spin K3 -20
+wait 200
+spin K3 -20
+wait 200
+spin K3 -20
+wait 200
+sqcis 0 6 1
+key w5 down 100
+wait 120
+key w5 up
+wait 80
+sqstep 3 2 1
+echo == a chord step (K1 left onto CHORD: CHORD ENTRY, three keys, REC): VEL 1 too, its notes in the title, the cursor on
+srcis 1 4 0
+spin K1 -1
+wait 450
+tapkey w0
+wait 300
+tapkey w2
+wait 300
+tapkey w4
+wait 300
+tap REC
+wait 600
+srcis 1 5 0
+spin SELECT -1
+wait 200
+srcis 1 4 0
+sqcis 0 5 4
+lcdis STEP_REC F3_A3_C4
+sqvelis 4 1
+wait 2500
+shot st_chord.png
+echo == END: STEP END, the title --
+spin SELECT 15
+wait 200
+srcis 1 16 0
+key w4 down 70
+wait 120
+key w4 up
+wait 80
+srcis 1 16 1
+sqcis 0 5 END
+lcdis STEP_REC --
+wait 2500
+shot st_end.png
+echo == K4: CLEAR? then REC: cleared, STEP RECORD on at step 1, VEL forgotten
+spin K4 1
+wait 200
+said CLEAR?
+shot st_clear_ask.png
+tap REC
+wait 300
+srcis 1 1 0
+sqis ................
+sqcis 0 6 100
+key w4 down 90
+wait 120
+key w4 up
+wait 80
+sqstep 1 0 90
+echo == K4 left: UNDO? then REC: the last edit undone (the note after the CLEAR), STEP RECORD still on; again: the
+echo == CLEAR undone (the steps before it back). 1.27.35: the cursor after the last step left (none: 1; step 16: END)
+spin K4 -1
+wait 200
+said UNDO?
+tap REC
+wait 300
+srcis 1 1 0
+sqis ................
+spin K4 -1
+wait 200
+tap REC
+wait 300
+srcis 1 16 1
+sqis 1111...........1
+echo == STEP RECORD off and on (REC alone, 1.27.35: the mode used last): VEL forgotten (K3 shows 100)
+spin K3 -5
+wait 200
+tap REC
+wait 300
+srcis 0
+slris - -
+tap REC
+wait 300
+srcis 1 1 0
+sqcis 0 6 59
+spin SELECT 4
+wait 200
+srcis 1 5 0
+sqcis 0 6 100
+key w4 down 77
+wait 120
+key w4 up
+wait 80
+sqstep 5 0 77

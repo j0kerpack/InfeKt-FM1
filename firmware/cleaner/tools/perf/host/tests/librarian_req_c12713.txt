@@ -1,0 +1,47 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.13: a librarian's standard single request (patchx.c, app_sysex): F0 00 20 33 01 dd 30 bb pp F7 answered with the
+# page's single dump alone (the same 267 bytes, a valid checksum; no extension frame, no 53), the answer taken back as a
+# single reproduces the patch; the edit buffer (bb 0, pp 40), user banks 1..6; any device id; an empty slot, a bank out
+# of range, the edit buffer asked with another pp, a frame of another length and the other request types: nothing sent.
+# The page's own dump (05) unchanged: its single, extension frame and 53 as before
+wait 1500
+listen
+echo == the edit buffer (x: with a shimmer amount, the page's dump has an extension frame where the build has one)
+pset 40 99
+pxstd 0 64 0 1x
+pxstd 0 64 16 1
+pxstd 0 64 127 1
+pxdump edit 1 0
+echo == filled slots: bank 1 (C) slot 10, bank 6 (H) slot 128, as the page uploads them
+pset 40 77
+pxcopy edit 1 C010
+pset 40 55
+pxcopy edit 1 H128
+pxstd 1 9 0 1
+pxstd 1 9 5 1
+pxstd 6 127 0 1
+pxdump C 10 0
+pxdump H 128 0
+echo == nothing sent: an empty slot, banks out of range, the edit buffer with another pp
+pxstd 1 10 0 0
+pxstd 2 0 0 0
+pxstd 7 0 0 0
+pxstd 16 9 0 0
+pxstd 127 9 0 0
+pxstd 0 0 0 0
+pxstd 0 9 0 0
+pxdump C 11 1
+pxdump X 1 2
+echo == nothing sent: other lengths and the other requests (bank 32, multi 31 / 33, globals 35 / 36)
+sxnone F000203301003001F7
+sxnone F0002033010030010900F7
+sxnone F000203301003201F7
+sxnone F00020330100310000F7
+sxnone F00020330100330000F7
+sxnone F0002033010035F7
+sxnone F0002033010036F7
+sxnone F00020330100320100F7
+echo == the edit buffer as taken back: answered again
+pxstd 0 64 0 1

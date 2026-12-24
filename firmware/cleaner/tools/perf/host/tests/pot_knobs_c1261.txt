@@ -1,0 +1,461 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.1 (the owner's request): GLO > MIDI > MIDI CC's first four lines POT 1 .. POT 4 (the map's lines 124 .. 127,
+# set.cm[c] 125 .. 128): a controller learnt to POT n acts as the knob Kn of the page shown (app.c pot_in, pot_run,
+# pot_k). A block page's knob (and PLAY mode's control on a parameter): the value sets the parameter absolutely, scaled
+# as a learned line (param_abs: the knob's path, undo step, edited mark, strip, frame). Elsewhere a relative knob: one
+# detent each 2 values of change (POT_STEP), the first value after power-on or a page change only the reference;
+# HOME's K1 .. K4 go to page 1 after a detent's worth. K4 on the sequencer's page with no step held (CLEAR? / UNDO?)
+# left out. On the panel (the part edited) whatever the channel; one number one line (never the fixed map); the
+# numbers never mapped (pm_cc_bad) not learnt.
+wait 1500
+listen
+autosave 0
+echo == 0: no POT line set: a controller acts as before (CC 20 Osc1 Semi, the fixed map), the POT lines untouched
+potis 1 -1 -1
+byteis 20 64
+midi B0 14 50
+wait 100
+byteis 20 80
+potis 1 -1 -1
+midi B0 14 40
+wait 100
+echo == 1: the list: POT 1 .. POT 4 first, none as shipped (no dot), then the lines as before
+tap GLO
+wait 200
+glopos MIDI
+tap REC
+wait 200
+glopos CC_LIST
+tap REC
+wait 300
+ccnthis 0 124 --__POT_1
+ccnthis 1 125 --__POT_2
+ccnthis 2 126 --__POT_3
+ccnthis 3 127 --__POT_4
+ccnthis 4 1 1__Mod_wheel_(matrix)
+ccnthis 5 5 5__Portamento
+ccis 124 --__POT_1 CC_LIST --
+shot pot_list_none.png
+echo == learn: REC on POT 1, CC 20 sent: learnt; its fixed line (Osc1 Semi) loses it, said
+ccpos 124
+tap REC
+wait 300
+ccis 124 --__POT_1 LEARN:_SEND_CC --
+shot pot_learn.png
+midi B0 14 40
+wait 300
+said CC20 FROM Osc1 Semi
+cmis 124 20 0
+ccis 124 20__POT_1* CC_LIST CC_20
+ccis 20 --__Osc1_Semi*
+echo == the numbers never mapped are not learnt (CC 1 mod wheel, 64 sustain, 120, 123, 0 Bank Select with PROG CHG RX,
+echo == the VOL A CC 103): learn keeps waiting; then CC 21
+ccpos 125
+tap REC
+wait 300
+midi B0 01 40
+wait 100
+midi B0 40 7F
+wait 100
+midi B0 40 00
+wait 100
+midi B0 00 00
+wait 100
+midi B0 67 40
+wait 100
+cmis 125 -- 1
+midi B0 15 40
+wait 300
+said CC21 FROM Osc1 Keyflw
+cmis 125 21 0
+echo == by hand: REC on POT 3, SELECT to a number (the numbers never mapped skipped), REC
+ccpos 126
+tap REC
+wait 300
+spin SELECT 23
+wait 300
+tap REC
+wait 300
+said CC25 FROM Osc2 Semi
+cmis 126 25 0
+echo == POT 4: a number already on a learned line (CC 74 given to Cutoff's line by hand before) moves to POT 4; the
+echo == line that lost it gets its own number back where free (Cutoff 40), as for every line
+cmraw 74 41
+cmraw 40 255
+cmis 40 74
+ccpos 127
+tap REC
+wait 300
+midi B0 4A 10
+wait 300
+said CC74 > POT 4
+cmis 127 74 0
+cmis 40 40
+ccis 74 --__LFO1>Osc1*
+ccnthis 0 124 20__POT_1*
+ccnthis 1 125 21__POT_2*
+ccnthis 2 126 25__POT_3*
+ccnthis 3 127 74__POT_4*
+ccpos 124
+wait 200
+shot pot_list_learned.png
+echo == written at once (REC: glo_now; learnt by a controller: 0.3 s after, GLO's rule): a power cut keeps them
+wait 500
+pwrcut
+reboot
+wait 1500
+cmis 124 20
+cmis 125 21
+cmis 126 25
+cmis 127 74
+cmis 40 40
+echo == 2: a block page (FILTER 1): POT 1 .. POT 4 set K1 .. K4's parameters absolutely, scaled as a learned line
+tap SEL
+wait 300
+rowis FILTER_1
+knobis 1 CUTOFF 127
+byteis 40 127
+editedis 0
+midi B0 14 64
+wait 100
+byteis 40 100
+knobis 1 CUTOFF 100
+stripis Cutoff 100
+frameis 0 -1
+editedis 1
+undois 1
+potis 1 100 100
+echo == the same value again: nothing new; a sweep: one undo step, the last value
+midi B0 14 64
+wait 100
+undois 1
+midi B0 14 50
+wait 2
+midi B0 14 40
+wait 2
+midi B0 14 30
+wait 100
+byteis 40 48
+undois 1
+echo == two knobs: two-up strip, both cells framed (as two controls held)
+midi B0 15 7F
+wait 100
+byteis 42 127
+stripis CUT_048_|_RES_127 -
+frameis 1 0
+shot pot_block.png
+midi B0 19 0
+wait 100
+midi B0 4A 7F
+wait 100
+knobis 3 ENV_AMT
+knobis 4 KEYFLW
+byteis 44 0
+byteis 46 127
+echo == UNDO (SHIFT + HOME) takes the last knob's step back, as a knob's
+echo == another block (AMP ENV): the same POT 1 is its K1 (Attack), not Cutoff
+tap ENV
+wait 300
+rowis AMP_ENV
+byteis 59 0
+midi B0 14 7F
+wait 100
+byteis 59 127
+byteis 40 48
+echo == 3: HOME: the first value after a page change only takes the reference; a detent's worth (4 values) goes to page 1
+tap HOME
+wait 100
+tap HOME
+wait 300
+tap HOME
+wait 300
+viewis 0
+midi B0 15 20
+wait 100
+viewis 0
+midi B0 15 22
+wait 100
+viewis 0
+midi B0 15 24
+wait 100
+rowis USER_1
+echo == (page 1, USER 1: POT 2 its K2, absolutely from now on)
+echo == 4: GLO, first page, cursor on TEMPO: POT 4 is K4 (the line's value), relative: no jump; 4 values a detent (slowly:
+echo == one BPM a detent, the knob's own speed-up as K4's)
+tap GLO
+wait 300
+tpis 120
+midi B0 4A 7F
+wait 300
+tpis 120
+midi B0 4A 7D
+wait 300
+tpis 120
+midi B0 4A 7B
+wait 300
+tpis 119
+midi B0 4A 77
+wait 300
+tpis 118
+midi B0 4A 7B
+wait 300
+tpis 119
+echo == away and back: the first value again only the reference
+tap HOME
+wait 300
+tap GLO
+wait 300
+midi B0 4A 10
+wait 300
+tpis 119
+midi B0 4A 14
+wait 300
+tpis 120
+echo == a +-1 / +-2 jitter: no detent
+midi B0 4A 15
+wait 300
+midi B0 4A 13
+wait 300
+midi B0 4A 15
+wait 300
+midi B0 4A 14
+wait 300
+tpis 120
+tap HOME
+wait 300
+echo == 5: the arp sequencer's page: POT 2 (1.30.6: KEY, the base note; DIV before, now in EDIT) relative; POT 4 (K4: CLEAR? / UNDO?) left out
+tap SEQ
+wait 300
+viewis 10
+sqlcdivis 0 2
+sqcis 0 11 C4
+midi B0 15 40
+wait 300
+midi B0 15 44
+wait 300
+sqcis 0 11 C#4
+midi B0 15 3C
+wait 300
+sqcis 0 11 B3
+sqlcdivis 0 2
+listen
+midi B0 4A 40
+wait 100
+midi B0 4A 60
+wait 100
+midi B0 4A 00
+wait 100
+unsaid CLEAR?
+unsaid UNDO?
+tap REC
+wait 300
+said Record ON
+unsaid CLEARED
+tap REC
+wait 300
+said Record OFF
+echo == the panel's own K4 still asks (the exclusion is the POT line's alone)
+turn K4 1
+wait 100
+said CLEAR?
+wait 3000
+tap HOME
+wait 300
+echo == 6: a USER block with a switch target (USER 1: K2 ARP ON/OFF): relative, right ON, left OFF; K1 (Cutoff) absolute
+setpoke ub1 253
+reboot
+wait 1500
+ukis 1 2 Arp_On/Off 253
+byteis 129 0
+viewis 0
+midi B0 15 30
+wait 300
+byteis 129 0
+viewis 0
+midi B0 15 34
+wait 300
+rowis USER_1
+byteis 129 1
+knobis 2 ARP ON
+midi B0 15 38
+wait 300
+byteis 129 1
+midi B0 15 34
+wait 300
+byteis 129 0
+knobis 2 ARP OFF
+midi B0 14 20
+wait 300
+knobis 1 CUTOFF 32
+byteis 40 32
+echo == 7: lists: GLO > KEY NOTES (1.31.6; BLOCK VIEW until 1.31.5) by POT 4 (K4 steps the line's value; one detent a step)
+tap GLO
+wait 300
+glopos KEY_NOTES
+wait 200
+glolcdis LOOK_&_FEEL ON
+midi B0 4A 40
+wait 300
+glolcdis LOOK_&_FEEL ON
+midi B0 4A 44
+wait 300
+glolcdis LOOK_&_FEEL OFF
+stkeep kn
+midi B0 4A 48
+wait 300
+glolcdis LOOK_&_FEEL ON
+stkept kn lost
+wait 500
+tap HOME
+wait 100
+tap HOME
+wait 300
+echo == 8: PLAY mode: a control on a parameter absolutely (K1 Cutoff); PRESET, VOLUME, the switches relative (pot_isabs)
+press PLAY
+wait 1200
+release PLAY
+wait 300
+viewis 6
+midi B0 14 7F
+wait 300
+byteis 40 127
+pyis 0 CUTOFF=127:0-48:#
+midi B0 14 40
+wait 300
+byteis 40 64
+press PLAY
+wait 1200
+release PLAY
+wait 300
+viewis 0
+echo == 9: two parts: the POT lines act on the part edited, whatever the channel (one a part listens to)
+mxmode 3
+chb 2
+partedit 0
+wait 300
+tap SEL
+wait 300
+rowis FILTER_1
+byteis 40 64 127
+midi B1 14 10
+wait 300
+byteis 40 16 127
+partedit 1
+wait 300
+midi B0 14 20
+wait 300
+byteis 40 32 16
+echo == a channel no part listens to (5; A IN channel 1): nothing
+gvx ain 2
+wait 300
+midi B4 14 7F
+wait 300
+byteis 40 32 16
+echo == LAYER: the part edited alone (B), not both; SPLIT with SPLIT CC PART A: still the part edited
+mxmode 1
+partedit 1
+wait 300
+midi B0 14 30
+wait 300
+byteis 40 48 16
+mxmode 2
+scc 1
+partedit 1
+wait 300
+midi B0 14 34
+wait 300
+byteis 40 52 16
+scc 0
+mxmode 0
+wait 300
+tap HOME
+wait 300
+echo == 10: a fixed line's own number learnt to POT 1 (CC 40, Cutoff's): Cutoff's line then has none (the dot), CC 40 is
+echo == K1 of the page shown (AMP ENV: Attack), never Cutoff through the fixed map
+tap GLO
+wait 200
+glopos MIDI
+tap REC
+wait 200
+glopos CC_LIST
+tap REC
+wait 300
+ccpos 124
+tap REC
+wait 300
+midi B0 28 10
+wait 600
+said CC40 FROM Cutoff
+cmis 124 40
+ccis 40 --__Cutoff*
+ccis 20 20__Osc1_Semi
+tap HOME
+wait 100
+tap HOME
+wait 200
+tap HOME
+wait 200
+tap HOME
+wait 200
+tap ENV
+wait 300
+rowis AMP_ENV
+byteis 40 16
+byteis 59 0
+midi B0 28 7F
+wait 300
+byteis 59 127
+byteis 40 16
+echo == 11: RESET ALL: the POT lines none again, every number on its own line
+tap GLO
+wait 200
+glopos MIDI
+tap REC
+wait 200
+glopos CC_LIST
+tap REC
+wait 300
+ccpos reset
+tap REC
+wait 200
+tap REC
+wait 300
+said ALL DEFAULT
+cmis 124 --
+cmis 125 --
+cmis 126 --
+cmis 127 --
+cmis 40 40
+cmis 74 74
+ccnthis 0 124 --__POT_1
+tap HOME
+wait 100
+tap HOME
+wait 200
+tap HOME
+wait 200
+tap HOME
+wait 200
+tap SEL
+wait 300
+midi B0 28 20
+wait 300
+byteis 40 32
+echo == 12: the launcher: POT 4 is K4 (the row's mode), relative: NO, then REP (4 values), NO again
+cmraw 23 128
+lnopen
+wait 300
+lnmd 1 5 is
+midi B0 17 40
+wait 300
+lnmd 1 5 is
+midi B0 17 44
+wait 300
+lnmd 1 0 is
+midi B0 17 40
+wait 300
+lnmd 1 5 is
+tap HOME
+wait 300

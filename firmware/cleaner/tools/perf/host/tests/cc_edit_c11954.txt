@@ -224,7 +224,7 @@ wait 200
 glopos MIDI
 tap REC
 wait 200
-glopos MIDI_CC
+glopos CC_LIST
 tap REC
 wait 300
 ccpos 42
@@ -235,6 +235,8 @@ wait 300
 cmis 42 85
 byteis 42 34
 byteis 85 0
+tap HOME
+wait 100
 tap HOME
 wait 200
 tap HOME

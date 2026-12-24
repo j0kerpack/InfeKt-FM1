@@ -1,0 +1,352 @@
+# requires: nofactory kitvs
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.31.0: preset_anywhere_c11947 for the sorted kit (HYB_KITFX 2, KITVS): the kit's RESET question left out
+# 1.19.47 (the owner's decision): PRESET works wherever "Preset HOME ONLY" was said up to 1.19.46 (app.c ps_away,
+# pm_home's ps_ret 4): the first read of PRESET only shows the patch list over HOME's screen (however many detents:
+# the patch and the edit buffer stay), the next detents load as on HOME (one undo step a browse, the patch left's
+# edits gone, UNDO takes it back; two parts: the part edited's); when the list closes (its 3 s, HOME) the page PRESET
+# was turned on is back as it was left (placemark / placeis), showing the new patch. Nothing is written to the flash
+# by it. Kept locked (the page stays; 1.19.48: PRESET does nothing there, no message, the question's own message
+# stays; until 1.19.47 "Preset HOME FIRST"): SAVE's slot list and name editor, a question up, GLO >
+# BLUETOOTH > SEARCH (preset_search_c11947), CALIBRATE, the launcher's sets page, a sequencer's COPY TO. The sequencers' EDIT list: as its
+# page (sq_preset), its list again after.
+# (Host tags: "C001" is the first user bank's slot 1, shown "A001")
+wait 1500
+listen
+ubput C001 Alpha 10
+ubput C002 Bravo 20
+ubput C003 Charlie 30
+edzero
+reboot
+wait 1500
+patchis A001 0 0
+byteis 40 10
+echo == FX's blocks: one detent: the list over HOME, nothing changed; its time out: the page again, as left
+tap FX
+wait 300
+turn SELECT 1
+wait 300
+viewis 2
+placemark
+smark 0
+wrmark
+turn PRESET 1
+wait 100
+viewis 0
+patchis A001 0 1
+shashis 0 1
+wait 3200
+viewis 2
+placeis
+patchis A001 0 0
+shashis 0 1
+echo == the list left by HOME without a load: the page again at once, nothing changed
+turn PRESET -1
+wait 100
+viewis 0
+tap HOME
+wait 300
+viewis 2
+placeis
+patchis A001 0 0
+shashis 0 1
+echo == three detents in one read (a knock): the list only
+spin PRESET 3
+wait 100
+viewis 0
+patchis A001 0 1
+shashis 0 1
+tap HOME
+wait 300
+placeis
+echo == an edit, then a load from the menu: as on HOME (the edit gone, one undo step), the page with the new patch
+pedit 40 77
+wait 300
+editedis 1
+turn PRESET 1
+wait 100
+turn PRESET 1
+wait 200
+patchis A002 0 1
+byteis 40 20
+editedis 0
+undois 1
+wait 3200
+viewis 2
+placeis
+patchis A002 0 0
+echo (UNDO: A001 with its edit back)
+press OCT-
+wait 600
+tap HOME
+wait 300
+release OCT-
+wait 300
+patchis A001 0 0
+byteis 40 77
+viewis 2
+wris 0
+echo == EDIT's groups list (SEL's), a group's rows
+tap HOME
+wait 300
+tap SEL
+wait 300
+spin SELECT 30
+wait 300
+viewis 3
+placemark
+turn PRESET 1
+wait 100
+viewis 0
+turn PRESET 1
+wait 200
+patchis A002 0 1
+wait 3200
+viewis 3
+placeis
+tap REC
+wait 300
+viewis 4
+spin SELECT 1
+wait 200
+placemark
+turn PRESET -1
+wait 100
+turn PRESET -1
+wait 200
+patchis A001 0 1
+wait 3200
+viewis 4
+placeis
+echo == GLO: a page, a value's list open (kept open after)
+tap GLO
+wait 300
+glopos AUDIO
+tap REC
+wait 200
+glopos USB_LEVEL
+placemark
+turn PRESET 1
+wait 100
+viewis 0
+turn PRESET 1
+wait 200
+patchis A002 0 1
+tap HOME
+wait 300
+viewis 5
+placeis
+tap REC
+wait 200
+placemark
+turn PRESET 1
+wait 100
+viewis 0
+wait 3200
+viewis 5
+placeis
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+echo == HOME's blocks (SELECT on HOME), HOME's slots list
+tap HOME
+wait 300
+spin SELECT 2
+wait 300
+qposis 2
+placemark
+turn PRESET -1
+wait 100
+qposis 0
+turn PRESET -1
+wait 200
+patchis A001 0 1
+wait 3200
+placeis
+qposis 2
+spin SELECT 10
+wait 300
+viewis 1
+placemark
+turn PRESET 1
+wait 100
+viewis 0
+wait 3200
+viewis 1
+placeis
+tap HOME
+wait 300
+echo == the drum kit's page (1.27.2: the drums' page's SEL)
+seqlast 2
+tap SEQ
+wait 300
+tap SEL
+wait 300
+viewis 12
+placemark
+turn PRESET 1
+wait 100
+viewis 0
+turn PRESET 1
+wait 200
+patchis A002 0 1
+wait 3200
+viewis 12
+placeis
+echo == (1.31.0, KITVS: the kit's RESET and its question taken out: that part left out)
+tap HOME
+wait 300
+seqlast 0
+tap HOME
+wait 300
+echo == PLAY mode's assignment editor (PLAY mode on)
+tap HOME
+wait 300
+press PLAY
+wait 600
+release PLAY
+wait 300
+viewis 6
+press OCT-
+wait 600
+tap PLAY
+release OCT-
+wait 300
+viewis 7
+placemark
+turn PRESET -1
+wait 100
+viewis 0
+turn PRESET -1
+wait 200
+patchis A001 0 1
+wait 3200
+viewis 7
+placeis
+press PLAY
+wait 600
+release PLAY
+wait 300
+tap HOME
+wait 300
+viewis 0
+echo == two parts (LAYER), part B edited: PRESET in a menu changes part B's patch, part A's stays
+mxmode 1
+tap HOME
+wait 500
+thmis 1 1
+patchis A001 0 0
+tap ENV
+wait 300
+placemark
+turn PRESET 1
+wait 100
+turn PRESET 1
+wait 200
+patchis A002 0 1
+wait 3200
+viewis 2
+placeis
+thmis 1 1
+partedit 0
+wait 200
+patchis A001 0 0
+mxmode 0
+wait 300
+echo == the sequencers' EDIT list: the list over HOME, then the page with its list on its line
+tap SEQ
+wait 300
+viewis 10
+tap EDIT
+wait 300
+turn SELECT 1
+wait 200
+placemark
+turn PRESET 1
+wait 100
+viewis 0
+wait 3200
+viewis 10
+placeis
+tap HOME
+wait 300
+echo == kept: a sequencer's COPY TO chooser (the drums' page)
+tap SEQ
+wait 300
+viewis 11
+tap EDIT
+wait 200
+turn SELECT 2
+wait 200
+tap REC
+wait 200
+placemark
+turn PRESET 1
+wait 100
+unsaid Preset
+msgis none
+viewis 11
+placeis
+patchis A001 0 0
+tap HOME
+wait 200
+tap HOME
+wait 300
+tap HOME
+wait 300
+echo == kept: SAVE's slot list, its name editor
+tap SAVE
+wait 300
+viewis 8
+turn PRESET 1
+wait 100
+unsaid Preset
+msgis none
+viewis 8
+patchis A001 0 0
+tap REC
+wait 300
+viewis 9
+turn PRESET 1
+wait 100
+unsaid Preset
+msgis none
+viewis 9
+tap HOME
+wait 300
+tap HOME
+wait 300
+viewis 0
+echo (1.30.7: GLO > VELOCITY > CALIBRATE's case in vcal_kept_c1307, HYB_VCAL alone)
+echo == kept: the launcher's sets page (the launcher's rows: PRESET its own, the part's patch at once, as before)
+mxmode 1
+wait 300
+lncyc 1
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+tap SEQ
+wait 300
+viewis 13
+tap SAVE
+wait 300
+turn PRESET 1
+wait 100
+unsaid Preset
+msgis Sets -
+viewis 13
+tap HOME
+wait 300
+tap HOME
+wait 300
+mxmode 0
+wait 300
+echo == nothing written by any of it
+wris 0

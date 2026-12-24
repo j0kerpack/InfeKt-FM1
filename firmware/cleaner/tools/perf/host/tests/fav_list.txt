@@ -24,6 +24,8 @@ turn PRESET 2
 wait 200
 patchis A001 0 1
 smark 0
+echo (1.32.2: rested on a second, so A001 is RANDOMIZE's base, not INIT the list opened on)
+wait 1200
 turn PRESET -2
 wait 200
 plis -1 1

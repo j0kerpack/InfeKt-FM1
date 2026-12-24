@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.2's downgrade check, part B, run on an OLDER host simulator (1.26.1's, 1.26.0's, 1.19.70's: a worktree of the
+# version, rebuild/host_mk.sh mble with FM1_BASE set to its platform/fm1-base): 1.26.2's store with TRANSPORT OFF
+# (part A's dump) loaded. The older firmware has no TRANSPORT: its MIDI START starts and STOP stops the sequencers as
+# always (the bit means nothing there); the rest of the object as stored (CLK LOCK OFF); a write of the settings
+# (GLO's auto-save after another GLO change) and a reboot keep the byte (set_migrate m | d, glo_save's loaded copy),
+# dumped for part C
+stload tr_down_a.bin
+reboot
+wait 1500
+listen
+clklis OFF
+echo == the older transport: START starts, STOP stops
+rtoclr
+xm 120
+wait 1000
+qrun 0 1
+qrun 2 1
+rtois M
+xm stop
+wait 300
+qrun 0 0
+qrun 2 0
+rtois MP
+echo == another GLO change written by GLO's auto-save, a reboot
+wrmark
+gvx uauto 1
+wait 3000
+wris 1
+pwrcut
+reboot
+wait 1500
+clklis OFF
+stdump tr_down_b.bin

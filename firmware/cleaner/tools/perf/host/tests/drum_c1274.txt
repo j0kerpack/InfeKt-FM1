@@ -1,0 +1,124 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.27.4: the owner's device feedback on 1.27.3's drums. (1) OCT- down + a black key on the DRUMS page mutes at once
+# (no SHIFT hold time), no hit sounds; the keys keep their lights while OCT- is held (no MONO / POLY lights);
+# (3) LFO on the DRUMS page: the launcher, its SEQ back to the drums' page; (4) the models: BD 808 / 909 (909 the
+# former TEK, a kit with RS's old TEK bit plays it), SD 808 / 909, the toms and CP one model (K2 nothing);
+# (5) the BD's SOUND K4 is SWEEP; (6) DRIVE's list WARM TANH HARD DIGITAL SHAPER (stored 0 1 5 6 7), a stored LIGHT
+# loads as HARD; (7) the kit's pages in both BLOCK VIEWs (screenshots: kit_tabs_*.png; kit_stack_*.png since 1.31.6 in
+# drum_stack_c1274.txt, STACK out of the release)
+wait 1500
+listen
+seqlast 2
+tap SEQ
+wait 300
+viewis 11
+echo == 1: OCT- down, at once BD's black key: muted, no sound; its key dim while OCT- is held
+peakreset
+press OCT-
+wait 40
+tapkey b0 100
+wait 150
+imis 1
+stripis BD MUTED
+ltis -d------------------------- -
+wait 300
+release OCT-
+wait 100
+expect peak_db_max -90
+press OCT-
+wait 40
+tapkey b0 100
+wait 150
+release OCT-
+wait 100
+imis 0
+stripis BD ON
+echo == 3: LFO: the launcher; SEQ: the drums' page again
+tap LFO
+wait 300
+viewis 13
+tap SEQ
+wait 300
+viewis 11
+echo == 4, 5: the models on the kit's page; the BD's SOUND K4 SWEEP
+tapkey b0 100
+wait 300
+tap SEL
+wait 400
+viewis 12
+shot kit_tabs_sound.png
+spin K4 2
+wait 300
+said SWEEP
+spin K4 -2
+wait 300
+spin SELECT 1
+wait 300
+shot kit_tabs_voice.png
+spin K2 -1
+wait 200
+kmis 0 0 -
+lcdis DRUM_KIT BD_808
+spin K2 1
+wait 200
+kmis 0 1 -
+spin K2 1
+wait 200
+kmis 0 1 -
+echo (1.27.34: a third BD model, SKT, MODEL's bit kept 1; CP's added models: one detent right CLS)
+lcdis DRUM_KIT BD_SKT
+tapkey b5 100
+wait 300
+spin K2 1
+wait 200
+kmis 2 0 -
+lcdis DRUM_KIT LT
+tapkey b1 100
+wait 300
+spin K2 1
+wait 200
+kmis 6 0 -
+echo == RS's bit (1.27.0's TEK) does nothing: BD 909 stays the 909
+kitset 5 model 1
+kmis 0 1 -
+lcdis DRUM_KIT CP_CLS
+echo == 6: DRIVE: WARM TANH HARD DIGITAL SHAPER, the end kept
+tap FX
+wait 300
+spin SELECT 1
+wait 300
+shot kit_tabs_bus.png
+kitset 0 drv 0
+spin K2 1
+wait 200
+kmis 0 1 1
+spin K2 1
+wait 200
+kmis 0 1 5
+spin K2 1
+wait 200
+kmis 0 1 6
+spin K2 1
+wait 200
+kmis 0 1 7
+spin K2 1
+wait 200
+kmis 0 1 7
+spin K2 -2
+wait 200
+kmis 0 1 5
+echo == a stored LIGHT (2) loads as HARD (5), BIT RED (8) as DIGITAL (6)
+kitset 0 drv 2
+kitsave
+reboot
+wait 1500
+kmis 0 1 5
+kitset 0 drv 8
+kitsave
+reboot
+wait 1500
+kmis 0 1 6
+kitset 0 drv 0
+kitsave

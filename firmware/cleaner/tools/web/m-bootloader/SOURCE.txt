@@ -1,0 +1,18 @@
+m-bootloader 3.1 by Julius Vitkauskas, https://github.com/jvitkauskas/m-bootloader, MIT (LICENSE)
+
+fm1-uboot-3.1.fwsc   the release's file fm1-uboot.fwsc, unchanged, 19,284 bytes
+  from    https://github.com/jvitkauskas/m-bootloader/releases/download/v3.1/fm1-uboot.fwsc (2026-12-23)
+  sha256  7918dd5a7df215232884c4a6afcc32ea48f0779fc4198520f02ca89da0916ded (as in the release's SHA256SUMS)
+  tag     v3.1, commit f71b87f2ff37ac857344f54b6c887e8ac5827985
+LICENSE              the tag's LICENSE file
+
+An M-UPGRADE package that holds only the installer (ota.bin, 18,226 bytes; no flash.bin): the running firmware stages
+it, the installed bootloader runs it, it writes the boot area [0, 0x4000) and restarts. tools/web/make_page.py
+embeds this file only (it checks the sha256), as the page's texts are about this version. The platform archive
+(platform/fm1-base/web/m-bootloader) still has 1.2, which is no longer shipped.
+
+The running firmware has to let it through. On the first units' flash chip (Puya P25Q80) every InfeKt-FM1 does. On the newer
+one (UC25HQ80) 1.12 .. 1.31.9 refuse any m-bootloader: the page then reports it (bootrefused), and nothing is written. From
+1.32.0 on this file is let through there too, and no other version of it: the platform (device/fm1_flash_ok.h,
+platform/patches/1.32.0-mboot31-uc25.diff) tells it by the length of its ota.bin's body, 18,194 bytes, and that body's CRC16,
+0x6ED3. A newer m-bootloader therefore needs these two numbers changed as well.

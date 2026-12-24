@@ -117,7 +117,7 @@ turn K3 1
 wait 300
 pkis 0 - 1
 jrfill f+0
-tapkey b1
+tapkey b2
 tapkey w3
 wait 100
 drstis 0 1 4 1

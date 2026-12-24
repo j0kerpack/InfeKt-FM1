@@ -1,0 +1,268 @@
+# 1.27.31: STEP RECORD on the arp sequencer's page (HYB_STEPREC): SHIFT + REC on / off, a cursor from step 1, a key a
+# NOTE into the cursor's step (RECORD's offset rule, the key's velocity, 1/16), the cursor on at the key's release;
+# SELECT moves it (a step passed stays as it is), K1 past the last event was EXTEND (1.27.35: gone, K1 NOTE and
+# CHORD alone), the pattern's last step "END", the next block shown after step 16, PLAY plays the steps before the
+# cursor once and stops (1.27.35: up to the cursor's step, that one too, its note its whole LENGTH), SHIFT + HOME
+# takes the session back (1.27.35: the last step entered); a MIDI note in is entered as a key. The base
+# C4, 120 BPM (a step 125 ms). 1.27.34: the title shows the cursor's step's note ("--" off and at END), the step
+# on the SELECT line (st_ui_c12734.txt)
+gl47
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+viewis 10
+sqis 1...1...1...1...
+echo == CLEAR first (K4 right, REC)
+spin K4 1
+wait 100
+tap REC
+wait 300
+sqis ................
+echo == SHIFT + REC: STEP RECORD on, the cursor at step 1
+press OCT-
+wait 600
+tap REC
+wait 100
+release OCT-
+wait 300
+said Step REC ON
+srcis 1 1 0
+lcdis STEP_REC --
+echo == eight notes step by step: C4 D4 E4 F4 G4 A4 B4 C5 (w4 .. w11), velocity 60 + 5 n
+key w4 down 60
+wait 120
+key w4 up
+wait 80
+key w5 down 65
+wait 120
+key w5 up
+wait 80
+key w6 down 70
+wait 120
+key w6 up
+wait 80
+key w7 down 75
+wait 120
+key w7 up
+wait 80
+key w8 down 80
+wait 120
+key w8 up
+wait 80
+key w9 down 85
+wait 120
+key w9 up
+wait 80
+key w10 down 90
+wait 120
+key w10 up
+wait 80
+key w11 down 95
+wait 120
+key w11 up
+wait 80
+srcis 1 9 0
+sqis 11111111........
+sqstep 1 0 60
+sqlen 1 2
+sqstep 2 2 65
+sqlen 2 2
+sqstep 3 4 70
+sqlen 3 2
+sqstep 4 5 75
+sqlen 4 2
+sqstep 5 7 80
+sqlen 5 2
+sqstep 6 9 85
+sqlen 6 2
+sqstep 7 11 90
+sqlen 7 2
+sqstep 8 12 95
+sqlen 8 2
+echo == SELECT back three: step 6, C4 written anew there; the cursor stays on 6 (1.30.7, the owner: a step that held
+echo == a note; up to 1.30.6 on to 7)
+spin SELECT -3
+wait 100
+srcis 1 6 0
+key w4 down 100
+wait 120
+key w4 up
+wait 80
+sqstep 6 0 100
+srcis 1 6 0
+echo == SELECT on four (to 10): steps 8 .. 9 passed; step 9 stays off, D4 into step 10
+spin SELECT 4
+wait 100
+srcis 1 10 0
+key w5 down 70
+wait 120
+key w5 up
+wait 80
+sqis 11111111.1......
+sqstep 10 2 70
+echo == (1.27.35) K1 in STEP RECORD: NOTE and CHORD alone; turned right past NOTE nothing (no finger events, no
+echo EXTEND: up to 1.27.34 step 10 to the end of 11, then further); the cursor stays at 11, its step off
+spin K1 10
+wait 100
+srcis 1 11 0
+sqis 11111111.1......
+sqev 11 1
+echo == step 10's LENGTH by K2 instead (the cursor back to it): 4 steps (index 5), the cursor on to 14 by SELECT
+spin SELECT -1
+wait 100
+srcis 1 10 0
+spin K2 3
+wait 100
+sqlen 10 5
+wait 2500
+spin SELECT 4
+wait 100
+srcis 1 14 0
+sqis 11111111.1......
+echo == a MIDI note in (G4, velocity 50; the host's bytes in hex) into step 14 as a key; its note-off moves the cursor on
+midi 90 43 32
+wait 100
+srcis 1 14 0
+midi 80 43 00
+wait 100
+sqstep 14 7 50
+srcis 1 15 0
+echo == steps 15 .. 16: the last step written, the cursor stays there: END; a key again on 16 (it holds D4): E4
+echo == replaces it, END kept (1.30.7; up to 1.30.6 the cursor went back to 14 and C4 D4 E4 went into 14 .. 16)
+key w4 down 90
+wait 120
+key w4 up
+wait 80
+key w5 down 90
+wait 120
+key w5 up
+wait 80
+key w6 down 90
+wait 120
+key w6 up
+wait 80
+srcis 1 16 1
+lcdis STEP_REC --
+sqis 11111111.1...111
+echo == PLAY: the whole pattern once (END), then it stops by itself: its 12 notes
+sqnclr
+sqlog 1
+press PLAY
+release PLAY
+wait 2200
+sqlog 0
+sqrunis 0 0
+sqnis 0 12
+srcis 1 16 1
+echo == SELECT back to 9 (END over, step 9 empty), PLAY: steps 1 .. 9 once (1.27.35: the cursor's step too), 8 notes
+spin SELECT -7
+wait 100
+srcis 1 9 0
+sqnclr
+sqlog 1
+press PLAY
+release PLAY
+wait 1400
+sqlog 0
+sqrunis 0 0
+sqnis 0 8
+echo == (1.27.35) the cursor on 10 (its note 4 steps long, to the end of step 13): 9 notes, step 10's rings its whole LENGTH
+spin SELECT 1
+wait 100
+srcis 1 10 0
+sqnclr
+sqlog 1
+press PLAY
+release PLAY
+wait 1300
+sqrunis 1 0
+wait 700
+sqlog 0
+sqrunis 0 0
+sqnis 0 9
+sqlastoff 0 14 0
+echo == (1.27.35) the cursor on step 1: its note alone; on step 2: two
+spin SELECT -9
+wait 100
+srcis 1 1 0
+sqnclr
+press PLAY
+release PLAY
+wait 500
+sqrunis 0 0
+sqnis 0 1
+sqlastoff 0 2 0
+spin SELECT 1
+wait 100
+srcis 1 2 0
+sqnclr
+press PLAY
+release PLAY
+wait 600
+sqrunis 0 0
+sqnis 0 2
+spin SELECT 7
+wait 100
+srcis 1 9 0
+echo == SHIFT + HOME: the last step entered back (1.27.35: a step's keys an undo level; up to 1.27.34 the whole
+echo session), the cursor after the last step left; then CLEAR (K4 right, REC): the pattern empty, the cursor at 1
+press OCT-
+wait 600
+tap HOME
+wait 100
+release OCT-
+wait 300
+echo (1.30.7: the last entry was E4 replacing D4 on 16: D4 back, every step to 16 on: END; up to 1.30.6 16 emptied)
+sqis 11111111.1...111
+sqstep 16 2 90
+srcis 1 16 1
+spin K4 1
+wait 100
+tap REC
+wait 300
+sqis ................
+srcis 1 1 0
+echo == REC alone: off, the page as before
+tap REC
+wait 300
+srcis 0
+lcdis SEQ P1
+echo == LENGTH 32: step 16 then the next block (17) shown (1.27.35: REC alone, STEP RECORD the mode used last)
+spin K1 1
+wait 100
+tap REC
+wait 300
+srcis 1 1 0
+spin SELECT 15
+wait 100
+srcis 1 16 0
+key w4 down 90
+wait 120
+key w4 up
+wait 80
+srcis 1 17 0
+lcdis STEP_REC --
+echo == K1 onto CHORD: CHORD ENTRY for the cursor's step (17); C4 E4 G4 chosen, REC puts it, the cursor on to 18
+spin K1 -1
+wait 400
+key w4 down 90
+wait 80
+key w4 up
+key w6 down 90
+wait 80
+key w6 up
+key w8 down 90
+wait 80
+key w8 up
+wait 100
+srcis 1 17 0
+tap REC
+wait 300
+sqch 17 0,4,7 1
+srcis 1 18 0
+echo == HOME leaves it
+tap HOME
+wait 300
+srcis 0

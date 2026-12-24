@@ -1,0 +1,231 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.26.3: GLO > MIDI > CLOCK > TRANSPORT OFF, CLOCK EXTERNAL, the sequencers started by hand: when the external clock's
+# ticks stop (with or without a STOP) the clock's last tempo is held (the engine's smoothed reading, synth.c sy_clock
+# SY_XCLK_HOLD, sent by the app's main loop half a second after the last tick, xh_frame) instead of the patch's tempo a
+# second later (1.26.2): the sequencers (CK_BPM), the delay's tempo, the tempo shown, no jump (the steps measured
+# against the master's beats going on in thought, xmstat). Ticks again (another tempo): followed. A STOP with the ticks
+# going on: the reading stays. PLAY stopping the sequencers, TRANSPORT ON, CLOCK INTERNAL: the hold ends, the patch's
+# tempo (120 here). Part B in LAYER, the synth off (ENGINE MIDI ONLY): held too. TRANSPORT ON: as 1.26.2 (the reading off
+# a second after the last tick, at once at a STOP; transport_hold_on_c1263 against the 1.26.2 simulator).
+# Host commands: xclkis (1.26.3), xm, xmdrop, xmtempo, xmmark, xmstat, dlmark, dlstat, tris, xklkis (hostcmd.c)
+wait 1500
+listen
+gvx uauto 0
+echo == 1. TRANSPORT OFF by REC on the line
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopos CLOCK
+tap REC
+wait 300
+glopos TRANSPORT
+tap REC
+wait 300
+tris OFF OFF OFF
+tap HOME
+wait 300
+tap HOME
+wait 300
+echo == 2. OFF, the clock at 97.3 BPM (patch 120): nothing starts; PLAY by hand runs on the clock's tempo, CLK LOCK on
+rtoclr
+xm 97.3
+wait 2000
+qrun 0 0
+xclkis 1 95.3 99.3
+wait 137
+press PLAY
+release PLAY
+xmmark
+wait 4000
+qrun 0 1
+qrun 2 1
+rtois S
+xclkis 1 95.3 99.3
+xklkis 2 1 5
+echo == 3. the ticks stop, no STOP: still read at 0.3 s, held from 0.5 s, still after the second that ended it before
+dlmark
+xmdrop 1000000
+wait 300
+xclkis 1 95.3 99.3
+wait 700
+xclkis 2 97.0 97.6
+wait 2000
+xclkis 2 97.0 97.6
+qrun 0 1
+qrun 2 1
+wait 27000
+xclkis 2 97.0 97.6
+dlstat 0 0.05 97.0 97.6
+echo the steps against the master's beats going on (30 s): none lost or doubled, within 60 ms (no jump to 120)
+xmstat lock 3.5 6.1 15
+xmstat held 6.2 36.1 60
+echo == 4. ticks again at 110 BPM (no START): followed, the reading afresh; the sequencers run on
+xmtempo 110
+xmdrop 0
+wait 3000
+xclkis 1 107.8 112.2
+qrun 0 1
+xklkis 0 0
+echo == 5. an outside STOP with the ticks going on: the reading stays (1.26.2: off until the next tick)
+midi FC 00 00
+wait 20
+xclkis 1 107.8 112.2
+wait 2000
+xclkis 1 107.8 112.2
+qrun 0 1
+rtois S
+echo == 6. STOP and the ticks gone: read on at first, held from 0.5 s, kept
+midi FC 00 00
+xmdrop 1000000
+wait 100
+xclkis 1 107.8 112.2
+wait 1000
+xclkis 2 109.4 110.6
+wait 5000
+xclkis 2 109.4 110.6
+qrun 0 1
+echo == 7. PLAY stops while held: the patch's tempo at once (the next frame); PLAY again, no clock: the patch's tempo
+press PLAY
+release PLAY
+wait 100
+qrun 0 0
+qrun 2 0
+xclkis 0 119.9 120.1
+press PLAY
+release PLAY
+wait 2000
+qrun 0 1
+xclkis 0 119.9 120.1
+echo == 8. ticks at 97.3 again while running: followed; held again; TRANSPORT ON while held: the patch's tempo
+xmtempo 97.3
+xmdrop 0
+wait 3000
+xclkis 1 95.3 99.3
+xmdrop 1000000
+wait 1500
+xclkis 2 97.0 97.6
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopos CLOCK
+tap REC
+wait 300
+glopos TRANSPORT
+tap REC
+wait 100
+tris ON ON ON
+xclkis 0 119.9 120.1
+qrun 0 1
+tap REC
+wait 300
+tris OFF OFF OFF
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+echo CLOCK INTERNAL while held: the patch's tempo; EXTERNAL again
+xmdrop 0
+wait 3000
+xclkis 1 95.3 99.3
+xmdrop 1000000
+wait 1500
+xclkis 2 97.0 97.6
+gvx clk 0
+wait 100
+xclkis 0 119.9 120.1
+gvx clk 1
+wait 100
+xclkis 0 119.9 120.1
+echo == 9. LAYER: part B's reading held too
+mxmode 1
+xmdrop 0
+wait 3000
+xclkis 1 95.3 99.3 95.3:99.3
+xmdrop 1000000
+wait 1500
+xclkis 2 97.0 97.6 97.0:97.6
+wait 3000
+xclkis 2 97.0 97.6 97.0:97.6
+mxmode 0
+wait 100
+echo == 10. ENGINE MIDI ONLY (the synth off: the app's own copy of the reading): held too, and ended by PLAY
+gvx eng 2
+wait 200
+xmdrop 0
+wait 3000
+xclkis 1 95.3 99.3
+xmdrop 1000000
+wait 1500
+xclkis 2 97.0 97.6
+wait 3000
+xclkis 2 97.0 97.6
+qrun 0 1
+press PLAY
+release PLAY
+wait 100
+qrun 0 0
+xclkis 0 119.9 120.1
+gvx eng 0
+wait 200
+echo == 11. a hold needs a running sequencer: stopped, the ticks stop: off a second later (the patch's tempo, as 1.26.2)
+xmdrop 0
+wait 3000
+xclkis 1 95.3 99.3
+xmdrop 1000000
+wait 700
+xclkis 1 95.3 99.3
+wait 1000
+xclkis 0 119.9 120.1
+echo == 12. ON (as 1.26.2): START starts, the ticks stop: off a second after the last tick, the sequencers on at the patch's
+tap GLO
+wait 300
+glopos MIDI
+tap REC
+wait 300
+glopos CLOCK
+tap REC
+wait 300
+glopos TRANSPORT
+tap REC
+wait 300
+tris ON ON ON
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+rtoclr
+xm 97.3
+wait 3000
+qrun 0 1
+rtois M
+xclkis 1 95.3 99.3
+xmdrop 1000000
+wait 700
+xclkis 1 95.3 99.3
+wait 1000
+xclkis 0 119.9 120.1
+qrun 0 1
+echo ON: ticks again, then a STOP with the ticks going on: the sequencers stop, the reading off until the next tick
+xmdrop 0
+wait 3000
+xclkis 1 95.3 99.3
+midi FC 00 00
+wait 5
+xclkis 0 119.9 120.1
+wait 500
+xclkis 1 95.3 99.3
+qrun 0 0
+rtois MP
+xm stop
+wait 2000
+xclkis 0 119.9 120.1

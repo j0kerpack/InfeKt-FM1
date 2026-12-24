@@ -1,0 +1,62 @@
+# requires: nofactory
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 J0KERPACK
+# 1.30.7 (HYB_CKCATCH, the owner: tempo almost as important as no crackles; the study build/clock-1.30.6): a half
+# lost as the device's FIFO xrun (cklose*: silence out, the render not called, plat_xruns counted) no longer puts the
+# shared clock a block behind for good: its frames are added to the next blocks' advance (4 a block at most, 16
+# waiting at most). The clock's ticks against the wall clock (the frames out, the lost ones counted): within a block
+# after 1, 10 at once, one a second, 1 % and 5 % lost at 120 and 140 BPM (up to 1.30.6: +1 .. +145 blocks behind).
+# Drums and SEQ A on every 16th, CLOCK MASTER. Host commands: cklose, ckloseper, cklosep, ckmark, ckdriftis, ckset
+wait 1500
+listen
+autosave 0
+tap SEQ
+wait 300
+sqset 0 1 1 0
+sqset 0 5 1 0
+tap SEQ
+wait 300
+viewis 11
+drpat 1 2 0 0
+bpm 120
+ckset 2
+press PLAY
+release PLAY
+wait 500
+ckmark
+echo == 120 BPM: no loss
+wait 2000
+ckdriftis 1
+echo == 1 half
+cklose 1
+wait 2000
+ckdriftis 1
+echo == 10 at once
+cklose 10
+wait 2000
+ckdriftis 1
+echo == one a second
+ckloseper 345
+wait 4000
+ckloseper 0
+wait 100
+ckdriftis 1
+echo == 1 %, then 5 %
+cklosep 0.01
+wait 4000
+cklosep 0.05
+wait 4000
+cklosep 0
+wait 100
+ckdriftis 1
+echo == 140 BPM, 5 %
+bpm 140
+wait 300
+ckmark
+cklosep 0.05
+wait 4000
+cklosep 0
+wait 100
+ckdriftis 1
+tap PLAY
+wait 300
