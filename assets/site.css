@@ -223,3 +223,5 @@ body::after { opacity: .45;
 @keyframes snow-a { to { background-position: 60px 380px; } }
 @keyframes snow-b { to { background-position: -40px 250px; } }
 @media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none; } }
+.bbtv { margin: 10px 0 14px; font-size: 19px; font-weight: 600; color: #f0f0f3; }
+.bbtv strong { color: var(--red-hi); letter-spacing: .02em; text-shadow: 0 0 10px rgba(255, 40, 40, .45); }
