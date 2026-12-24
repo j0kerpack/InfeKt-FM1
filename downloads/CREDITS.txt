@@ -1,4 +1,4 @@
-InfeKt-FM1 1.26.0: credits and licences
+InfeKt-FM1 1.32.2: credits and licences
 ====================================
 
 InfeKt-FM1 (the synthesizer engine, the firmware's application, the web page) by J0KERPACK.
@@ -28,7 +28,7 @@ felucca-bsp (https://github.com/hugelton/felucca-bsp): the board support underne
   Leo Kuroshita, Hugelton Instruments; the second core's code by Kerem Kilic (from Melodee); see
   LICENSES/felucca-bsp-NOTICE.txt.
 The firmware is built from fm1-base and felucca-bsp with changes; their source as built is published as
-infekt-fm1-1.26.0-fm1-base-src.tar.gz (see SOURCE.txt;
+infekt-fm1-1.32.2-fm1-base-src.tar.gz (see SOURCE.txt;
 https://github.com/j0kerpack/InfeKt-FM1/tree/main/downloads).
 
 
@@ -44,9 +44,9 @@ Barlow Semi Condensed (Medium, SemiBold, Bold), copyright 2017 The Barlow Projec
 (https://github.com/jpt/barlow), rendered to bitmaps at build time. It is the only font in the firmware.
 
 
-m-bootloader (optional, firmware/m-bootloader-1.2.fwsc)       licence: MIT, firmware/m-bootloader-LICENSE.txt
+m-bootloader (optional, firmware/m-bootloader-3.1.fwsc)       licence: MIT, firmware/m-bootloader-LICENSE.txt
 -------------------------------------------------------
-m-bootloader 1.2 by Julius Vitkauskas (https://github.com/jvitkauskas/m-bootloader). The same text is in
+m-bootloader 3.1 by Julius Vitkauskas (https://github.com/jvitkauskas/m-bootloader). The same text is in
 LICENSES/MIT-m-bootloader.txt and inside the page.
 
 
