@@ -67,6 +67,8 @@ FLASH B36014).
 
 ## Install
 
+The web installer is the preferred way.
+
 1. Open the website's Install page ([install.html](install.html) in this repository) in Chrome or Edge, or download
    the installer package and double-click `infekt-fm1.html` from it.
 2. Connect the FM-1 with a USB data cable, click *Connect* and allow MIDI.
@@ -96,7 +98,7 @@ See the [downloads](downloads/) folder (also linked from the website's Home page
 | File | What |
 | --- | --- |
 | [`infekt-fm1_installer_1.32.2.zip`](downloads/infekt-fm1_installer_1.32.2.zip) | the installer package: firmware, installer page for offline use, quickstart PDFs, rescue tools, licences |
-| [`infekt-fm1-1.32.2-multi-ble.fwsc`](downloads/infekt-fm1-1.32.2-multi-ble.fwsc) | the firmware alone: no factory banks or wavetables inside (they are included in the installer package and the Install page) |
+| [`infekt-fm1-1.32.2-multi-ble.fwsc`](downloads/infekt-fm1-1.32.2-multi-ble.fwsc) | the firmware alone: no factory banks or wavetables inside (they are included in the installer package and the Install page). For other flashing tools; the web installer is preferred. It carries the sampled hi-hat, but some tools may not write that part; the hats then play the synthesized model. |
 | [`InfeKt-FM1_Quickstart_EN.pdf`](downloads/InfeKt-FM1_Quickstart_EN.pdf), [`InfeKt-FM1_Quickstart_DE.pdf`](downloads/InfeKt-FM1_Quickstart_DE.pdf) | the two-page quickstart (English, German) |
 | [`LICENSES/`](downloads/LICENSES/README.txt), [`CREDITS.txt`](downloads/CREDITS.txt) | licences and credits |
 | [`infekt-fm1-1.32.2-fm1-base-src.tar.gz`](downloads/infekt-fm1-1.32.2-fm1-base-src.tar.gz) | the source of the MPL-2.0 platform files (fm1-base, felucca-bsp) as built ([SOURCE.txt](downloads/SOURCE.txt)) |
